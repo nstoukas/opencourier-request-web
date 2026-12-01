@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+Scope row 186 (Withdraw offer, spec 0058) needed only the server's new sentences (`OFFER_WITHDRAWN_BY_ADMIN`, its `WITH_REASON` variant, `OFFER_NOT_OPEN`), copied word for word on the branch `feat/withdraw-offer` and merged in on 1 December (`06c9c44`).
+
 Scope row 184 (confirming an assumed size, spec 0057) needed only the server's new sentence `BOX_SIZE_CONFIRMED_BY_RESTAURANT`, copied word for word on the branch `feat/confirm-assumed-size` and merged in on 1 December (`9084d45`).
 
 Scope row 182 (an admin finishes a picked up delivery for the rider, spec 0055) needed only the server's new sentences (`DROPPED_OFF_BY_ADMIN`, `ADMIN_FINISH_TOO_LATE`, the `FINISH_*` refusals), copied word for word on the branch `feat/admin-finish-for-rider` and merged in on 1 December (`6df3211`, `5f4d21b`).
