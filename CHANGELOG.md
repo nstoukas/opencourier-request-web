@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+Scope row 184 (confirming an assumed size, spec 0057) needed only the server's new sentence `BOX_SIZE_CONFIRMED_BY_RESTAURANT`, copied word for word on the branch `feat/confirm-assumed-size` and merged in on 1 December (`9084d45`).
+
 Scope row 182 (an admin finishes a picked up delivery for the rider, spec 0055) needed only the server's new sentences (`DROPPED_OFF_BY_ADMIN`, `ADMIN_FINISH_TOO_LATE`, the `FINISH_*` refusals), copied word for word on the branch `feat/admin-finish-for-rider` and merged in on 1 December (`6df3211`, `5f4d21b`).
 
 Scope row 183 (REJECTED leaves the admin menu, spec 0056) needed only the server's new sentence `ADMIN_REJECTED_REFUSED`, copied word for word on the branch `fix/admin-rejected-refused` and merged in on 1 December (`b688afd`, `08e431b`). The existing copy test fails if it is missing (checked by hand).
