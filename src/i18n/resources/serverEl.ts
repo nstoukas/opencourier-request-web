@@ -35,6 +35,9 @@ export const serverEl: ServerTranslations = {
       OFFERED: 'Προτάθηκε στον διανομέα {{courierId}}, {{deadline}}{{extras}}',
       ADMIN_OFFERED: 'Ο διαχειριστής πρότεινε την παραγγελία στον διανομέα {{courierId}}',
       ADMIN_OFFERED_WITH_NOTE: 'Ο διαχειριστής πρότεινε την παραγγελία στον διανομέα {{courierId}}: {{note}}',
+      OFFER_WITHDRAWN_BY_ADMIN: 'Ο διαχειριστής {{admin}} απέσυρε την πρόταση προς τον διανομέα {{courierId}}',
+      OFFER_WITHDRAWN_BY_ADMIN_WITH_REASON:
+        'Ο διαχειριστής {{admin}} απέσυρε την πρόταση προς τον διανομέα {{courierId}}: {{note}}',
       NO_COURIER_AVAILABLE:
         'Κανένας διανομέας διαθέσιμος· η παραγγελία περιμένει και θα προταθεί ξανά μόλις βρεθεί κάποιος',
       OFFER_EXPIRED_AFTER: 'Η πρόταση έληξε μετά από {{seconds}} δευτ.',
@@ -273,6 +276,7 @@ export const serverEl: ServerTranslations = {
       FINISH_NO_RIDER: 'Η παραγγελία δεν έχει διανομέα για να την ολοκληρώσετε.',
       FINISH_TIME_OUT_OF_RANGE: 'Η ώρα παράδοσης πρέπει να είναι μετά το τελευταίο βήμα του διανομέα και όχι στο μέλλον.',
       FINISH_ALREADY_MOVED: 'Η παραγγελία έχει ήδη προχωρήσει.',
+      OFFER_NOT_OPEN: 'Αυτή η πρόταση έχει ήδη λήξει ή αλλάξει.',
       FINISH_FAILED: 'Η ολοκλήρωση δεν αποθηκεύτηκε. Ελέγξτε την παραγγελία πριν δοκιμάσετε ξανά.',
       ADMIN_REJECTED_REFUSED: 'Η απόρριψη είναι απάντηση του διανομέα. Για να μετακινήσετε την πρόταση, δώστε τη σε άλλον διανομέα.',
       THIRD_DELIVERY_REFUSED:
