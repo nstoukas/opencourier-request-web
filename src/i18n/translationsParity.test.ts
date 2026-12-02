@@ -5,6 +5,7 @@ import os from 'os'
 import path from 'path'
 import vm from 'vm'
 import ts from 'typescript'
+import { createI18n } from './createI18n'
 import { el } from './resources/el'
 import { en } from './resources/en'
 import { serverEl } from './resources/serverEl'
@@ -647,5 +648,29 @@ describe('Row 163: Every copied server sentence is checked against the backend',
     expect(extraPartCodesEl).toEqual([])
     expect(appPartCodesEn).toEqual(backendPartCodes)
     expect(appPartCodesEl).toEqual(backendPartCodes)
+  })
+})
+
+describe('Spec 0059 (row 188): BOX_SIZE_CONFIRMED_BY_SPLIT renders with nested boxSize enum (AC-2, AC-7)', () => {
+  it('renders BOX_SIZE_CONFIRMED_BY_SPLIT in English and Greek with the boxSize enum word resolved', () => {
+    // createI18n bundles serverEn and serverEl into i18next, so calling t() proves $t(...) resolves at runtime.
+    const i18nEn = createI18n('en')
+    const i18nEl = createI18n('el')
+    const params = { adminId: 'admin-1', size: 'MEDIUM', units: 60 }
+
+    const enRendered = i18nEn.t('server.event.BOX_SIZE_CONFIRMED_BY_SPLIT', params)
+    const elRendered = i18nEl.t('server.event.BOX_SIZE_CONFIRMED_BY_SPLIT', params)
+
+    expect(enRendered).toBe(
+      `Admin admin-1 confirmed the size ${serverEn.server.enum.boxSize.MEDIUM} (60 units) with the split`,
+    )
+    expect(enRendered).toBe('Admin admin-1 confirmed the size Medium (60 units) with the split')
+
+    expect(elRendered).toBe(
+      `Ο διαχειριστής admin-1 επιβεβαίωσε το μέγεθος ${serverEl.server.enum.boxSize.MEDIUM} (60 μονάδες) με τον διαχωρισμό`,
+    )
+    expect(elRendered).toBe(
+      'Ο διαχειριστής admin-1 επιβεβαίωσε το μέγεθος Μεσαίο (60 μονάδες) με τον διαχωρισμό',
+    )
   })
 })
