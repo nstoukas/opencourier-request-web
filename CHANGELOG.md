@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+Scope row 193 (the English split size line names the size) needed the server's reworded sentence `BOX_SIZE_SET_BY_SPLIT` (the two sizes as size words, not the raw codes), copied word for word on the branch `fix/split-size-line-words` and merged in on 3 December, in the unattended run (`6b67594`). The copy test compares it with the backend's and fails with the old line (checked by hand in adminweb).
+
 Scope row 188 (a split that keeps an assumed size is on the record, spec 0059) needed the server's new sentence `BOX_SIZE_CONFIRMED_BY_SPLIT` in both languages, on the branch `fix/split-confirms-assumed-size`, merged in on 2 December (`c9a046d`; test by agy `48521a6`). The copy tests fail with the sentence removed or a word changed (checked by hand).
 
 Scope row 186 (Withdraw offer, spec 0058) needed only the server's new sentences (`OFFER_WITHDRAWN_BY_ADMIN`, its `WITH_REASON` variant, `OFFER_NOT_OPEN`), copied word for word on the branch `feat/withdraw-offer` and merged in on 1 December (`06c9c44`).
