@@ -97,6 +97,8 @@ strings and attributes such as `placeholder` or `aria-label` (`jsx-only` flags a
   uses the same function.
 - Password reset by email (row 153): `src/pages/api/partner-auth/forgot-password.ts` and `reset-password.ts` forward only the named fields
   (`src/utils/forwardPasswordReset.ts`) to the backend's public partner routes and set no cookie; the restaurant signs in again after.
-  Every restaurant reaches those routes from this server's one address, so they share the backend's per address limit.
+  The backend counts them per caller address and per email (spec 0065), so every call to the backend passes the caller's
+  address on with `forwardedForHeader` (`src/utils/forwardedFor.ts`); a new route that calls the backend does the same.
+  A 429 is worded by status (`TOO_MANY_REQUESTS_CODE`, `isTooManyRequests`), never by the throttler's English.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
