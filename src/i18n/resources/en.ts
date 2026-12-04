@@ -26,6 +26,8 @@ export const en = {
     atOneOClock: 'at {{time}}',
     // A call the server did not answer in time (manualRequestFetch's timeout), through serverMessage.
     requestTimedOut: 'The server did not answer in time. Please try again in a moment.',
+    // Spec 0065: a request refused for too many in a minute.
+    tooManyRequests: 'Too many requests. Wait a minute and try again.',
   },
   language: {
     label: 'Language',

@@ -18,7 +18,7 @@ import { EnumDeliveryEventType } from '../shared-types'
 import { notifyPartnerUnauthorized } from './partnerSessionEvents'
 import { usePolledFetch } from '../hooks/usePolledFetch'
 import type { Language } from '../i18n/language'
-import { NO_ANSWER_CODE, REQUEST_TIMEOUT_CODE } from '../i18n/serverText'
+import { NO_ANSWER_CODE, REQUEST_TIMEOUT_CODE, TOO_MANY_REQUESTS_CODE } from '../i18n/serverText'
 import {
   getManualRequestApiMode,
   PARTNER_AUTH_BASE_URL,
@@ -103,7 +103,10 @@ export async function manualRequestFetch<T>(
       : `Request failed (HTTP ${response.status})`
     const err: any = new Error(message)
     err.statusCode = wrapped?.statusCode ?? response.status
-    err.code = noWordsForTheRestaurant(err.statusCode, wrapped?.code ?? body?.code, wrapped?.message ?? body?.message)
+    // A 429 is worded by the portal (spec 0065): the backend's words are the throttler's English.
+    err.code = response.status === 429
+      ? TOO_MANY_REQUESTS_CODE
+      : noWordsForTheRestaurant(err.statusCode, wrapped?.code ?? body?.code, wrapped?.message ?? body?.message)
       ? NO_ANSWER_CODE
       : wrapped?.code
     // A refusal with a number, a time or a name in it sends them here, so the portal can word it in its

@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { forwardedForHeader } from '../../../utils/forwardedFor'
 import {
   PARTNER_SESSION_COOKIE,
   buildClearedSessionCookie,
@@ -49,6 +50,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         // Only a request that carries a body says what kind it is.
         ...(bodyPayload !== undefined && { 'Content-Type': 'application/json' }),
         Authorization: `Bearer ${token}`,
+        // The caller's own address (spec 0065); the backend counts a signed in restaurant by its account anyway.
+        ...forwardedForHeader(req),
       },
       body: bodyPayload,
       signal: AbortSignal.timeout(15000),

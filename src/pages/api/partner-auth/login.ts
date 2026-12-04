@@ -7,6 +7,7 @@ import {
   sessionCookieMaxAge,
   unwrapBackendResult,
 } from '../../../utils/partnerSession'
+import { forwardedForHeader } from '../../../utils/forwardedFor'
 
 const loginSchema = z.object({
   email: z.string().email(),
@@ -33,6 +34,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        // The caller's own address, so the backend counts each restaurant's sign in apart (spec 0065).
+        ...forwardedForHeader(req),
       },
       body: JSON.stringify({ email, password }),
       signal: AbortSignal.timeout(15000),

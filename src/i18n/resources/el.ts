@@ -23,6 +23,7 @@ export const el: Translations = {
     atTime: 'στις {{time}}',
     atOneOClock: 'στη {{time}}',
     requestTimedOut: 'Ο διακομιστής δεν απάντησε εγκαίρως. Δοκιμάστε ξανά σε λίγο.',
+    tooManyRequests: 'Πολλά αιτήματα. Περιμένετε ένα λεπτό και δοκιμάστε ξανά.',
   },
   language: {
     label: 'Γλώσσα',

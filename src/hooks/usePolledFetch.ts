@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { TOO_MANY_REQUESTS_CODE } from '../i18n/serverText'
 
 // Spec 0017 (AC-4). Loads once, then again every `intervalMs` while the tab is visible, and when the tab
 // comes back into view. Only the first load shows as loading: a poll keeps the data on screen. A poll
@@ -37,7 +38,13 @@ export function usePolledFetch<T>(
         stopped.current = stop ? stop(answer) : false
       } catch (err) {
         if (request !== latest.current) return
-        setError(err)
+        // A background refresh refused for too many requests (spec 0065) stays quiet: what is on screen stays, and
+        // the next refresh tries again. A first load or a tap still shows it.
+        const quiet =
+          kind === 'poll' &&
+          hasData.current &&
+          (err as { code?: unknown } | null)?.code === TOO_MANY_REQUESTS_CODE
+        if (!quiet) setError(err)
       } finally {
         if (request === latest.current) {
           inFlight.current = false

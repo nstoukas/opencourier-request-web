@@ -6,6 +6,7 @@ import {
   getPartnerApiBasePath,
   unwrapBackendResult,
 } from '../../../utils/partnerSession'
+import { forwardedForHeader } from '../../../utils/forwardedFor'
 
 // Next.js API route to verify current partner session state using the httpOnly cookie.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
@@ -27,6 +28,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       method: 'GET',
       headers: {
         Authorization: `Bearer ${token}`,
+        ...forwardedForHeader(req),
       },
       signal: AbortSignal.timeout(15000),
     })
@@ -37,6 +39,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (upstreamRes.status === 401 || upstreamRes.status === 403) {
       res.setHeader('Set-Cookie', buildClearedSessionCookie())
       return res.status(200).json({ signedIn: false, email: null })
+    }
+    // Spec 0065: too many requests is said as such, and like any failed check it never clears the cookie.
+    if (upstreamRes.status === 429) {
+      return res.status(429).json({ message: 'Too many requests.', code: 'TOO_MANY_REQUESTS' })
     }
     if (!upstreamRes.ok) {
       return res.status(502).json({ message: 'The sign in could not be checked.' })

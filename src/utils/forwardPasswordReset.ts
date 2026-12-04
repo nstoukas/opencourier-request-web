@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { getBackendBaseUrl, getPartnerApiBasePath } from './partnerSession'
+import { forwardedForHeader } from './forwardedFor'
 
 // Row 153: the two public password reset routes (forgot-password, reset-password) are forwarded from request-web's
 // own server to the backend's partner API, so the browser keeps talking only to its own origin. They carry no
@@ -22,7 +23,8 @@ export async function forwardPasswordReset(
   try {
     const upstreamRes = await fetch(`${getBackendBaseUrl()}${getPartnerApiBasePath()}/auth/${backendPath}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      // The caller's own address, so the backend counts each caller apart (spec 0065).
+      headers: { 'Content-Type': 'application/json', ...forwardedForHeader(req) },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(15000),
     })

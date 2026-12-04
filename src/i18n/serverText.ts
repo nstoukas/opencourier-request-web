@@ -50,6 +50,9 @@ export const REQUEST_TIMEOUT_CODE = 'REQUEST_TIMEOUT'
  */
 export const NO_ANSWER_CODE = 'NO_ANSWER'
 
+// Spec 0065 (row 206): the code a 429 gets, whatever the backend said (its words are the throttler's English).
+export const TOO_MANY_REQUESTS_CODE = 'TOO_MANY_REQUESTS'
+
 // A value the server sends inside `params`. A "part" is a piece of sentence with its own template
 // (only delivery records use them; refusals and banners send plain values), kept so the renderer
 // stays line for line the backend's.
@@ -218,6 +221,8 @@ export function serverMessage(error: ServerError | null | undefined, i18n: I18n)
   const message = typeof error.message === 'string' && error.message.length > 0 ? error.message : undefined
   // No answer in time: the portal's own sentence in the reader's language, not the developer English.
   if (error.code === REQUEST_TIMEOUT_CODE) return i18n.t('common.requestTimedOut')
+  // Too many requests in a minute (spec 0065): the portal's own sentence.
+  if (error.code === TOO_MANY_REQUESTS_CODE) return i18n.t('common.tooManyRequests')
   // No words from the server (row 151): the caller's own sentence, never "Request failed (HTTP 500)".
   if (error.code === NO_ANSWER_CODE) return undefined
   if (typeof error.code === 'string' && hasServerText(i18n, `server.error.${error.code}`)) {
