@@ -4,11 +4,16 @@ import { forwardPasswordReset } from './forwardPasswordReset'
 function createMockReqRes(options: {
   method?: string
   body?: any
+  headers?: Record<string, string | string[] | undefined>
+  remoteAddress?: string
 }) {
+  // Real Node IncomingMessage always carries a headers object; socket may hold remoteAddress.
   const req = {
     method: options.method || 'POST',
     body: options.body,
-  } as NextApiRequest
+    headers: options.headers ?? {},
+    socket: options.remoteAddress !== undefined ? { remoteAddress: options.remoteAddress } : undefined,
+  } as unknown as NextApiRequest
 
   const resState = {
     statusCode: 200,
@@ -182,5 +187,38 @@ describe('forwardPasswordReset helper (Row 153)', () => {
     const forwardedJson = JSON.parse(fetchSpy.mock.calls[0][1].body)
     expect(forwardedJson).toEqual({ email: undefined })
     expect(resState.statusCode).toBe(400)
+  })
+
+  it('forwards X-Forwarded-For with ::ffff: stripped and appends to incoming chain without forwarding other headers (spec 0065, AC-5)', async () => {
+    const fetchSpy = jest.fn().mockResolvedValue({
+      status: 202,
+      text: jest.fn().mockResolvedValue(''),
+      headers: new Map(),
+    } as any)
+    global.fetch = fetchSpy
+
+    const { req, res, resState } = createMockReqRes({
+      method: 'POST',
+      body: { email: 'restaurant@volos.gr' },
+      remoteAddress: '::ffff:198.51.100.7',
+      headers: {
+        'x-forwarded-for': '203.0.113.1',
+        'x-real-ip': '9.9.9.9',
+        'x-custom': 'must-not-forward',
+        authorization: 'Bearer should-not-forward',
+      },
+    })
+
+    await forwardPasswordReset(req, res, 'forgot-password', ['email'])
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    const [, calledInit] = fetchSpy.mock.calls[0]
+    expect(calledInit.headers).toEqual({
+      'Content-Type': 'application/json',
+      'X-Forwarded-For': '203.0.113.1, 198.51.100.7',
+    })
+    expect(Object.keys(calledInit.headers).sort()).toEqual(['Content-Type', 'X-Forwarded-For'])
+    expect(resState.statusCode).toBe(202)
+    expect(resState.headers['set-cookie']).toBeUndefined()
   })
 })

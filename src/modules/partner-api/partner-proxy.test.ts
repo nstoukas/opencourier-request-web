@@ -8,14 +8,19 @@ function createMockReqRes(options: {
   url?: string
   cookies?: Record<string, string>
   body?: any
+  headers?: Record<string, string | string[] | undefined>
+  remoteAddress?: string
 }) {
+  // Real Node IncomingMessage always carries a headers object.
   const req = {
     method: options.method || 'GET',
     query: options.query || {},
     url: options.url || '/api/partner-proxy',
     cookies: options.cookies || {},
     body: options.body,
-  } as NextApiRequest
+    headers: options.headers ?? {},
+    socket: options.remoteAddress !== undefined ? { remoteAddress: options.remoteAddress } : undefined,
+  } as unknown as NextApiRequest
 
   const resState = {
     statusCode: 200,
@@ -269,6 +274,73 @@ describe('/api/partner-proxy/[...path] API Route', () => {
       }),
     )
     expect(resState.statusCode).toBe(204)
+  })
+
+  it('sends X-Forwarded-For alongside Bearer token, forwards no other incoming header, and never returns a credential (spec 0065, AC-5)', async () => {
+    const responseBodyText = JSON.stringify({ result: { items: [] } })
+    const fetchSpy = jest.fn().mockResolvedValue({
+      status: 200,
+      headers: new Map([['content-type', 'application/json']]),
+      text: jest.fn().mockResolvedValue(responseBodyText),
+    } as any)
+    global.fetch = fetchSpy
+
+    const { req, res, resState } = createMockReqRes({
+      method: 'GET',
+      query: { path: ['deliveries'] },
+      url: '/api/partner-proxy/deliveries',
+      cookies: { [PARTNER_SESSION_COOKIE]: 'COOKIE_ACCESS_TOKEN' },
+      remoteAddress: '::ffff:198.51.100.30',
+      headers: {
+        'x-forwarded-for': '203.0.113.4',
+        'x-custom-header': 'must-not-forward',
+        'x-real-ip': '9.9.9.9',
+        authorization: 'Bearer spoofed-client-token',
+      },
+    })
+
+    await handler(req, res)
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    const [, calledInit] = fetchSpy.mock.calls[0]
+    expect(calledInit.headers).toEqual({
+      Authorization: 'Bearer COOKIE_ACCESS_TOKEN',
+      'X-Forwarded-For': '203.0.113.4, 198.51.100.30',
+    })
+    expect(Object.keys(calledInit.headers).sort()).toEqual(['Authorization', 'X-Forwarded-For'])
+
+    expect(resState.statusCode).toBe(200)
+    expect(resState.sentText).toBe(responseBodyText)
+    expect(resState.headers['authorization']).toBeUndefined()
+    expect(resState.headers['set-cookie']).toBeUndefined()
+    expect(resState.sentText).not.toContain('COOKIE_ACCESS_TOKEN')
+  })
+
+  it('relays upstream 429 status and body verbatim without clearing the session cookie (spec 0065, AC-6)', async () => {
+    const throttlerBody = JSON.stringify({
+      statusCode: 429,
+      message: 'ThrottlerException: Too Many Requests',
+    })
+    global.fetch = jest.fn().mockResolvedValue({
+      status: 429,
+      headers: new Map([['content-type', 'application/json']]),
+      text: jest.fn().mockResolvedValue(throttlerBody),
+    } as any)
+
+    const { req, res, resState } = createMockReqRes({
+      method: 'POST',
+      query: { path: ['deliveries'] },
+      url: '/api/partner-proxy/deliveries',
+      cookies: { [PARTNER_SESSION_COOKIE]: 'COOKIE_ACCESS_TOKEN' },
+      body: { quoteId: 'q-1' },
+      remoteAddress: '1.2.3.4',
+    })
+
+    await handler(req, res)
+
+    expect(resState.statusCode).toBe(429)
+    expect(resState.sentText).toBe(throttlerBody)
+    expect(resState.headers['set-cookie']).toBeUndefined()
   })
 })
 

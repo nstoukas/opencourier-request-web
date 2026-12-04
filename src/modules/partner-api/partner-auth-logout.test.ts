@@ -51,4 +51,18 @@ describe('/api/partner-auth/logout API Route', () => {
     expect(cookieHeader).toContain('oc_partner_session=')
     expect(cookieHeader).toContain('HttpOnly')
   })
+
+  it('makes no upstream backend fetch call on logout (spec 0065, AC-5)', () => {
+    const originalFetch = global.fetch
+    const fetchSpy = jest.fn()
+    global.fetch = fetchSpy
+    try {
+      const { req, res, resState } = createMockReqRes({ method: 'POST' })
+      handler(req, res)
+      expect(resState.statusCode).toBe(200)
+      expect(fetchSpy).not.toHaveBeenCalled()
+    } finally {
+      global.fetch = originalFetch
+    }
+  })
 })

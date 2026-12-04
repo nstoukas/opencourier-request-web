@@ -2,11 +2,19 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import handler from '../../pages/api/partner-auth/login'
 
 // Helper to construct lightweight mock req and res objects for Next.js API routes.
-function createMockReqRes(options: { method?: string; body?: any }) {
+function createMockReqRes(options: {
+  method?: string
+  body?: any
+  headers?: Record<string, string | string[] | undefined>
+  remoteAddress?: string
+}) {
+  // Real Node IncomingMessage always carries a headers object.
   const req = {
     method: options.method || 'POST',
     body: options.body,
-  } as NextApiRequest
+    headers: options.headers ?? {},
+    socket: options.remoteAddress !== undefined ? { remoteAddress: options.remoteAddress } : undefined,
+  } as unknown as NextApiRequest
 
   const resState = {
     statusCode: 200,
@@ -251,6 +259,66 @@ describe('/api/partner-auth/login API Route', () => {
 
     expect(resState.statusCode).toBe(502)
     expect(resState.jsonBody).toEqual({ message: 'Backend unreachable.' })
+    expect(resState.headers['set-cookie']).toBeUndefined()
+  })
+
+  it('sends X-Forwarded-For to the backend, forwards no other incoming header, and exposes no credential to the browser (spec 0065, AC-5)', async () => {
+    const fetchSpy = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: jest.fn().mockResolvedValue({
+        result: {
+          email: 'restaurant@volos.test',
+          apiKey: 'SECRET_API_KEY',
+          session: { accessToken: 'SECRET_TOKEN', expiresIn: 3600000 },
+        },
+      }),
+    } as any)
+    global.fetch = fetchSpy
+
+    const { req, res, resState } = createMockReqRes({
+      method: 'POST',
+      body: { email: 'restaurant@volos.test', password: 'correctpassword' },
+      remoteAddress: '::ffff:198.51.100.10',
+      headers: {
+        'x-forwarded-for': '203.0.113.2',
+        'x-custom-header': 'must-not-forward',
+        'x-real-ip': '9.9.9.9',
+      },
+    })
+
+    await handler(req, res)
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    const [, calledInit] = fetchSpy.mock.calls[0]
+    expect(calledInit.headers).toEqual({
+      'Content-Type': 'application/json',
+      'X-Forwarded-For': '203.0.113.2, 198.51.100.10',
+    })
+    expect(Object.keys(calledInit.headers).sort()).toEqual(['Content-Type', 'X-Forwarded-For'])
+
+    // Browser receives only email/language and HttpOnly cookie, never a raw token or API key.
+    expect(resState.statusCode).toBe(200)
+    expect(resState.jsonBody).toEqual({ email: 'restaurant@volos.test', language: null })
+    expect(resState.headers['set-cookie']).toContain('HttpOnly')
+  })
+
+  it('relays 429 from the backend without setting a cookie (spec 0065, AC-6)', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+      json: jest.fn().mockResolvedValue({ message: 'ThrottlerException: Too Many Requests' }),
+    } as any)
+
+    const { req, res, resState } = createMockReqRes({
+      method: 'POST',
+      body: { email: 'restaurant@volos.test', password: 'wrongpassword' },
+      remoteAddress: '1.2.3.4',
+    })
+
+    await handler(req, res)
+
+    expect(resState.statusCode).toBe(429)
     expect(resState.headers['set-cookie']).toBeUndefined()
   })
 })

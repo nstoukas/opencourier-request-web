@@ -2,11 +2,19 @@ import type { NextApiRequest, NextApiResponse } from 'next'
 import { PARTNER_SESSION_COOKIE } from '../../utils/partnerSession'
 import handler from '../../pages/api/partner-auth/session'
 
-function createMockReqRes(options: { method?: string; cookies?: Record<string, string> }) {
+function createMockReqRes(options: {
+  method?: string
+  cookies?: Record<string, string>
+  headers?: Record<string, string | string[] | undefined>
+  remoteAddress?: string
+}) {
+  // Real Node IncomingMessage always carries a headers object.
   const req = {
     method: options.method || 'GET',
     cookies: options.cookies || {},
-  } as NextApiRequest
+    headers: options.headers ?? {},
+    socket: options.remoteAddress !== undefined ? { remoteAddress: options.remoteAddress } : undefined,
+  } as unknown as NextApiRequest
 
   const resState = {
     statusCode: 200,
@@ -154,6 +162,80 @@ describe('/api/partner-auth/session API Route (spec 0017, AC-6)', () => {
     const { req, res, resState } = createMockReqRes({
       method: 'GET',
       cookies: { [PARTNER_SESSION_COOKIE]: 'VALID_TOKEN_OFFLINE' },
+    })
+
+    await handler(req, res)
+
+    expect(resState.statusCode).toBe(502)
+    expect(resState.jsonBody).toEqual({ message: 'The sign in could not be checked.' })
+    expect(resState.headers['set-cookie']).toBeUndefined()
+  })
+
+  it('sends X-Forwarded-For alongside Bearer token and forwards no other incoming header (spec 0065, AC-5)', async () => {
+    const fetchSpy = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: jest.fn().mockResolvedValue({ result: { email: 'restaurant@volos.test' } }),
+    } as any)
+    global.fetch = fetchSpy
+
+    const { req, res, resState } = createMockReqRes({
+      method: 'GET',
+      cookies: { [PARTNER_SESSION_COOKIE]: 'VALID_SESSION_TOKEN' },
+      remoteAddress: '::ffff:198.51.100.20',
+      headers: {
+        'x-forwarded-for': '203.0.113.3',
+        'x-custom-header': 'must-not-forward',
+        'x-real-ip': '9.9.9.9',
+      },
+    })
+
+    await handler(req, res)
+
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    const [, calledInit] = fetchSpy.mock.calls[0]
+    expect(calledInit.headers).toEqual({
+      Authorization: 'Bearer VALID_SESSION_TOKEN',
+      'X-Forwarded-For': '203.0.113.3, 198.51.100.20',
+    })
+    expect(Object.keys(calledInit.headers).sort()).toEqual(['Authorization', 'X-Forwarded-For'])
+    expect(resState.statusCode).toBe(200)
+    expect(resState.jsonBody).toEqual({ signedIn: true, email: 'restaurant@volos.test' })
+    expect(JSON.stringify(resState.jsonBody)).not.toContain('VALID_SESSION_TOKEN')
+  })
+
+  it('returns 429 with code TOO_MANY_REQUESTS and never clears the session cookie when upstream returns 429 (spec 0065, AC-6)', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+    } as any)
+
+    const { req, res, resState } = createMockReqRes({
+      method: 'GET',
+      cookies: { [PARTNER_SESSION_COOKIE]: 'VALID_TOKEN_RATE_LIMITED' },
+      remoteAddress: '1.2.3.4',
+    })
+
+    await handler(req, res)
+
+    expect(resState.statusCode).toBe(429)
+    expect(resState.jsonBody).toEqual({
+      message: 'Too many requests.',
+      code: 'TOO_MANY_REQUESTS',
+    })
+    expect(resState.headers['set-cookie']).toBeUndefined()
+  })
+
+  it('returns 502 with no Set-Cookie when upstream returns 503 (5xx still answers 502, spec 0065 AC-6)', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 503,
+    } as any)
+
+    const { req, res, resState } = createMockReqRes({
+      method: 'GET',
+      cookies: { [PARTNER_SESSION_COOKIE]: 'VALID_TOKEN_503' },
+      remoteAddress: '1.2.3.4',
     })
 
     await handler(req, res)

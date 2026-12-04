@@ -1,5 +1,6 @@
 import { renderHook, act } from '@testing-library/react'
 import { usePolledFetch } from './usePolledFetch'
+import { NO_ANSWER_CODE, TOO_MANY_REQUESTS_CODE } from '../i18n/serverText'
 
 describe('usePolledFetch hook (spec 0017, AC-4)', () => {
   let visibilityState: 'visible' | 'hidden' = 'visible'
@@ -357,5 +358,140 @@ describe('usePolledFetch hook (spec 0017, AC-4)', () => {
     })
     expect(result.current.data).toBe('data-at-5s')
     expect(result.current.isLoading).toBe(false)
+  })
+
+  describe('quiet 429 background refresh handling (spec 0065, AC-6)', () => {
+    // Helper to build an error matching manualRequestFetch's 429 shape.
+    function makeTooManyRequestsError() {
+      const err: any = new Error('ThrottlerException: Too Many Requests')
+      err.statusCode = 429
+      err.code = TOO_MANY_REQUESTS_CODE
+      return err
+    }
+
+    it('keeps data on screen and sets no error when a timer poll is refused with TOO_MANY_REQUESTS_CODE', async () => {
+      const loadMock = jest
+        .fn()
+        .mockResolvedValueOnce('initial-orders')
+        .mockRejectedValueOnce(makeTooManyRequestsError())
+        .mockResolvedValueOnce('refreshed-orders')
+
+      const { result } = renderHook(() =>
+        usePolledFetch(loadMock, { enabled: true, intervalMs: 30_000 }),
+      )
+
+      // First load succeeds so data is on screen
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(result.current.data).toBe('initial-orders')
+      expect(result.current.error).toBeUndefined()
+
+      // Background poll hits 429 -> stays quiet, keeps data and leaves error undefined
+      await act(async () => {
+        jest.advanceTimersByTime(30_000)
+      })
+      expect(result.current.data).toBe('initial-orders')
+      expect(result.current.error).toBeUndefined()
+      expect(result.current.isLoading).toBe(false)
+
+      // Next background poll still runs and updates the screen once accepted
+      await act(async () => {
+        jest.advanceTimersByTime(30_000)
+      })
+      expect(result.current.data).toBe('refreshed-orders')
+      expect(result.current.error).toBeUndefined()
+    })
+
+    it('stays quiet when a visibilitychange poll is refused with TOO_MANY_REQUESTS_CODE while data is on screen', async () => {
+      const loadMock = jest
+        .fn()
+        .mockResolvedValueOnce('initial-orders')
+        .mockRejectedValueOnce(makeTooManyRequestsError())
+
+      const { result } = renderHook(() =>
+        usePolledFetch(loadMock, { enabled: true, intervalMs: 30_000 }),
+      )
+
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(result.current.data).toBe('initial-orders')
+
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+
+      expect(result.current.data).toBe('initial-orders')
+      expect(result.current.error).toBeUndefined()
+    })
+
+    it('sets the error when the first load is refused with TOO_MANY_REQUESTS_CODE', async () => {
+      const rateLimitErr = makeTooManyRequestsError()
+      const loadMock = jest.fn().mockRejectedValueOnce(rateLimitErr)
+
+      const { result } = renderHook(() =>
+        usePolledFetch(loadMock, { enabled: true, intervalMs: 30_000 }),
+      )
+
+      await act(async () => {
+        await Promise.resolve()
+      })
+
+      expect(result.current.data).toBeUndefined()
+      expect(result.current.error).toBe(rateLimitErr)
+      expect(result.current.isLoading).toBe(false)
+    })
+
+    it('sets the error when a manual refetch is refused with TOO_MANY_REQUESTS_CODE even with data on screen', async () => {
+      const rateLimitErr = makeTooManyRequestsError()
+      const loadMock = jest
+        .fn()
+        .mockResolvedValueOnce('initial-orders')
+        .mockRejectedValueOnce(rateLimitErr)
+
+      const { result } = renderHook(() =>
+        usePolledFetch(loadMock, { enabled: true, intervalMs: 30_000 }),
+      )
+
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(result.current.data).toBe('initial-orders')
+
+      await act(async () => {
+        await result.current.refetch()
+      })
+
+      expect(result.current.data).toBe('initial-orders')
+      expect(result.current.error).toBe(rateLimitErr)
+    })
+
+    it('still sets the error when a background poll fails with any other error code', async () => {
+      const otherErr: any = new Error('Backend unreachable.')
+      otherErr.statusCode = 502
+      otherErr.code = NO_ANSWER_CODE
+
+      const loadMock = jest
+        .fn()
+        .mockResolvedValueOnce('initial-orders')
+        .mockRejectedValueOnce(otherErr)
+
+      const { result } = renderHook(() =>
+        usePolledFetch(loadMock, { enabled: true, intervalMs: 30_000 }),
+      )
+
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(result.current.data).toBe('initial-orders')
+
+      await act(async () => {
+        jest.advanceTimersByTime(30_000)
+      })
+
+      expect(result.current.data).toBe('initial-orders')
+      expect(result.current.error).toBe(otherErr)
+    })
   })
 })

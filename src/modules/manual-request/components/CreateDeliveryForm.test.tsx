@@ -28,6 +28,7 @@ import {
   VOLOS_CENTRE,
 } from '../utils/orderForm'
 import { createI18n } from '../../../i18n/createI18n'
+import { TOO_MANY_REQUESTS_CODE } from '../../../i18n/serverText'
 
 const t = createI18n('en').t
 
@@ -1867,6 +1868,46 @@ describe('CreateDeliveryForm (spec 0006 & spec 0016)', () => {
       const alert = await screen.findByRole('alert')
       expect(alert).toHaveTextContent('The address lookup failed. Check your connection and try again.')
       expect(screen.queryByTestId('mock-pin-map-canvas')).not.toBeInTheDocument()
+    })
+
+    it('spec 0065 (AC-6): shows common.tooManyRequests and keeps form input when Send order fails with 429', async () => {
+      mockCreateQuote.mockResolvedValue({
+        id: 'quote-429-test',
+        quoteRangeFrom: 350,
+        quoteRangeTo: 350,
+        currency: 'EUR',
+        duration: 15,
+        distance: 2.0,
+        distanceUnit: 'km',
+        expiresAt: new Date(Date.now() + 600_000).toISOString(),
+        dropoffEta: null,
+        createdAt: new Date().toISOString(),
+      })
+
+      const rateLimitErr: any = new Error('ThrottlerException: Too Many Requests')
+      rateLimitErr.statusCode = 429
+      rateLimitErr.code = TOO_MANY_REQUESTS_CODE
+      mockConfirmDelivery.mockRejectedValueOnce(rateLimitErr)
+
+      render(<CreateDeliveryForm />)
+
+      fireEvent.click(screen.getByText('Vassilis Spanoulis').closest('[role="option"]')!)
+      fireEvent.click(screen.getByRole('radio', { name: 'Now' }))
+      fireEvent.click(screen.getByRole('radio', { name: 'Small' }))
+      const totalInput = screen.getByLabelText(/Order total/i)
+      fireEvent.change(totalInput, { target: { value: '18.50' } })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Get price' }))
+      const sendBtn = await screen.findByRole('button', { name: 'Send order' })
+      fireEvent.click(sendBtn)
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent('Too many requests. Wait a minute and try again.')
+      expect(alert).not.toHaveTextContent('ThrottlerException')
+      // Form keeps what was typed and does not navigate away
+      expect(totalInput).toHaveValue('18.50')
+      expect(screen.getByText('Vassilis Spanoulis')).toBeInTheDocument()
+      expect(mockNavigator.goToManualRequestStatus).not.toHaveBeenCalled()
     })
   })
 })
