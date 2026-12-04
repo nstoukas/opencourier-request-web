@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { listSavedCustomers } from '../../../api/savedCustomersApi'
 import type { SavedCustomer } from '../types'
+import { isTooManyRequests } from '../../../i18n/serverText'
 
 // How long typing must pause before a search goes out (spec 0005, AC-3).
 export const SEARCH_PAUSE_MS = 300
@@ -11,7 +12,8 @@ export type SearchState =
   | { status: 'idle' }
   | { status: 'loading' }
   | { status: 'ready'; items: SavedCustomer[]; total: number }
-  | { status: 'error' }
+  // `tooManyRequests`: refused for too many requests in a minute (spec 0065), said as such.
+  | { status: 'error'; tooManyRequests?: boolean }
 
 // The order form picker's search: after a 300 ms pause, up to `perPage` customers matching `query`.
 // Only the latest search counts: each new one aborts the one before, so an older answer arriving
@@ -34,8 +36,8 @@ export function useSavedCustomerSearch(query: string, perPage: number): SearchSt
         if (!controller.signal.aborted) {
           setState({ status: 'ready', items: result.items, total: result.total })
         }
-      } catch {
-        if (!controller.signal.aborted) setState({ status: 'error' })
+      } catch (err) {
+        if (!controller.signal.aborted) setState({ status: 'error', tooManyRequests: isTooManyRequests(err) })
       }
     }, SEARCH_PAUSE_MS)
 

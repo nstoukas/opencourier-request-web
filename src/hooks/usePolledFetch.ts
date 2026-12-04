@@ -43,6 +43,7 @@ export function usePolledFetch<T>(
         const quiet =
           kind === 'poll' &&
           hasData.current &&
+          // `as`: the error's type is unknown; this reads it as an object that may carry a code.
           (err as { code?: unknown } | null)?.code === TOO_MANY_REQUESTS_CODE
         if (!quiet) setError(err)
       } finally {

@@ -53,6 +53,11 @@ export const NO_ANSWER_CODE = 'NO_ANSWER'
 // Spec 0065 (row 206): the code a 429 gets, whatever the backend said (its words are the throttler's English).
 export const TOO_MANY_REQUESTS_CODE = 'TOO_MANY_REQUESTS'
 
+/** Whether a failed call was refused for too many requests in a minute (spec 0065). */
+export function isTooManyRequests(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === TOO_MANY_REQUESTS_CODE
+}
+
 // A value the server sends inside `params`. A "part" is a piece of sentence with its own template
 // (only delivery records use them; refusals and banners send plain values), kept so the renderer
 // stays line for line the backend's.

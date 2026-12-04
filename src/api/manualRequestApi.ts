@@ -104,11 +104,13 @@ export async function manualRequestFetch<T>(
     const err: any = new Error(message)
     err.statusCode = wrapped?.statusCode ?? response.status
     // A 429 is worded by the portal (spec 0065): the backend's words are the throttler's English.
-    err.code = response.status === 429
-      ? TOO_MANY_REQUESTS_CODE
-      : noWordsForTheRestaurant(err.statusCode, wrapped?.code ?? body?.code, wrapped?.message ?? body?.message)
-      ? NO_ANSWER_CODE
-      : wrapped?.code
+    if (response.status === 429) {
+      err.code = TOO_MANY_REQUESTS_CODE
+    } else if (noWordsForTheRestaurant(err.statusCode, wrapped?.code ?? body?.code, wrapped?.message ?? body?.message)) {
+      err.code = NO_ANSWER_CODE
+    } else {
+      err.code = wrapped?.code
+    }
     // A refusal with a number, a time or a name in it sends them here, so the portal can word it in its
     // reader's language (spec 0054, AC-6; src/i18n/serverText.ts).
     err.params = wrapped?.params

@@ -17,13 +17,15 @@ import type { SavedCustomer } from '../types'
 import { CustomerCard } from './CustomerCard'
 import { CustomerDialog } from './CustomerDialog'
 import { DeleteCustomerDialog } from './DeleteCustomerDialog'
+import { isTooManyRequests } from '../../../i18n/serverText'
 
 // Customers per page of the list (spec 0005, request-web design).
 export const CUSTOMERS_PAGE_SIZE = 20
 
 type ListState =
   | { status: 'loading' }
-  | { status: 'error' }
+  // `tooManyRequests`: refused for too many requests in a minute (spec 0065), said as such.
+  | { status: 'error'; tooManyRequests?: boolean }
   | { status: 'ready'; items: SavedCustomer[]; total: number; page: number }
 
 /**
@@ -64,8 +66,8 @@ export function CustomersPage() {
       .then((result) => {
         if (!controller.signal.aborted) setList({ status: 'ready', items: result.items, total: result.total, page: 1 })
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setList({ status: 'error' })
+      .catch((err) => {
+        if (!controller.signal.aborted) setList({ status: 'error', tooManyRequests: isTooManyRequests(err) })
       })
     return () => controller.abort()
   }, [search, reloadCount])
@@ -87,8 +89,12 @@ export function CustomersPage() {
         if (items.length >= next.total) setTimeout(() => countRef.current?.focus(), 0)
         return { status: 'ready', items, total: next.total, page: current.page + 1 }
       })
-    } catch {
-      toast({ title: t('customers.loadMoreFailed'), description: t('customers.tryAgainSoon'), variant: 'destructive' })
+    } catch (err) {
+      toast({
+        title: t('customers.loadMoreFailed'),
+        description: t(isTooManyRequests(err) ? 'common.tooManyRequests' : 'customers.tryAgainSoon'),
+        variant: 'destructive',
+      })
     } finally {
       setIsLoadingMore(false)
     }
@@ -164,7 +170,7 @@ export function CustomersPage() {
           <Alert variant="destructive">
             <WarningCircle className="size-4" aria-hidden="true" />
             <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-              <span>{t('customers.loadFailed')}</span>
+              <span>{t(list.tooManyRequests ? 'common.tooManyRequests' : 'customers.loadFailed')}</span>
               <Button type="button" variant="outline" size="sm" onClick={() => setReloadCount((count) => count + 1)}>
                 {t('common.tryAgain')}
               </Button>

@@ -47,6 +47,7 @@ import {
 import { addSavedCustomer, listSavedCustomers, updateSavedCustomer } from '../../../api/savedCustomersApi'
 import type { SavedCustomer, SavedCustomerError, SavedCustomerFields } from '../types'
 import { DEFAULT_COUNTRY_CODE, phoneSearchDigits } from '../utils/fields'
+import { isTooManyRequests } from '../../../i18n/serverText'
 
 // The dialog's own small form. The address uses the order form's field names (`dropoffAddress`,
 // `dropoffLatitude`, `dropoffLongitude`) so AddressSection can be reused unchanged in its compact mode.
@@ -246,6 +247,11 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
       }
       if (failure.statusCode === 409) {
         setError(await clashMessage(values.phone, failure.conflictingCustomerId))
+        return
+      }
+      // Too many requests in a minute (spec 0065): said as such, the form keeps what was typed.
+      if (isTooManyRequests(failure)) {
+        setError(keyMessage('common.tooManyRequests'))
         return
       }
       // A 422's message is a plain sentence written for the restaurant; anything else gets a general one.

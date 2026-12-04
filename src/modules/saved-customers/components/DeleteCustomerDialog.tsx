@@ -13,6 +13,7 @@ import {
 } from '../../../admin-web-components'
 import { deleteSavedCustomer } from '../../../api/savedCustomersApi'
 import type { SavedCustomer, SavedCustomerError } from '../types'
+import { isTooManyRequests } from '../../../i18n/serverText'
 
 interface DeleteCustomerDialogProps {
   customer: SavedCustomer
@@ -39,7 +40,7 @@ export function DeleteCustomerDialog({ customer, onClose, onDeleted }: DeleteCus
         onDeleted(customer.id)
         return
       }
-      setErrorKey('customers.deleteFailed')
+      setErrorKey(isTooManyRequests(err) ? 'common.tooManyRequests' : 'customers.deleteFailed')
       setIsDeleting(false)
     }
   }

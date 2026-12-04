@@ -76,7 +76,7 @@ export function SavedCustomerPicker({ linked, onPick, changeRef }: SavedCustomer
     : search.status === 'loading'
       ? t('picker.searching')
       : search.status === 'error'
-        ? t('picker.unavailable')
+        ? t(search.tooManyRequests ? 'common.tooManyRequests' : 'picker.unavailable')
         : search.status === 'ready' && search.items.length === 0
           ? t('picker.noMatch')
           : ''
