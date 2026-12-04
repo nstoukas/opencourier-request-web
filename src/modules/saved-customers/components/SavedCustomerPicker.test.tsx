@@ -114,14 +114,32 @@ describe('SavedCustomerPicker', () => {
     ).toBeInTheDocument()
   })
 
-  it('displays "Search is not available. Fill in the fields below." when search errors', () => {
-    ;(useSavedCustomerSearch as jest.Mock).mockReturnValue({ status: 'error' })
+  it('displays "Search is not available. Fill in the fields below." when search errors without tooManyRequests', () => {
+    ;(useSavedCustomerSearch as jest.Mock).mockReturnValue({ status: 'error', tooManyRequests: false })
 
     render(<SavedCustomerPicker linked={null} onPick={onPickMock} changeRef={defaultChangeRef} />)
 
     expect(
       screen.getByText('Search is not available. Fill in the fields below.'),
     ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Too many requests. Wait a minute and try again.'),
+    ).not.toBeInTheDocument()
+  })
+
+  it('spec 0065 (AC-6): displays common.tooManyRequests instead of picker.unavailable when search errors with tooManyRequests', () => {
+    ;(useSavedCustomerSearch as jest.Mock).mockReturnValue({ status: 'error', tooManyRequests: true })
+
+    render(<SavedCustomerPicker linked={null} onPick={onPickMock} changeRef={defaultChangeRef} />)
+
+    const status = screen
+      .getByText('Too many requests. Wait a minute and try again.')
+      .closest('[role="status"]')
+    expect(status).toBeInTheDocument()
+    expect(status?.closest('[role="listbox"]')).toBeNull()
+    expect(
+      screen.queryByText('Search is not available. Fill in the fields below.'),
+    ).not.toBeInTheDocument()
   })
 
   it('renders up to 8 rows formatted as "name · phone · street" and clicking picks customer', () => {

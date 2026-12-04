@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import DeliveriesPage from '../../pages/manual-request/deliveries/index'
 import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../../i18n/createI18n'
+import { TOO_MANY_REQUESTS_CODE } from '../../i18n/serverText'
 import { usePartnerSession } from '../../hooks/usePartnerSession'
 import {
   fetchPartnerDelivery,
@@ -691,5 +692,93 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
     // Clicking it opens the cancel dialog
     fireEvent.click(cancelBtn)
     expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+  })
+
+  describe('429 rate-limit handling on edit and cancel (spec 0065, AC-6)', () => {
+    const sampleOrder = {
+      id: 'del-429',
+      status: 'ACCEPTED',
+      orderReference: 'ORD-429',
+      totalCost: 500,
+      currencyCode: 'EUR',
+      createdAt: '2026-07-29T10:00:00Z',
+      pickup: { pickupName: 'Nosh', city: 'Volos', pickupNotes: '' },
+      dropoff: { dropoffName: 'Customer A', city: 'Volos', dropoffNotes: '' },
+    }
+
+    function makeTooManyRequestsError() {
+      return Object.assign(new Error('ThrottlerException: Too Many Requests'), {
+        statusCode: 429,
+        code: TOO_MANY_REQUESTS_CODE,
+      })
+    }
+
+    beforeEach(() => {
+      ;(usePartnerSession as jest.Mock).mockReturnValue({
+        isSignedIn: true,
+        isLoading: false,
+      })
+      ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+        data: {
+          data: [sampleOrder],
+          pagination: { currentPage: 1, totalPages: 1 },
+          historyDays: 30,
+        },
+        isLoading: false,
+        error: undefined,
+        refetch: mockRefetch,
+      })
+    })
+
+    it('shows common.tooManyRequests when opening Edit fails with 429', async () => {
+      ;(fetchPartnerDelivery as jest.Mock).mockRejectedValueOnce(makeTooManyRequestsError())
+
+      render(<DeliveriesPage />)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+
+      expect(
+        await screen.findByText('Too many requests. Wait a minute and try again.'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/ThrottlerException/)).not.toBeInTheDocument()
+      expect(screen.queryByText('Failed to load delivery details.')).not.toBeInTheDocument()
+    })
+
+    it('shows common.tooManyRequests when saving Edit fails with 429 and keeps typed changes', async () => {
+      const mockUpdate = jest.fn().mockRejectedValueOnce(makeTooManyRequestsError())
+      ;(useUpdateManualRequestDeliveryMutation as jest.Mock).mockReturnValue([mockUpdate, { isLoading: false }])
+      ;(fetchPartnerDelivery as jest.Mock).mockResolvedValueOnce(sampleOrder)
+
+      render(<DeliveriesPage />)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+      const dialog = await screen.findByRole('dialog')
+
+      const refInput = within(dialog).getByLabelText('Order Reference') as HTMLInputElement
+      fireEvent.change(refInput, { target: { value: 'ORD-429-EDITED' } })
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Save changes' }))
+
+      expect(
+        await within(dialog).findByText('Too many requests. Wait a minute and try again.'),
+      ).toBeInTheDocument()
+      expect(within(dialog).queryByText(/ThrottlerException/)).not.toBeInTheDocument()
+      expect(refInput.value).toBe('ORD-429-EDITED')
+    })
+
+    it('shows common.tooManyRequests when confirming Cancel fails with 429', async () => {
+      mockCancel.mockRejectedValueOnce(makeTooManyRequestsError())
+
+      render(<DeliveriesPage />)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+      const dialog = screen.getByRole('alertdialog')
+
+      fireEvent.click(within(dialog).getByRole('button', { name: /Cancel delivery/i }))
+
+      const alert = await within(dialog).findByRole('alert')
+      expect(alert).toHaveTextContent('Too many requests. Wait a minute and try again.')
+      expect(alert).not.toHaveTextContent('ThrottlerException')
+      expect(mockRefetch).not.toHaveBeenCalled()
+    })
   })
 })

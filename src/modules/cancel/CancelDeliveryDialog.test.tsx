@@ -3,6 +3,7 @@ import '@testing-library/jest-dom'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { CancelDeliveryDialog } from './CancelDeliveryDialog'
 import { useCancelManualRequestDeliveryMutation } from '../../api/manualRequestApi'
+import { TOO_MANY_REQUESTS_CODE } from '../../i18n/serverText'
 
 // Mock the cancel mutation hook so we can control loading, errors and assertions.
 const mockCancelDelivery = jest.fn()
@@ -207,5 +208,38 @@ describe('CancelDeliveryDialog (spec 0015, AC-5)', () => {
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('The delivery could not be cancelled. Try again in a moment.')
     expect(onCancelled).not.toHaveBeenCalled()
+  })
+
+  it('spec 0065 (AC-6): shows common.tooManyRequests on 429, keeps dialog open and selection intact, and re-enables buttons', async () => {
+    const error429 = Object.assign(new Error('ThrottlerException: Too Many Requests'), {
+      statusCode: 429,
+      code: TOO_MANY_REQUESTS_CODE,
+    })
+    mockCancelDelivery.mockRejectedValueOnce(error429)
+
+    render(
+      <CancelDeliveryDialog
+        deliveryId={deliveryId}
+        onClose={onClose}
+        onCancelled={onCancelled}
+      />,
+    )
+
+    const customerRadio = screen.getByLabelText('The customer asked to cancel')
+    fireEvent.click(customerRadio)
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel delivery' }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Too many requests. Wait a minute and try again.')
+    expect(alert).not.toHaveTextContent('ThrottlerException')
+    expect(alert).not.toHaveTextContent('The delivery could not be cancelled.')
+
+    // Dialog stays open, keeps the chosen radio, and re-enables both buttons.
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument()
+    expect(customerRadio).toBeChecked()
+    expect(screen.getByRole('button', { name: 'Keep it' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Cancel delivery' })).toBeEnabled()
+    expect(onCancelled).not.toHaveBeenCalled()
+    expect(onClose).not.toHaveBeenCalled()
   })
 })

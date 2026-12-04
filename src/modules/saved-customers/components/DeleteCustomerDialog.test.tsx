@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { DeleteCustomerDialog } from './DeleteCustomerDialog'
 import { deleteSavedCustomer } from '../../../api/savedCustomersApi'
 import type { SavedCustomer } from '../types'
+import { TOO_MANY_REQUESTS_CODE } from '../../../i18n/serverText'
 
 jest.mock('../../../api/savedCustomersApi', () => ({
   deleteSavedCustomer: jest.fn(),
@@ -106,6 +107,34 @@ describe('DeleteCustomerDialog', () => {
     expect(onDeletedMock).not.toHaveBeenCalled()
 
     // Delete button is enabled again so user can retry
+    expect(deleteBtn).toBeEnabled()
+  })
+
+  it('spec 0065 (AC-6): shows common.tooManyRequests on 429, does not call onDeleted, and re-enables Delete', async () => {
+    const error429 = Object.assign(new Error('ThrottlerException: Too Many Requests'), {
+      statusCode: 429,
+      code: TOO_MANY_REQUESTS_CODE,
+    })
+    ;(deleteSavedCustomer as jest.Mock).mockRejectedValueOnce(error429)
+
+    render(
+      <DeleteCustomerDialog
+        customer={customer}
+        onClose={onCloseMock}
+        onDeleted={onDeletedMock}
+      />,
+    )
+
+    const deleteBtn = screen.getByRole('button', { name: 'Delete' })
+    fireEvent.click(deleteBtn)
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Too many requests. Wait a minute and try again.')
+    expect(alert).not.toHaveTextContent('ThrottlerException')
+    expect(alert).not.toHaveTextContent('The customer could not be deleted.')
+
+    expect(onDeletedMock).not.toHaveBeenCalled()
+    expect(onCloseMock).not.toHaveBeenCalled()
     expect(deleteBtn).toBeEnabled()
   })
 })

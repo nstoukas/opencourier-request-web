@@ -1,7 +1,14 @@
 import { createI18n } from './createI18n'
 import { el } from './resources/el'
 import { en } from './resources/en'
-import { serverMessage, TOO_MANY_REQUESTS_CODE, ServerError } from './serverText'
+import {
+  isTooManyRequests,
+  NO_ANSWER_CODE,
+  REQUEST_TIMEOUT_CODE,
+  serverMessage,
+  TOO_MANY_REQUESTS_CODE,
+  ServerError,
+} from './serverText'
 import { manualRequestFetch } from '../api/manualRequestApi'
 
 const EXPECTED_EN = 'Too many requests. Wait a minute and try again.'
@@ -67,5 +74,27 @@ describe('serverMessage and translations for 429 too many requests (spec 0065, A
     } finally {
       global.fetch = originalFetch
     }
+  })
+
+  describe('isTooManyRequests helper', () => {
+    it('returns true for objects and Errors carrying TOO_MANY_REQUESTS_CODE', () => {
+      expect(isTooManyRequests({ code: TOO_MANY_REQUESTS_CODE })).toBe(true)
+      const err = Object.assign(new Error('ThrottlerException: Too Many Requests'), {
+        statusCode: 429,
+        code: TOO_MANY_REQUESTS_CODE,
+      })
+      expect(isTooManyRequests(err)).toBe(true)
+    })
+
+    it('returns false for other error codes, plain errors, null, undefined, and primitives', () => {
+      expect(isTooManyRequests({ code: NO_ANSWER_CODE })).toBe(false)
+      expect(isTooManyRequests({ code: REQUEST_TIMEOUT_CODE })).toBe(false)
+      expect(isTooManyRequests({ statusCode: 429 })).toBe(false)
+      expect(isTooManyRequests(new Error('Network error'))).toBe(false)
+      expect(isTooManyRequests(null)).toBe(false)
+      expect(isTooManyRequests(undefined)).toBe(false)
+      expect(isTooManyRequests(TOO_MANY_REQUESTS_CODE)).toBe(false)
+      expect(isTooManyRequests(429)).toBe(false)
+    })
   })
 })

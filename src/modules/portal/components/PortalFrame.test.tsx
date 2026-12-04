@@ -1,6 +1,6 @@
 import React from 'react'
 import '@testing-library/jest-dom'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import {
   PortalFrame,
@@ -534,6 +534,72 @@ describe('PortalFrame gate and frame layout', () => {
 
     fireEvent.click(tryAgainBtn)
     expect(refreshMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('spec 0065 (AC-6): keeps a signed in restaurant in the portal when a session recheck answers 429', async () => {
+    // Use the real usePartnerSession hook so PortalFrame's 401 listener drives fetchPartnerSession directly.
+    const { usePartnerSession: actualUsePartnerSession } = jest.requireActual('../../../hooks/usePartnerSession')
+    ;(usePartnerSession as jest.Mock).mockImplementation(actualUsePartnerSession)
+
+    // Controlled promise so we can flush the rejected recheck completely before asserting.
+    let rejectRecheck!: (err: Error) => void
+    const recheckPromise = new Promise<never>((_resolve, reject) => {
+      rejectRecheck = reject
+    })
+
+    ;(api.fetchPartnerSession as jest.Mock)
+      .mockResolvedValueOnce({ signedIn: true, email: 'restaurant@volos.test' })
+      .mockReturnValueOnce(recheckPromise)
+
+    render(
+      <PortalFrame>
+        <div data-testid="protected-orders">My Orders Content</div>
+      </PortalFrame>,
+    )
+
+    expect(await screen.findByTestId('protected-orders')).toBeInTheDocument()
+    expect(screen.getByText('restaurant@volos.test')).toBeInTheDocument()
+
+    // A 401 from another call triggers recheck(); settle its 429 refusal inside act.
+    act(() => {
+      notifyPartnerUnauthorized()
+    })
+    expect(api.fetchPartnerSession).toHaveBeenCalledTimes(2)
+
+    await act(async () => {
+      rejectRecheck(new Error('Session check failed (HTTP 429)'))
+      await recheckPromise.catch(() => {})
+    })
+
+    // Restaurant stays signed in: protected page remains visible and SignInScreen never appears.
+    expect(screen.getByTestId('protected-orders')).toBeInTheDocument()
+    expect(screen.getByText('restaurant@volos.test')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Restaurant Portal' })).not.toBeInTheDocument()
+    expect(screen.queryByText(t(SESSION_ENDED_NOTICE))).not.toBeInTheDocument()
+  })
+
+  it('spec 0065 (AC-6): initial session check refused with 429 shows check-failed retry screen instead of signing out', async () => {
+    const { usePartnerSession: actualUsePartnerSession } = jest.requireActual('../../../hooks/usePartnerSession')
+    ;(usePartnerSession as jest.Mock).mockImplementation(actualUsePartnerSession)
+
+    ;(api.fetchPartnerSession as jest.Mock)
+      .mockRejectedValueOnce(new Error('Session check failed (HTTP 429)'))
+      .mockResolvedValueOnce({ signedIn: true, email: 'restaurant@volos.test' })
+
+    render(
+      <PortalFrame>
+        <div data-testid="protected-orders">My Orders Content</div>
+      </PortalFrame>,
+    )
+
+    // Shows check-failed alert with Try again, never the sign-in screen or "Your session ended".
+    expect(await screen.findByRole('alert')).toHaveTextContent(t(SESSION_CHECK_FAILED))
+    expect(screen.queryByRole('heading', { name: 'Restaurant Portal' })).not.toBeInTheDocument()
+    expect(screen.queryByText(t(SESSION_ENDED_NOTICE))).not.toBeInTheDocument()
+
+    // Retrying once the limit passes lands directly on the signed-in page.
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+    expect(await screen.findByTestId('protected-orders')).toBeInTheDocument()
   })
 })
 

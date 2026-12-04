@@ -19,6 +19,7 @@ import {
 import type { SavedCustomer } from '../types'
 import { FLOOR_MAX, DOORBELL_MAX } from '../../manual-request/utils/orderForm'
 import { createI18n } from '../../../i18n/createI18n'
+import { TOO_MANY_REQUESTS_CODE } from '../../../i18n/serverText'
 
 const t = createI18n('en').t
 
@@ -454,5 +455,70 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
     await waitFor(() => {
       expect(onGoneMock).toHaveBeenCalledWith('cust-100')
     })
+  })
+
+  it('spec 0065 (AC-6): shows common.tooManyRequests and keeps what was typed when save answers 429', async () => {
+    const error429 = Object.assign(new Error('ThrottlerException: Too Many Requests'), {
+      statusCode: 429,
+      code: TOO_MANY_REQUESTS_CODE,
+    })
+    ;(updateSavedCustomer as jest.Mock).mockRejectedValueOnce(error429)
+
+    render(
+      <CustomerDialog
+        customer={existingCustomer}
+        onClose={onCloseMock}
+        onSaved={onSavedMock}
+        onGone={onGoneMock}
+      />,
+    )
+
+    // Edit several fields before saving so we can confirm nothing is cleared on 429.
+    const nameInput = screen.getByLabelText(/^Name$/i)
+    const phoneInput = screen.getByLabelText(/^Phone$/i)
+    const notesInput = screen.getByLabelText(/Notes for the rider/i)
+    fireEvent.change(nameInput, { target: { value: 'Eleni Updated' } })
+    fireEvent.change(phoneInput, { target: { value: '+306911112222' } })
+    fireEvent.change(notesInput, { target: { value: 'Ring the top bell' } })
+
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Too many requests. Wait a minute and try again.')
+    expect(alert).not.toHaveTextContent('ThrottlerException')
+    expect(alert).not.toHaveTextContent('The customer could not be saved.')
+
+    // Form keeps what was typed and stays open.
+    expect(nameInput).toHaveValue('Eleni Updated')
+    expect(phoneInput).toHaveValue('+306911112222')
+    expect(notesInput).toHaveValue('Ring the top bell')
+    expect(onSavedMock).not.toHaveBeenCalled()
+    expect(onCloseMock).not.toHaveBeenCalled()
+  })
+
+  it('spec 0065 (AC-6): non-429 save failures keep customerDialog.saveFailed and keep what was typed', async () => {
+    const error500 = Object.assign(new Error('Internal server error'), {
+      statusCode: 500,
+    })
+    ;(updateSavedCustomer as jest.Mock).mockRejectedValueOnce(error500)
+
+    render(
+      <CustomerDialog
+        customer={existingCustomer}
+        onClose={onCloseMock}
+        onSaved={onSavedMock}
+        onGone={onGoneMock}
+      />,
+    )
+
+    const nameInput = screen.getByLabelText(/^Name$/i)
+    fireEvent.change(nameInput, { target: { value: 'Eleni Still Here' } })
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('The customer could not be saved. Try again in a moment.')
+    expect(alert).not.toHaveTextContent('Too many requests.')
+    expect(nameInput).toHaveValue('Eleni Still Here')
+    expect(onSavedMock).not.toHaveBeenCalled()
   })
 })

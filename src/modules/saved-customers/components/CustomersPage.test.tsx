@@ -4,6 +4,7 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { CustomersPage } from './CustomersPage'
 import { listSavedCustomers, deleteSavedCustomer } from '../../../api/savedCustomersApi'
 import type { SavedCustomer } from '../types'
+import { TOO_MANY_REQUESTS_CODE } from '../../../i18n/serverText'
 
 const mockToast = jest.fn()
 jest.mock('../../../admin-web-components', () => {
@@ -537,5 +538,74 @@ describe('CustomersPage', () => {
     expect(
       screen.getByText(/Customers you save from an order appear here\./i),
     ).toBeInTheDocument()
+  })
+
+  describe('429 rate-limit handling (spec 0065, AC-6)', () => {
+    function makeTooManyRequestsError() {
+      return Object.assign(new Error('ThrottlerException: Too Many Requests'), {
+        statusCode: 429,
+        code: TOO_MANY_REQUESTS_CODE,
+      })
+    }
+
+    it('shows common.tooManyRequests instead of customers.loadFailed when the list load answers 429', async () => {
+      ;(listSavedCustomers as jest.Mock).mockRejectedValueOnce(makeTooManyRequestsError())
+
+      render(<CustomersPage />)
+
+      expect(
+        await screen.findByText('Too many requests. Wait a minute and try again.'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText('Your saved customers could not be loaded.')).not.toBeInTheDocument()
+      expect(screen.queryByText(/ThrottlerException/)).not.toBeInTheDocument()
+
+      // Clicking Try again retries the load and renders customers once accepted.
+      ;(listSavedCustomers as jest.Mock).mockResolvedValueOnce({
+        items: [customer1],
+        total: 1,
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+      expect(await screen.findByText('Giannis Antetokounmpo')).toBeInTheDocument()
+    })
+
+    it('uses common.tooManyRequests as the Show more error toast description on 429', async () => {
+      ;(listSavedCustomers as jest.Mock)
+        .mockResolvedValueOnce({ items: [customer1], total: 2 })
+        .mockRejectedValueOnce(makeTooManyRequestsError())
+
+      render(<CustomersPage />)
+      await screen.findByText('Giannis Antetokounmpo')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+
+      await waitFor(() => {
+        expect(mockToast).toHaveBeenCalledWith({
+          title: 'Could not load more customers',
+          description: 'Too many requests. Wait a minute and try again.',
+          variant: 'destructive',
+        })
+      })
+      // Customers already on screen stay visible.
+      expect(screen.getByText('Giannis Antetokounmpo')).toBeInTheDocument()
+    })
+
+    it('keeps customers.tryAgainSoon as the Show more error toast description on non-429 errors', async () => {
+      ;(listSavedCustomers as jest.Mock)
+        .mockResolvedValueOnce({ items: [customer1], total: 2 })
+        .mockRejectedValueOnce(new Error('Network error'))
+
+      render(<CustomersPage />)
+      await screen.findByText('Giannis Antetokounmpo')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
+
+      await waitFor(() => {
+        expect(mockToast).toHaveBeenCalledWith({
+          title: 'Could not load more customers',
+          description: 'Try again in a moment.',
+          variant: 'destructive',
+        })
+      })
+    })
   })
 })

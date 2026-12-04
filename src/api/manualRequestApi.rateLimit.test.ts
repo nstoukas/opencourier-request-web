@@ -1,4 +1,4 @@
-import { manualRequestFetch } from './manualRequestApi'
+import { fetchPartnerSession, manualRequestFetch } from './manualRequestApi'
 import { onPartnerUnauthorized } from './partnerSessionEvents'
 import { TOO_MANY_REQUESTS_CODE } from '../i18n/serverText'
 
@@ -150,5 +150,15 @@ describe('manualRequestFetch 429 rate-limit handling (spec 0065, AC-6)', () => {
       statusCode: 503,
       code: 'NO_COURIERS',
     })
+  })
+
+  it('fetchPartnerSession throws on HTTP 429 instead of reporting signed out', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: false,
+      status: 429,
+      json: jest.fn().mockResolvedValue({ message: 'Too many requests.', code: 'TOO_MANY_REQUESTS' }),
+    } as any)
+
+    await expect(fetchPartnerSession()).rejects.toThrow('Session check failed (HTTP 429)')
   })
 })

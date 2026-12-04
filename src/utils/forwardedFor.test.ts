@@ -63,20 +63,25 @@ describe('forwardedForHeader (spec 0065, AC-5)', () => {
     })
   })
 
-  it('returns the incoming chain alone when socket remoteAddress is missing', () => {
+  it('returns an empty object when socket remoteAddress is missing, even if an incoming X-Forwarded-For exists', () => {
+    // Row 206 review fix: without a socket address of our own, an incoming chain could be entirely forged by the browser.
     const reqString = makeRequest({
       remoteAddress: undefined,
       headers: { 'x-forwarded-for': 'a, b' },
     })
-    expect(forwardedForHeader(reqString)).toEqual({ 'X-Forwarded-For': 'a, b' })
+    expect(forwardedForHeader(reqString)).toEqual({})
 
     const reqArray = makeRequest({
       hasSocket: false,
       headers: { 'x-forwarded-for': ['10.0.0.1', '10.0.0.2'] },
     })
-    expect(forwardedForHeader(reqArray)).toEqual({
-      'X-Forwarded-For': '10.0.0.1, 10.0.0.2',
+    expect(forwardedForHeader(reqArray)).toEqual({})
+
+    const reqEmptyRemote = makeRequest({
+      remoteAddress: '',
+      headers: { 'x-forwarded-for': '203.0.113.5' },
     })
+    expect(forwardedForHeader(reqEmptyRemote)).toEqual({})
   })
 
   it('returns an empty object when neither socket address nor incoming header is present', () => {

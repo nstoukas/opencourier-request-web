@@ -8,7 +8,7 @@ import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../../i18n/createI18n'
 import { EditDeliveryDialog, toDatetimeLocal, timeToSend, textToSend } from './EditDeliveryDialog'
 import { fetchPartnerDelivery, useUpdateManualRequestDeliveryMutation } from '../../api/manualRequestApi'
-import { REQUEST_TIMEOUT_CODE } from '../../i18n/serverText'
+import { REQUEST_TIMEOUT_CODE, TOO_MANY_REQUESTS_CODE } from '../../i18n/serverText'
 import { PartnerDeliveryDto, PartnerDeliveryDropoffDto, PartnerDeliveryPickupDto } from '../manual-request/types'
 
 // Mock the manualRequestApi functions used by EditDeliveryDialog.
@@ -670,6 +670,41 @@ describe('EditDeliveryDialog (Row 165: after a refused edit, the portal shows th
       expect(inputs.orderRef.value).toBe('TYPED-REF-LOCKED')
 
       // Reloaded line does not show
+      expect(screen.queryByText('The boxes now show the order as it is.')).not.toBeInTheDocument()
+      expect(onSaved).not.toHaveBeenCalled()
+    })
+
+    it('spec 0065 (AC-6): a 429 (TOO_MANY_REQUESTS) shows common.tooManyRequests, keeps typed values, and does not reread', async () => {
+      mockUpdateDelivery.mockRejectedValueOnce({
+        statusCode: 429,
+        code: TOO_MANY_REQUESTS_CODE,
+        message: 'ThrottlerException: Too Many Requests',
+      })
+
+      render(<EditDeliveryDialog delivery={initialDelivery} onClose={onClose} onSaved={onSaved} />)
+
+      const inputs = getInputs()
+      fireEvent.change(inputs.orderRef, { target: { value: 'TYPED-REF-429' } })
+      fireEvent.change(inputs.pickupNotes, { target: { value: 'Keep my pickup note' } })
+      fireEvent.change(inputs.dropoffNotes, { target: { value: 'Keep my dropoff note' } })
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+      await waitFor(() => {
+        expect(mockUpdateDelivery).toHaveBeenCalledTimes(1)
+      })
+
+      expect(
+        screen.getByText('Too many requests. Wait a minute and try again.'),
+      ).toBeInTheDocument()
+      expect(screen.queryByText(/ThrottlerException/)).not.toBeInTheDocument()
+      expect(screen.queryByText('Update failed.')).not.toBeInTheDocument()
+
+      // Does not reread the order and keeps what the restaurant typed.
+      expect(mockFetchPartnerDelivery).not.toHaveBeenCalled()
+      expect(inputs.orderRef.value).toBe('TYPED-REF-429')
+      expect(inputs.pickupNotes.value).toBe('Keep my pickup note')
+      expect(inputs.dropoffNotes.value).toBe('Keep my dropoff note')
       expect(screen.queryByText('The boxes now show the order as it is.')).not.toBeInTheDocument()
       expect(onSaved).not.toHaveBeenCalled()
     })

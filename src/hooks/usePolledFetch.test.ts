@@ -493,5 +493,72 @@ describe('usePolledFetch hook (spec 0017, AC-4)', () => {
       expect(result.current.data).toBe('initial-orders')
       expect(result.current.error).toBe(otherErr)
     })
+
+    it('sets the error when a timer poll is refused with TOO_MANY_REQUESTS_CODE while no data is on screen', async () => {
+      // First load fails with a different error so hasData stays false, then the poll hits 429.
+      const firstErr: any = new Error('Backend unreachable.')
+      firstErr.statusCode = 502
+      firstErr.code = NO_ANSWER_CODE
+      const rateLimitErr = makeTooManyRequestsError()
+
+      const loadMock = jest
+        .fn()
+        .mockRejectedValueOnce(firstErr)
+        .mockRejectedValueOnce(rateLimitErr)
+        .mockResolvedValueOnce('recovered-orders')
+
+      const { result } = renderHook(() =>
+        usePolledFetch(loadMock, { enabled: true, intervalMs: 30_000 }),
+      )
+
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(result.current.data).toBeUndefined()
+      expect(result.current.error).toBe(firstErr)
+
+      // Timer poll with no data yet: must NOT stay quiet; error updates to the 429 error.
+      await act(async () => {
+        jest.advanceTimersByTime(30_000)
+      })
+      expect(result.current.data).toBeUndefined()
+      expect(result.current.error).toBe(rateLimitErr)
+
+      // Next poll succeeds and puts data on screen, clearing the error.
+      await act(async () => {
+        jest.advanceTimersByTime(30_000)
+      })
+      expect(result.current.data).toBe('recovered-orders')
+      expect(result.current.error).toBeUndefined()
+    })
+
+    it('sets the error when a visibilitychange poll is refused with TOO_MANY_REQUESTS_CODE while no data is on screen', async () => {
+      const firstErr: any = new Error('Backend unreachable.')
+      firstErr.statusCode = 502
+      firstErr.code = NO_ANSWER_CODE
+      const rateLimitErr = makeTooManyRequestsError()
+
+      const loadMock = jest
+        .fn()
+        .mockRejectedValueOnce(firstErr)
+        .mockRejectedValueOnce(rateLimitErr)
+
+      const { result } = renderHook(() =>
+        usePolledFetch(loadMock, { enabled: true, intervalMs: 30_000 }),
+      )
+
+      await act(async () => {
+        await Promise.resolve()
+      })
+      expect(result.current.data).toBeUndefined()
+      expect(result.current.error).toBe(firstErr)
+
+      // Visibility poll with no data yet must set the 429 error.
+      await act(async () => {
+        document.dispatchEvent(new Event('visibilitychange'))
+      })
+      expect(result.current.data).toBeUndefined()
+      expect(result.current.error).toBe(rateLimitErr)
+    })
   })
 })
