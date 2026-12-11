@@ -76,9 +76,14 @@ export function orderValuesFromCustomer(customer: SavedCustomer) {
   }
 }
 
-// The street a list row or picker row shows.
-export function customerStreet(customer: Pick<SavedCustomer, 'formattedAddress' | 'addressLine1'>): string {
-  return customer.formattedAddress?.trim() || customer.addressLine1
+// The street a list row, picker row or card shows: as the restaurant typed it, "street, town" (spec 0071, AC-8); the
+// map's long text only when no street was typed.
+export function customerStreet(
+  customer: Pick<SavedCustomer, 'formattedAddress' | 'addressLine1'> & { city?: string | null },
+): string {
+  const street = customer.addressLine1?.trim() ?? ''
+  if (!street) return customer.formattedAddress?.trim() ?? ''
+  return [street, customer.city?.trim()].filter(Boolean).join(', ')
 }
 
 // The digits to search for to find the customer with this phone: the last 10 digits, since the

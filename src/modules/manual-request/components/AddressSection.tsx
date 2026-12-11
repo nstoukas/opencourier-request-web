@@ -20,8 +20,16 @@ import {
 import { MagnifyingGlass, MapPin, X } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '../../../ui-shared-utils'
-import { GEOCODE_TIMEOUT_MS, hasValidCoordinates } from '../utils/geocode'
+import { addressPinKey, GEOCODE_TIMEOUT_MS, hasValidCoordinates } from '../utils/geocode'
 import { GeoPoint, nearbyViewbox } from '../utils/orderForm'
+import {
+  composedFormattedAddress,
+  distinctResults,
+  resultLine,
+  streetWithNumber,
+  townOf,
+  typedHouseNumber,
+} from '../utils/address'
 
 // ── Nominatim types ───────────────────────────────────────────────────────────
 
@@ -62,6 +70,9 @@ interface AddressSectionProps<T extends FieldValues> {
   near?: GeoPoint
   // The Town the typed fallback starts with when the form has none yet: the restaurant's own town.
   defaultTown?: string
+  // Spec 0071: told after every pick, with the pin key of the address it filled (so the parent keeps the new point even
+  // when it equals the old one, AC-6) and whether a typed house number was kept (the parent asks to check the pin, AC-2).
+  onPick?: (pick: { pinKey: string; numberFromTyping: boolean }) => void
 }
 
 export function AddressSection<T extends FieldValues>({
@@ -72,6 +83,7 @@ export function AddressSection<T extends FieldValues>({
   initialQuery = '',
   near,
   defaultTown = '',
+  onPick,
 }: AddressSectionProps<T>) {
   const { t } = useTranslation()
   const { setValue, getValues, getFieldState } = useFormContext<T>()
@@ -122,13 +134,14 @@ export function AddressSection<T extends FieldValues>({
     setResults([])
     try {
       const viewbox = near && hasValidCoordinates(near.latitude, near.longitude) ? `&viewbox=${nearbyViewbox(near)}` : ''
-      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&addressdetails=1&limit=6${viewbox}`
+      // Ten asked for, five distinct kept (spec 0071, AC-4): the service returns the same street several times.
+      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&addressdetails=1&limit=10${viewbox}`
       const res = await fetch(url, {
         headers: {
-          // The same request whatever the reader's language: the address text is stored and shared with
-          // riders, admin and the saved customer search, so which names Nominatim gives back is not a
-          // display choice (decision 47.7).
-          'Accept-Language': 'en',
+          // The same request whatever the reader's language: the address text is stored and shared with riders,
+          // admin and the restaurant, so which names the service gives back is not a display choice (decision 47.7).
+          // Greek first for everyone (spec 0071, AC-3), as riders and restaurants in Volos read it.
+          'Accept-Language': 'el,en',
           'User-Agent': 'opencourier-request-web/1.0 (manual delivery form)',
         },
         // A public service that may stall: give up after 8 s, like the lookup at Get price.
@@ -139,7 +152,7 @@ export function AddressSection<T extends FieldValues>({
       if (!res.ok) throw new Error(`Search failed (HTTP ${res.status})`)
       const data: NominatimResult[] = await res.json()
       if (data.length === 0) setSearchErrorKey('address.noResults')
-      setResults(data)
+      setResults(distinctResults(data, 5))
       setShowResults(true)
     } catch (error) {
       setSearchErrorKey(
@@ -153,17 +166,14 @@ export function AddressSection<T extends FieldValues>({
   const handleSelect = (r: NominatimResult) => {
     const a = r.address
     const road = (a.road ?? '').trim()
-    const hn = (a.house_number ?? '').trim()
+    const found = (a.house_number ?? '').trim()
+    // Spec 0071 (AC-1): most Volos streets have no numbers on the map, so the number typed in the box (as it reads at
+    // this moment, so "add 20, then pick" works) is kept when the result has none. Only with a street name.
+    const typed = !found && road ? typedHouseNumber(query) : null
+    const numberFromTyping = typed !== null
     // Greek order: the street name, then the number ("Iasonos 12").
-    const streetLine = [road, hn].filter(Boolean).join(' ').trim()
-    const city =
-      a.city?.trim() ||
-      a.town?.trim() ||
-      a.village?.trim() ||
-      a.suburb?.trim() ||
-      a.neighbourhood?.trim() ||
-      a.city_district?.trim() ||
-      ''
+    const streetLine = streetWithNumber(road, found || typed)
+    const city = townOf(a)
     const postalCode = a.postcode ?? ''
     const countryCode = (a.country_code ?? '').toUpperCase()
 
@@ -176,13 +186,22 @@ export function AddressSection<T extends FieldValues>({
     set(field('state'), compact ? a.state ?? '' : '')
     set(field('zipCode'), postalCode)
     if (countryCode) set(field('countryCode'), countryCode)
-    set(field('formattedAddress'), r.display_name.trim())
+    // AC-7: with a kept number the service's long text has no number, so the full address is built from the fields.
+    set(
+      field('formattedAddress'),
+      numberFromTyping ? composedFormattedAddress(streetLine, city, postalCode) : r.display_name.trim(),
+    )
     set(coord('Latitude'), parseFloat(r.lat))
     set(coord('Longitude'), parseFloat(r.lon))
 
-    setQuery(r.display_name)
+    // AC-5: the box shows what was picked, "street number, town", so a kept number is visible.
+    setQuery(resultLine(r, found || typed).main)
     setShowResults(false)
     setResults([])
+    onPick?.({
+      pinKey: addressPinKey({ streetAddress: [streetLine], city, zipCode: postalCode }),
+      numberFromTyping,
+    })
   }
 
   // In the order form the search box is the address, so Clear empties what the order would be sent to
@@ -282,7 +301,11 @@ export function AddressSection<T extends FieldValues>({
                   )}
                   onClick={() => handleSelect(r)}
                 >
-                  {r.display_name}
+                  {/* AC-4: a short line, the postcode muted. */}
+                  {resultLine(r).main}
+                  {resultLine(r).postcode ? (
+                    <span className="ml-2 text-muted-foreground">{resultLine(r).postcode}</span>
+                  ) : null}
                 </button>
               </li>
             ))}

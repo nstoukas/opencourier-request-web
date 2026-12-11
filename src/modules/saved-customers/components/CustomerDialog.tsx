@@ -36,6 +36,7 @@ import {
   hasValidCoordinates,
   lookUpPinForAddress,
 } from '../../manual-request/utils/geocode'
+import { NUMBER_NOT_ON_MAP, searchBoxText } from '../../manual-request/utils/address'
 import {
   ConfirmedPin,
   DOORBELL_MAX,
@@ -172,6 +173,18 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
     setFallbackUnmoved(false)
   }, [currentPinKey, form])
 
+  // Spec 0071: a pick's point belongs to the address it filled, even when equal to the one before (AC-6); a kept typed
+  // number asks to check the pin (AC-2).
+  const handleAddressPick = ({ pinKey: picked, numberFromTyping }: { pinKey: string; numberFromTyping: boolean }) => {
+    pointPinKeyRef.current = picked
+    setFallbackUnmoved(false)
+    setPinMessage(numberFromTyping ? NUMBER_NOT_ON_MAP : null)
+  }
+  // AC-2: the check the pin line belongs to a map; with no point left, it goes.
+  useEffect(() => {
+    if (pinMessage === NUMBER_NOT_ON_MAP && !hasValidCoordinates(latitude, longitude)) setPinMessage(null)
+  }, [pinMessage, latitude, longitude])
+
   // "Show on map" for a typed address: the lookup near Volos; not found, the map opens at Volos centre.
   const showOnMap = async () => {
     const valid = await form.trigger(['dropoffAddress.streetAddress.0', 'dropoffAddress.city'])
@@ -201,6 +214,8 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
     form.setValue('dropoffLatitude', center.latitude)
     form.setValue('dropoffLongitude', center.longitude)
     setFallbackUnmoved(false)
+    // Spec 0071 (AC-2): moving the pin is the check the line asked for.
+    setPinMessage((message) => (message === NUMBER_NOT_ON_MAP ? null : message))
   }
 
   const confirmPin = () => {
@@ -213,7 +228,18 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
     if (isMessageKey(error, CONFIRM_PIN_MESSAGE)) setError(null)
   }
 
-  const initialQuery = useMemo(() => customer?.formattedAddress ?? '', [customer])
+  // Spec 0071 (AC-5): "street number, town" as typed, else the stored full text.
+  const initialQuery = useMemo(
+    () =>
+      customer
+        ? searchBoxText({
+            streetAddress: [customer.addressLine1 ?? ''],
+            city: customer.city ?? '',
+            formattedAddress: customer.formattedAddress ?? '',
+          })
+        : '',
+    [customer],
+  )
 
   const save = async (values: DialogValues) => {
     // No save for a pin nobody checked on the map (spec 0016, AC-6). Save never looks an address up.
@@ -300,7 +326,14 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
               )}
             />
 
-            <AddressSection control={form.control} prefix="dropoff" label={t('form.address')} compact initialQuery={initialQuery} />
+            <AddressSection
+              control={form.control}
+              prefix="dropoff"
+              label={t('form.address')}
+              compact
+              initialQuery={initialQuery}
+              onPick={handleAddressPick}
+            />
 
             {hasValidCoordinates(latitude, longitude) ? (
               <PinMap

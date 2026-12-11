@@ -60,6 +60,7 @@ import {
   lookUpPinForAddress,
   ADDRESS_NOT_FOUND_ON_MAP,
 } from '../utils/geocode'
+import { NUMBER_NOT_ON_MAP, searchBoxText } from '../utils/address'
 import {
   composeAdminNote,
   ConfirmedPin,
@@ -538,6 +539,19 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
     setFallbackUnmoved(false)
   }, [currentPinKey, form])
 
+  // Spec 0071: a pick from the search. Its point belongs to the address it filled, even when that point equals the one
+  // before (a repeat pick with a number added, AC-6), so the check above never takes it away. A kept typed number asks
+  // the restaurant to check the pin (AC-2).
+  const handleAddressPick = ({ pinKey, numberFromTyping }: { pinKey: string; numberFromTyping: boolean }) => {
+    pointPinKeyRef.current = pinKey
+    setFallbackUnmoved(false)
+    setPinMessage(numberFromTyping ? NUMBER_NOT_ON_MAP : null)
+  }
+  // AC-2: the check the pin line belongs to a map; with no point left (Clear), it goes.
+  useEffect(() => {
+    if (pinMessage === NUMBER_NOT_ON_MAP && !hasValidCoordinates(dropoffLatitude, dropoffLongitude)) setPinMessage(null)
+  }, [pinMessage, dropoffLatitude, dropoffLongitude])
+
   useEffect(() => {
     if (pickupMapped && checkPartnerPickupUsable(profile).usable) {
       form.reset({
@@ -856,6 +870,8 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
     form.setValue('dropoffLatitude', center.latitude, { shouldDirty: true })
     form.setValue('dropoffLongitude', center.longitude, { shouldDirty: true })
     setFallbackUnmoved(false)
+    // Spec 0071 (AC-2): moving the pin is the check the line asked for.
+    setPinMessage((message) => (message === NUMBER_NOT_ON_MAP ? null : message))
   }
 
   const handlePinConfirm = () => {
@@ -1007,10 +1023,12 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
                 control={form.control}
                 prefix="dropoff"
                 label={t('form.address')}
-                // The address the form holds, so it stays visible after Change too (empty on a new form).
-                initialQuery={form.getValues('dropoffAddress.formattedAddress') ?? ''}
+                // The address the form holds, so it stays visible after Change too (empty on a new form): "street
+                // number, town" as typed (spec 0071, AC-5), else the full text.
+                initialQuery={searchBoxText(form.getValues('dropoffAddress'))}
                 near={pickupPoint}
                 defaultTown={profile?.pickupAddress?.city ?? ''}
+                onPick={handleAddressPick}
               />
 
               {/* The pin (spec 0016, AC-4): the map once there is a point, else "Show on map" for a typed street. */}

@@ -1,0 +1,120 @@
+// Spec 0071 (row 239): the rules that keep the house number a restaurant typed when the map service has none (most Volos
+// streets), and keep the result list short. Pure functions, so each rule is tested on its own. They read only fields any
+// geocoder gives (street, number, town, postcode, a display line), whichever service row 240 chooses.
+
+// The translation key of the line by the map after a pick or a "Show on map" that kept a typed number (AC-2).
+export const NUMBER_NOT_ON_MAP = 'pin.numberNotOnMap'
+
+// The address fields of one search result, as Nominatim names them.
+export interface ResultAddress {
+  house_number?: string
+  road?: string
+  city?: string
+  town?: string
+  village?: string
+  suburb?: string
+  neighbourhood?: string
+  city_district?: string
+  postcode?: string
+}
+
+// A letter after a number, Greek or Latin, any case ("12Α", "12a"), kept as typed.
+const LETTER = '[A-Za-z\\u0370-\\u03FF\\u1F00-\\u1FFF]'
+// One number: 1 to 4 digits and at most one letter.
+const ONE = `\\d{1,4}${LETTER}?`
+// A standalone number, or a range ("20-22", "20 / 22"), optionally after "αρ." or "Νο". It must end the word: "28ης" is a
+// street name, not a number. `g` finds every one, so the last can be taken.
+const NUMBER = new RegExp(
+  `(?:^|\\s)(?:(?:αρ|Αρ|ΑΡ|No|Νο|NO|ΝΟ)\\.?\\s*)?(${ONE}(?:\\s*[-/]\\s*${ONE})?)(?=\\s|$)`,
+  'gu',
+)
+
+// AC-1: the house number in what the restaurant typed, or null. Only the first comma separated part counts (a postcode
+// after a comma never does), and in it the last standalone number ("25 Μαρτίου 10" gives "10").
+export function typedHouseNumber(text: string): string | null {
+  const firstPart = (text.split(',')[0] ?? '').trim()
+  let last: string | null = null
+  for (const match of firstPart.matchAll(NUMBER)) {
+    if (match[1]) last = match[1]
+  }
+  return last
+}
+
+// The street line: the street name, then the number (Greek order, "Ιάσονος 12"). No street name, no line.
+export function streetWithNumber(road: string, number: string | null): string {
+  const street = road.trim()
+  if (!street) return ''
+  return [street, (number ?? '').trim()].filter(Boolean).join(' ')
+}
+
+// The town of a result, as the pick has always chosen it.
+export function townOf(a: ResultAddress): string {
+  return (
+    a.city?.trim() ||
+    a.town?.trim() ||
+    a.village?.trim() ||
+    a.suburb?.trim() ||
+    a.neighbourhood?.trim() ||
+    a.city_district?.trim() ||
+    ''
+  )
+}
+
+// AC-7: the full address built from the form's fields, when a typed number was kept ("Κουμουνδούρου 20, Βόλος 38221").
+export function composedFormattedAddress(street: string, town: string, postcode: string): string {
+  const place = [town.trim(), postcode.trim()].filter(Boolean).join(' ')
+  return [street.trim(), place].filter(Boolean).join(', ')
+}
+
+// AC-5: what the search box and a list line show for a result: "street number, town", or the display line when the
+// result has no street name.
+export function resultLine(result: { display_name: string; address: ResultAddress }, number?: string | null): {
+  main: string
+  postcode: string
+} {
+  const a = result.address
+  const road = (a.road ?? '').trim()
+  const postcode = (a.postcode ?? '').trim()
+  if (!road) return { main: result.display_name.trim(), postcode: '' }
+  const street = streetWithNumber(road, number === undefined ? (a.house_number ?? null) : number)
+  return { main: [street, townOf(a)].filter(Boolean).join(', '), postcode }
+}
+
+// Lower case, no accents, single spaces, no punctuation between parts: how two display lines are compared.
+function folded(text: string): string {
+  return text
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[,\s]+/g, ' ')
+    .trim()
+}
+
+// AC-4: each distinct result once, in the service's order, at most `max`. Two results are the same when their display
+// line, with the postcode taken out, reads the same: so the four copies of one street collapse, while two towns'
+// streets of the same name stay apart.
+export function distinctResults<T extends { display_name: string; address: ResultAddress }>(results: T[], max: number): T[] {
+  const seen = new Set<string>()
+  const kept: T[] = []
+  for (const result of results) {
+    const postcode = (result.address.postcode ?? '').trim()
+    const line = postcode ? result.display_name.split(postcode).join(' ') : result.display_name
+    const key = folded(line)
+    if (seen.has(key)) continue
+    seen.add(key)
+    kept.push(result)
+    if (kept.length === max) break
+  }
+  return kept
+}
+
+// AC-5: what the search box starts with for an address the form already holds: "street number, town" as typed, else the
+// stored full text (an address from before, with no street line), else nothing.
+export function searchBoxText(address: {
+  streetAddress?: string[]
+  city?: string
+  formattedAddress?: string
+} | undefined): string {
+  const typed = [address?.streetAddress?.[0]?.trim(), address?.city?.trim()].filter(Boolean).join(', ')
+  return typed || address?.formattedAddress?.trim() || ''
+}

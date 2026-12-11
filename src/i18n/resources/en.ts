@@ -221,6 +221,8 @@ export const en = {
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
     notFound: "Address not found. Move the map to the customer's entrance.",
+    // Spec 0071 (AC-2): a typed house number the map does not have.
+    numberNotOnMap: "The number isn't on the map. Check the pin.",
     lookupTimedOut: 'The address lookup did not answer. Try again, or search the address and pick a result.',
     lookupFailed: 'The address lookup failed. Check your connection and try again.',
   },

@@ -2,6 +2,7 @@
 // (spec 0005), so both look an address up the same way. Moved here from CreateDeliveryForm.tsx.
 
 import { GeoPoint, nearbyViewbox } from './orderForm'
+import { composedFormattedAddress, NUMBER_NOT_ON_MAP, typedHouseNumber } from './address'
 
 // The address fields a lookup reads. Any address form value with these fields fits.
 export interface GeocodableAddress {
@@ -15,7 +16,8 @@ export interface GeocodableAddress {
 
 export const GEOCODE_TIMEOUT_MS = 8000
 
-export type GeocodeCoordinatesResult = { latitude: number; longitude: number; displayName?: string }
+// `houseNumber` (spec 0071): the number the map service has for the place found, if any.
+export type GeocodeCoordinatesResult = { latitude: number; longitude: number; displayName?: string; houseNumber?: string }
 
 // The part of an address that decides where its map point is. When it changes after the point was set
 // (a pick from the address search, a picked saved customer, a customer as loaded), the point belongs to
@@ -54,14 +56,20 @@ export async function geocodeCoordinatesFromAddress(
   // Estimate never spins for ever.
   const response = await fetch(url, {
     headers: {
-      'Accept-Language': 'en',
+      // Greek first for everyone (spec 0071, AC-3), like the address search.
+      'Accept-Language': 'el,en',
       'User-Agent': 'opencourier-request-web/1.0 (manual delivery form)',
     },
     signal: AbortSignal.timeout(GEOCODE_TIMEOUT_MS),
   })
   if (!response.ok) return null
 
-  const result = (await response.json()) as Array<{ lat: string; lon: string; display_name?: string }>
+  const result = (await response.json()) as Array<{
+    lat: string
+    lon: string
+    display_name?: string
+    address?: { house_number?: string }
+  }>
   const first = result[0]
   if (!first) return null
 
@@ -73,6 +81,7 @@ export async function geocodeCoordinatesFromAddress(
     latitude,
     longitude,
     displayName: first.display_name?.trim() || undefined,
+    houseNumber: first.address?.house_number?.trim() || undefined,
   }
 }
 
@@ -107,6 +116,16 @@ export async function lookUpPinForAddress(
   }
   if (!found) {
     return { point: fallback, formattedAddress: null, message: ADDRESS_NOT_FOUND_ON_MAP }
+  }
+  // Spec 0071 (AC-2, AC-7): the typed street holds a number the map has not: keep the typed address as the full text
+  // (the map's has no number) and ask the restaurant to check the pin.
+  const street = address.streetAddress?.[0] ?? ''
+  if (!found.houseNumber && typedHouseNumber(street) !== null) {
+    return {
+      point: { latitude: found.latitude, longitude: found.longitude },
+      formattedAddress: composedFormattedAddress(street, address.city ?? '', address.zipCode ?? ''),
+      message: NUMBER_NOT_ON_MAP,
+    }
   }
   return {
     point: { latitude: found.latitude, longitude: found.longitude },
