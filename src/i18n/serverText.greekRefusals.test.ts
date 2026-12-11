@@ -24,7 +24,7 @@ describe('Row 251: serverMessage words quote and settings refusals in Greek and 
       const english = serverMessage(error, i18nEn)
 
       expect(greek).toBe(
-        'Η παραλαβή ή η παράδοση είναι έξω από την περιοχή που εξυπηρετεί ο συνεταιρισμός.',
+        'Η παραλαβή ή η παράδοση είναι εκτός της περιοχής που εξυπηρετεί ο συνεταιρισμός.',
       )
       expect(greek).toBe(serverEl.server.error.QUOTE_OUTSIDE_AREA)
       expect(greek).not.toBe(error.message)
@@ -74,7 +74,7 @@ describe('Row 251: serverMessage words quote and settings refusals in Greek and 
         'Pickup or dropoff location is beyond the geo area this instance serves.',
       )
       expect(serverMessage(bareCodedError, i18nEl)).toBe(
-        'Η παραλαβή ή η παράδοση είναι έξω από την περιοχή που εξυπηρετεί ο συνεταιρισμός.',
+        'Η παραλαβή ή η παράδοση είναι εκτός της περιοχής που εξυπηρετεί ο συνεταιρισμός.',
       )
     })
 
@@ -143,7 +143,7 @@ describe('Row 251: serverMessage words quote and settings refusals in Greek and 
         code: 'SETTING_WHOLE_CENTS',
         params: { setting: 'baseFeeCents' },
         expectedEn: 'baseFeeCents must be a whole number of cents',
-        expectedEl: 'Η ρύθμιση baseFeeCents πρέπει να είναι ακέραια λεπτά του ευρώ.',
+        expectedEl: 'Η ρύθμιση baseFeeCents πρέπει να είναι ακέραιος αριθμός λεπτών.',
       },
       {
         code: 'SETTING_WHOLE_NUMBER',
@@ -161,20 +161,20 @@ describe('Row 251: serverMessage words quote and settings refusals in Greek and 
         code: 'SETTING_MIN',
         params: { setting: 'reviewAnswerDays', min: 1 },
         expectedEn: 'reviewAnswerDays must be 1 or more',
-        expectedEl: 'Η ρύθμιση reviewAnswerDays πρέπει να είναι 1 ή περισσότερο.',
+        expectedEl: 'Η ρύθμιση reviewAnswerDays πρέπει να είναι τουλάχιστον 1.',
       },
       {
         code: 'SETTING_MIN_OR_OFF',
         params: { setting: 'maxAssignmentDistance', min: 5 },
         expectedEn: 'maxAssignmentDistance must be 5 or more, or 0 to switch it off',
         expectedEl:
-          'Η ρύθμιση maxAssignmentDistance πρέπει να είναι 5 ή περισσότερο, ή 0 για απενεργοποίηση.',
+          'Η ρύθμιση maxAssignmentDistance πρέπει να είναι τουλάχιστον 5, ή 0 για απενεργοποίηση.',
       },
       {
         code: 'SETTING_MAX',
         params: { setting: 'reviewAnswerDays', max: 14 },
         expectedEn: 'reviewAnswerDays must be 14 or less',
-        expectedEl: 'Η ρύθμιση reviewAnswerDays πρέπει να είναι 14 ή λιγότερο.',
+        expectedEl: 'Η ρύθμιση reviewAnswerDays πρέπει να είναι το πολύ 14.',
       },
     ]
 
@@ -206,7 +206,7 @@ describe('Row 251: serverMessage words quote and settings refusals in Greek and 
         message: 'waitBonusCents must be 0 or more',
       }
       expect(serverMessage(minZeroError, i18nEl)).toBe(
-        'Η ρύθμιση waitBonusCents πρέπει να είναι 0 ή περισσότερο.',
+        'Η ρύθμιση waitBonusCents πρέπει να είναι τουλάχιστον 0.',
       )
       expect(serverMessage(minZeroError, i18nEn)).toBe('waitBonusCents must be 0 or more')
 
@@ -217,7 +217,7 @@ describe('Row 251: serverMessage words quote and settings refusals in Greek and 
         message: 'waitBonusCents must be 0 or less',
       }
       expect(serverMessage(maxZeroError, i18nEl)).toBe(
-        'Η ρύθμιση waitBonusCents πρέπει να είναι 0 ή λιγότερο.',
+        'Η ρύθμιση waitBonusCents πρέπει να είναι το πολύ 0.',
       )
       expect(serverMessage(maxZeroError, i18nEn)).toBe('waitBonusCents must be 0 or less')
     })

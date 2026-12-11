@@ -236,7 +236,7 @@ describe('CreateDeliveryForm Get price quote refusals in Greek and English (row 
     )
     expect(
       await screen.findByText(
-        'Η παραλαβή ή η παράδοση είναι έξω από την περιοχή που εξυπηρετεί ο συνεταιρισμός.',
+        'Η παραλαβή ή η παράδοση είναι εκτός της περιοχής που εξυπηρετεί ο συνεταιρισμός.',
       ),
     ).toBeInTheDocument()
     expect(screen.queryByText(rawEnglish)).not.toBeInTheDocument()
