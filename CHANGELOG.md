@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+Scope row 218 (a dispatch stop pays the rider once, on the record; spec 0068) copied the three new pay event codes word for word (`a32ca26`). Merged 12 December.
+
 Scope row 251 (every server sentence a person reads has Greek words, from the test round) copied the backend's new codes word for word (`5357f48`): the quote refusals `QUOTE_*`, the settings refusals `SETTING_*` and the chat group's `REPORT_LINE`. The order form's Get price already words a refusal by its code, so "no rider free" and "outside the area" now read in Greek. Tests by agy (`15bcd39`); plainer Greek after review (`d965336`). Merged 11 December.
 
 Scope row 219 (Reassign offers only riders who can take the job, from the test round) added the server code `RIDER_OFFLINE` (an admin's reassign or hand offer to an Offline rider is refused); its wording is copied here word for word in both languages, which the parity test checks (merged 11 December).
