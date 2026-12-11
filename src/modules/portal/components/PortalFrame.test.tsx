@@ -1,6 +1,6 @@
 import React from 'react'
 import '@testing-library/jest-dom'
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import {
   PortalFrame,
@@ -166,8 +166,9 @@ describe('PortalFrame gate and frame layout', () => {
     const appIcon = brandLink.querySelector('img')
     expect(appIcon).toHaveAttribute('src', '/icon-192.png')
 
-    // Email displayed in header
-    expect(screen.getByText('restaurant@volos.test')).toBeInTheDocument()
+    // Email is Sign Out's tooltip, not visible text in the header (row 238)
+    expect(screen.queryByText('restaurant@volos.test')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign Out' })).toHaveAttribute('title', 'restaurant@volos.test')
 
     // Nav links: New Delivery, My Orders, and Customers
     const nav = screen.getByRole('navigation', { name: 'Main' })
@@ -558,7 +559,7 @@ describe('PortalFrame gate and frame layout', () => {
     )
 
     expect(await screen.findByTestId('protected-orders')).toBeInTheDocument()
-    expect(screen.getByText('restaurant@volos.test')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign Out' })).toHaveAttribute('title', 'restaurant@volos.test')
 
     // A 401 from another call triggers recheck(); settle its 429 refusal inside act.
     act(() => {
@@ -573,7 +574,7 @@ describe('PortalFrame gate and frame layout', () => {
 
     // Restaurant stays signed in: protected page remains visible and SignInScreen never appears.
     expect(screen.getByTestId('protected-orders')).toBeInTheDocument()
-    expect(screen.getByText('restaurant@volos.test')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sign Out' })).toHaveAttribute('title', 'restaurant@volos.test')
     expect(screen.queryByRole('heading', { name: 'Restaurant Portal' })).not.toBeInTheDocument()
     expect(screen.queryByText(t(SESSION_ENDED_NOTICE))).not.toBeInTheDocument()
   })
@@ -600,6 +601,124 @@ describe('PortalFrame gate and frame layout', () => {
     // Retrying once the limit passes lands directly on the signed-in page.
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     expect(await screen.findByTestId('protected-orders')).toBeInTheDocument()
+  })
+})
+
+// JSDOM does not run Tailwind CSS layout, so these tests pin the responsive flex/breakpoint
+// classes that keep every header control on screen at 360, 390, and 820 px (scope row 238).
+describe('PortalHeader responsive class contract (row 238)', () => {
+  const renderSignedInHeader = (email: string | null = 'restaurant@volos.test', lang: 'en' | 'el' = 'en') => {
+    ;(usePartnerSession as jest.Mock).mockReturnValue({
+      isSignedIn: true,
+      email,
+      isLoading: false,
+      refresh: jest.fn(),
+      recheck: jest.fn(),
+      signedIn: jest.fn(),
+      signedOut: jest.fn(),
+    })
+
+    const frame = (
+      <PortalFrame>
+        <div>Page content</div>
+      </PortalFrame>
+    )
+
+    // English uses the shared Jest i18n setup; Greek wraps in its own I18nextProvider.
+    if (lang === 'el') {
+      return render(<I18nextProvider i18n={createI18n('el')}>{frame}</I18nextProvider>)
+    }
+    return render(frame)
+  }
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockRouter.pathname = '/manual-request'
+  })
+
+  it('right hand action group has shrink-0 and not min-w-0 so buttons never get squeezed off screen', () => {
+    renderSignedInHeader()
+
+    const signOutBtn = screen.getByRole('button', { name: 'Sign Out' })
+    const chatBtn = screen.getByRole('button', { name: 'Message Dispatch' })
+    const rightGroup = signOutBtn.parentElement
+
+    expect(rightGroup).not.toBeNull()
+    expect(rightGroup).toContainElement(chatBtn)
+    expect(rightGroup).toContainElement(screen.getByRole('button', { name: 'English' }))
+    expect(rightGroup).toContainElement(signOutBtn)
+
+    // shrink-0 prevents flexbox from narrowing the action group below its buttons' width;
+    // min-w-0 would allow the container to collapse and push Sign Out past the viewport edge.
+    expect(rightGroup).toHaveClass('shrink-0')
+    expect(rightGroup).not.toHaveClass('min-w-0')
+    expect(signOutBtn).toHaveClass('shrink-0')
+  })
+
+  it('nav row has min-w-0 and overflow-x-auto with no md:shrink-0 so links scroll inside the header when short of room', () => {
+    renderSignedInHeader()
+
+    const nav = screen.getByRole('navigation', { name: 'Main' })
+
+    expect(nav).toHaveClass('min-w-0', 'overflow-x-auto')
+    expect(nav).not.toHaveClass('md:shrink-0')
+    expect(nav).not.toHaveClass('shrink-0')
+
+    // Each link stays on one line so overflow scrolls horizontally rather than wrapping.
+    for (const link of within(nav).getAllByRole('link')) {
+      expect(link).toHaveClass('shrink-0', 'whitespace-nowrap')
+    }
+  })
+
+  it('header inner container keeps max-w-3xl below lg and widens to lg:max-w-5xl where labelled buttons return', () => {
+    renderSignedInHeader()
+
+    const header = screen.getByRole('banner')
+    const headerContainer = header.firstElementChild
+
+    expect(headerContainer).toHaveClass('max-w-3xl', 'lg:max-w-5xl')
+  })
+
+  it('Sign Out label is sr-only below lg (uses lg: breakpoint, not sm:) while keeping its accessible name in English and Greek', () => {
+    const { unmount } = renderSignedInHeader('restaurant@volos.test', 'en')
+
+    const enSignOutBtn = screen.getByRole('button', { name: 'Sign Out' })
+    const enLabel = within(enSignOutBtn).getByText('Sign Out')
+    const enIcon = enSignOutBtn.querySelector('svg')
+
+    expect(enLabel).toHaveClass('sr-only', 'lg:not-sr-only')
+    expect(enLabel.className).toContain('lg:')
+    expect(enLabel).not.toHaveClass('sm:not-sr-only')
+    expect(enLabel).not.toHaveClass('md:not-sr-only')
+    expect(enIcon).toHaveClass('lg:mr-2', 'lg:size-4')
+    expect(enIcon).not.toHaveClass('sm:mr-2')
+    expect(enIcon).not.toHaveClass('sm:size-4')
+
+    unmount()
+
+    // Same contract in Greek, where labels are longer and previously overflowed at tablet widths.
+    renderSignedInHeader('restaurant@volos.test', 'el')
+
+    const elSignOutBtn = screen.getByRole('button', { name: 'Αποσύνδεση' })
+    const elLabel = within(elSignOutBtn).getByText('Αποσύνδεση')
+    expect(elLabel).toHaveClass('sr-only', 'lg:not-sr-only')
+    expect(elLabel.className).toContain('lg:')
+    expect(elLabel).not.toHaveClass('sm:not-sr-only')
+  })
+
+  it('puts the signed in email on Sign Out title instead of visible text, and omits title when email is null', () => {
+    const { unmount } = renderSignedInHeader('kitchen@volos.test')
+
+    const signOutBtn = screen.getByRole('button', { name: 'Sign Out' })
+    expect(signOutBtn).toHaveAttribute('title', 'kitchen@volos.test')
+    expect(screen.queryByText('kitchen@volos.test')).not.toBeInTheDocument()
+
+    unmount()
+
+    // Edge case: session without an email string leaves title unset rather than showing "null".
+    renderSignedInHeader(null)
+    const signOutNoEmail = screen.getByRole('button', { name: 'Sign Out' })
+    expect(signOutNoEmail).not.toHaveAttribute('title')
   })
 })
 

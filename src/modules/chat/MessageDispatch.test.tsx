@@ -1,8 +1,10 @@
 import React from 'react'
 import { render, screen, fireEvent, act, waitFor, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
 import { MessageDispatch, OPEN_POLL_MS, CLOSED_POLL_MS } from './MessageDispatch'
 import { fetchChatMessages, sendChatMessage, type ChatMessage } from '../../api/chatApi'
 import { formatDateTime, formatTime } from '../../utils/format'
+import { createI18n } from '../../i18n/createI18n'
 import { CHAT_SEEN_KEY } from './chatSeen'
 
 jest.mock('../../api/chatApi', () => ({
@@ -919,6 +921,62 @@ describe('MessageDispatch (spec 0034, AC-5, AC-6, AC-14, AC-19)', () => {
       expect(sendChatMessage).toHaveBeenCalledWith(
         expect.objectContaining({ body: 'Multi-line message' })
       )
+    })
+  })
+
+  // JSDOM applies no Tailwind layout, so pin the responsive label classes that keep the chat
+  // button compact on phones and tablets (360, 390, 820 px) while preserving its accessible name.
+  describe('Row 238 responsive header label contract', () => {
+    it('hides the visible chat label below lg (hidden lg:inline, not sm:) while button keeps its accessible name and shrink-0', async () => {
+      render(<MessageDispatch />)
+
+      // Accessible name comes from aria-label so icon-only phone/tablet widths stay reachable.
+      const button = screen.getByRole('button', { name: 'Message Dispatch' })
+      expect(button).toHaveAttribute('aria-label', 'Message Dispatch')
+      expect(button).toHaveClass('shrink-0')
+
+      const label = within(button).getByText('Message Dispatch')
+      expect(label).toHaveClass('hidden', 'lg:inline')
+      expect(label.className).toContain('lg:')
+      expect(label).not.toHaveClass('sm:inline')
+      expect(label).not.toHaveClass('md:inline')
+
+      const icon = button.querySelector('svg')
+      expect(icon).toHaveClass('lg:mr-2', 'lg:size-4')
+      expect(icon).not.toHaveClass('sm:mr-2')
+      expect(icon).not.toHaveClass('sm:size-4')
+
+      // Flush the initial mount fetch so React does not warn about an out-of-act state update.
+      await waitFor(() => {
+        expect(fetchChatMessages).toHaveBeenCalledTimes(1)
+      })
+    })
+
+    it('keeps the Greek accessible name (including unread state) while hiding the visible label below lg', async () => {
+      const dispatchMsg: ChatMessage = {
+        id: 'disp-el-1',
+        senderKind: 'DISPATCH',
+        senderName: 'Dispatch',
+        body: 'Έφτασε ο διανομέας',
+        deliveryId: null,
+        orderReference: null,
+        createdAt: '2026-12-11T12:00:00.000Z',
+      }
+      ;(fetchChatMessages as jest.Mock).mockResolvedValue([dispatchMsg])
+
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <MessageDispatch />
+        </I18nextProvider>
+      )
+
+      const button = await screen.findByRole('button', { name: 'Μήνυμα στον συντονισμό, νέο μήνυμα' })
+      expect(button).toHaveClass('shrink-0')
+
+      const label = within(button).getByText('Μήνυμα στον συντονισμό')
+      expect(label).toHaveClass('hidden', 'lg:inline')
+      expect(label.className).toContain('lg:')
+      expect(label).not.toHaveClass('sm:inline')
     })
   })
 })
