@@ -43,7 +43,9 @@ function PortalHeader({ email, onSignOut }: PortalHeaderProps) {
 
   return (
     <header className="sticky top-0 z-20 h-14 border-b bg-background">
-      <div className="mx-auto flex h-full w-full max-w-3xl items-center gap-1 px-4">
+      {/* Row 238: the page column is 768px; from 1024px the header gets the wider box its labelled
+          buttons need, below that the chat and Sign Out are icons (their names still read out). */}
+      <div className="mx-auto flex h-full w-full max-w-3xl items-center gap-1 px-4 lg:max-w-5xl">
         <Link href="/manual-request" className="mr-2 flex shrink-0 items-center gap-2 rounded-md font-semibold">
           {/* The app icon (the sign mark needs 48px, more than a 56px header can give it). */}
           <img src="/icon-192.png" alt="" width={28} height={28} className="size-7 rounded-md" />
@@ -51,9 +53,9 @@ function PortalHeader({ email, onSignOut }: PortalHeaderProps) {
           <span className="sr-only sm:not-sr-only">{t('common.appName')}</span>
         </Link>
 
-        {/* Three links do not fit beside the mark on a phone: the row scrolls sideways inside the
-            header (never the page), and each link stays on one line. */}
-        <nav ref={navRef} aria-label={t('frame.navLabel')} className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] md:shrink-0">
+        {/* The links take the room the mark and the right hand buttons leave: when that is too little
+            (a phone), the row scrolls sideways inside the header (never the page), each link on one line. */}
+        <nav ref={navRef} aria-label={t('frame.navLabel')} className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
           {NAV_LINKS.map((link) => {
             const isCurrent = router.pathname === link.href
             return (
@@ -73,20 +75,17 @@ function PortalHeader({ email, onSignOut }: PortalHeaderProps) {
           })}
         </nav>
 
-        <div className="ml-auto flex min-w-0 items-center gap-2">
+        {/* Row 238: never narrower than its buttons, so Sign Out always stays on screen. */}
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           {/* The restaurant's chat with the co-op's dispatch (spec 0034, AC-14). */}
           <MessageDispatch email={email} />
           {/* Greek or English (spec 0054, AC-2). */}
           {/* Signed in (the header only shows then): each switch also saves to the account. */}
           <LanguageSwitch signedIn />
-          {email ? (
-            <span className="hidden max-w-[14rem] truncate text-sm text-muted-foreground md:inline" title={email}>
-              {email}
-            </span>
-          ) : null}
-          <Button type="button" variant="ghost" className="shrink-0 px-3" onClick={onSignOut}>
-            <SignOut className="size-5 sm:mr-2 sm:size-4" />
-            <span className="sr-only sm:not-sr-only">{t('frame.signOut')}</span>
+          {/* The signed in email shows as Sign Out's tooltip: the header has no room for it as text. */}
+          <Button type="button" variant="ghost" className="shrink-0 px-3" onClick={onSignOut} title={email ?? undefined}>
+            <SignOut className="size-5 lg:mr-2 lg:size-4" />
+            <span className="sr-only lg:not-sr-only">{t('frame.signOut')}</span>
           </Button>
         </div>
       </div>

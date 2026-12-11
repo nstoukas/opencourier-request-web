@@ -145,8 +145,9 @@ export function MessageDispatch({ email = null }: { email?: string | null }) {
       {/* SheetTrigger: Radix gives focus back to its trigger when the sheet closes (WCAG 2.4.3). */}
       <SheetTrigger asChild>
         <Button type="button" variant="ghost" className="relative shrink-0 px-3" aria-label={buttonName}>
-          <ChatCircle aria-hidden="true" className="size-5 sm:mr-2 sm:size-4" />
-          <span className="hidden sm:inline">{t('chat.button')}</span>
+          <ChatCircle aria-hidden="true" className="size-5 lg:mr-2 lg:size-4" />
+          {/* Row 238: the label only where the header has room for it; the button keeps its name below. */}
+          <span className="hidden lg:inline">{t('chat.button')}</span>
           {showDot ? (
             <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2.5 rounded-full bg-destructive" />
           ) : null}
