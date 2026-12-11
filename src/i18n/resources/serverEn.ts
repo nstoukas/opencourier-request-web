@@ -251,6 +251,7 @@ export const serverEn = {
       ACCOUNT_TOO_MANY_TRIES: 'Too many wrong passwords. Try again in an hour.',
       RIDER_DEACTIVATED: "This rider's account is deactivated.",
       RIDER_OFFLINE: 'This rider is Offline, so they cannot be given a job.',
+      RIDER_HAS_JOB: 'This rider has a job in progress, so they are not set Offline.',
       QUOTE_OUTSIDE_AREA: 'Pickup or dropoff location is beyond the geo area this instance serves.',
       QUOTE_NO_COURIER: 'No couriers are currently available to fulfill this delivery quote.',
       SETTING_NOT_NUMBER: '{{setting}} must be a number',
@@ -397,6 +398,9 @@ export const serverEn = {
       OFFERED_ADD_ON:
         'Offered to {{rider}} as one more order on the way with {{job}} (+{{extraKm, decimal}} km, +{{extraMinutes}} min), unanswered',
       OFFERED_ADD_ON_NO_FIGURES: 'Offered to {{rider}} as one more order on the way with {{job}}, unanswered',
+      STUCK_OFFER: 'Stuck offer: {{rider}} has not answered',
+      STUCK_OFFER_PAIR: 'Stuck offer: {{rider}} has not answered, together with {{otherOrder}}',
+      STUCK_OFFER_ADD_ON: 'Stuck offer: {{rider}} has not answered, one more order with {{job}}',
       RESTAURANT_LATE: '{{rider}} waiting at {{restaurant}}, food was due {{promisedAt, clock}}',
       RIDER_REPORT: '{{rider}} reported: $t(server.enum.deliveryIssueReason.{{reason}})',
       REMOVAL_PAID: '{{rider}} asks to come off this order: {{label}} (Paid)',
