@@ -22,22 +22,29 @@ export interface ResultAddress {
 const LETTER = '[A-Za-z\\u0370-\\u03FF\\u1F00-\\u1FFF]'
 // One number: 1 to 4 digits and at most one letter.
 const ONE = `\\d{1,4}${LETTER}?`
-// A standalone number, or a range ("20-22", "20 / 22"), optionally after "αρ." or "Νο". It must end the word: "28ης" is a
-// street name, not a number. `g` finds every one, so the last can be taken.
+// A Greek postcode written with its space ("382 21"), taken out before looking for a number. A five digit one never
+// matches a number anyway (at most four digits).
+const POSTCODE = /(^|[\s,])\d{3}\s\d{2}(?=[\s,.;]|$)/gu
+// A standalone number, or a range ("20-22", "20 – 22", "20/22"), optionally after "αρ." or "Νο" (any case). It must end
+// the word: "28ης" is a street name, not a number. Punctuation may follow it ("20.", "20,").
 const NUMBER = new RegExp(
-  `(?:^|\\s)(?:(?:αρ|Αρ|ΑΡ|No|Νο|NO|ΝΟ)\\.?\\s*)?(${ONE}(?:\\s*[-/]\\s*${ONE})?)(?=\\s|$)`,
-  'gu',
+  `(^|[\\s,])((?:(?:αρ|no|νο)\\.?\\s*)?)(${ONE}(?:\\s*[-–/]\\s*${ONE})?)(?=[\\s,.;]|$)`,
+  'giu',
 )
+const ANY_LETTER = new RegExp(LETTER, 'u')
 
-// AC-1: the house number in what the restaurant typed, or null. Only the first comma separated part counts (a postcode
-// after a comma never does), and in it the last standalone number ("25 Μαρτίου 10" gives "10").
+// AC-1 (as ruled after review, run7.10): the house number in what the restaurant typed, or null. The first standalone
+// number that follows a word, or comes after "αρ."/"Νο", with Greek postcodes taken out. A number at the very start
+// belongs to the street's name ("25 Μαρτίου", "28 Οκτωβρίου" give null, never a wrong number); "25 Μαρτίου 10" gives 10,
+// "Ιάσονος, 20, Βόλος" gives 20, "Ιάσονος 20 όροφος 3" gives 20.
 export function typedHouseNumber(text: string): string | null {
-  const firstPart = (text.split(',')[0] ?? '').trim()
-  let last: string | null = null
-  for (const match of firstPart.matchAll(NUMBER)) {
-    if (match[1]) last = match[1]
+  const cleaned = text.replace(POSTCODE, '$1 ')
+  for (const match of cleaned.matchAll(NUMBER)) {
+    const before = cleaned.slice(0, (match.index ?? 0) + (match[1]?.length ?? 0))
+    const prefixed = (match[2] ?? '').length > 0
+    if (match[3] && (prefixed || ANY_LETTER.test(before))) return match[3]
   }
-  return last
+  return null
 }
 
 // The street line: the street name, then the number (Greek order, "Ιάσονος 12"). No street name, no line.
@@ -84,22 +91,22 @@ export function resultLine(result: { display_name: string; address: ResultAddres
 function folded(text: string): string {
   return text
     .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
     .replace(/[,\s]+/g, ' ')
     .trim()
 }
 
-// AC-4: each distinct result once, in the service's order, at most `max`. Two results are the same when their display
-// line, with the postcode taken out, reads the same: so the four copies of one street collapse, while two towns'
-// streets of the same name stay apart.
+// AC-4 (as ruled after review, run7.10): each distinct result once, in the service's order, at most `max`. Two results
+// are the same when the line the restaurant would see reads the same (street and number, town, postcode), ignoring case and
+// accents: the copies of one street collapse, and every line left is one the restaurant can tell apart.
 export function distinctResults<T extends { display_name: string; address: ResultAddress }>(results: T[], max: number): T[] {
   const seen = new Set<string>()
   const kept: T[] = []
   for (const result of results) {
-    const postcode = (result.address.postcode ?? '').trim()
-    const line = postcode ? result.display_name.split(postcode).join(' ') : result.display_name
-    const key = folded(line)
+    // The line the restaurant sees (street, town, postcode): two results that read the same offer no choice (review).
+    const shown = resultLine(result)
+    const key = folded(`${shown.main} ${shown.postcode}`)
     if (seen.has(key)) continue
     seen.add(key)
     kept.push(result)
@@ -115,6 +122,8 @@ export function searchBoxText(address: {
   city?: string
   formattedAddress?: string
 } | undefined): string {
-  const typed = [address?.streetAddress?.[0]?.trim(), address?.city?.trim()].filter(Boolean).join(', ')
-  return typed || address?.formattedAddress?.trim() || ''
+  const street = address?.streetAddress?.[0]?.trim() ?? ''
+  // No street typed (review): the stored full text, never the town alone.
+  if (!street) return address?.formattedAddress?.trim() ?? ''
+  return [street, address?.city?.trim()].filter(Boolean).join(', ')
 }
