@@ -84,4 +84,16 @@ describe('CustomerCard pin moved by a rider (row 99, spec 0016)', () => {
     expect(line).toHaveTextContent('Η πινέζα μετακινήθηκε από διανομέα: 03/11/2026, 14:32')
     expect(line).not.toHaveTextContent('στις')
   })
+
+  it('spec 0071 (AC-8): shows "street, town" from addressLine1 and city rather than a long formattedAddress', () => {
+    renderCard({
+      ...baseCustomer,
+      addressLine1: 'Κουμουνδούρου 20',
+      city: 'Βόλος',
+      formattedAddress: 'Κουμουνδούρου, Βόλος, Περιφέρεια Θεσσαλίας, 38221, Ελλάδα',
+    })
+
+    expect(screen.getByText('Κουμουνδούρου 20, Βόλος')).toBeInTheDocument()
+    expect(screen.queryByText(/Περιφέρεια Θεσσαλίας/)).not.toBeInTheDocument()
+  })
 })

@@ -11,6 +11,7 @@ import {
   ADDRESS_NOT_FOUND_ON_MAP,
   geocodeCoordinatesFromAddress,
 } from '../../manual-request/utils/geocode'
+import { NUMBER_NOT_ON_MAP } from '../../manual-request/utils/address'
 import {
   addSavedCustomer,
   updateSavedCustomer,
@@ -520,5 +521,218 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
     expect(alert).not.toHaveTextContent('Too many requests.')
     expect(nameInput).toHaveValue('Eleni Still Here')
     expect(onSavedMock).not.toHaveBeenCalled()
+  })
+
+  describe('Spec 0071: addresses keep their house number in CustomerDialog', () => {
+    const originalFetch = global.fetch
+
+    const numberlessResult = {
+      place_id: 9001,
+      display_name: 'Κουμουνδούρου, Βόλος, Περιφέρεια Θεσσαλίας, 38221, Ελλάδα',
+      lat: '39.3615',
+      lon: '22.9465',
+      address: { road: 'Κουμουνδούρου', city: 'Βόλος', postcode: '38221', country_code: 'gr' },
+    }
+
+    const numberedResult = {
+      place_id: 9002,
+      display_name: 'Ιάσονος 18, Βόλος, Περιφέρεια Θεσσαλίας, 38221, Ελλάδα',
+      lat: '39.3601',
+      lon: '22.9441',
+      address: { road: 'Ιάσονος', house_number: '18', city: 'Βόλος', postcode: '38221', country_code: 'gr' },
+    }
+
+    afterEach(() => {
+      global.fetch = originalFetch
+    })
+
+    it('AC-5: editing a customer opens the search box with "street, town", not the long formattedAddress', () => {
+      render(
+        <CustomerDialog
+          customer={{
+            ...existingCustomer,
+            addressLine1: 'Κουμουνδούρου 20',
+            city: 'Βόλος',
+            formattedAddress: 'Κουμουνδούρου, Βόλος, Περιφέρεια Θεσσαλίας, 38221, Ελλάδα',
+          }}
+          onClose={onCloseMock}
+          onSaved={onSavedMock}
+          onGone={onGoneMock}
+        />,
+      )
+
+      expect(screen.getByPlaceholderText('Search address to auto-fill')).toHaveValue('Κουμουνδούρου 20, Βόλος')
+    })
+
+    it('AC-1, AC-2, AC-7, AC-9 & review Minor 5: kept typed number shows the line, dialog Clear keeps the pin and the line, confirm clears it, and Save sends the numbered addressLine1 and composed formattedAddress', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve([numberlessResult]),
+      })
+      ;(addSavedCustomer as jest.Mock).mockResolvedValue({ ...existingCustomer, id: 'cust-71' })
+
+      render(
+        <CustomerDialog
+          customer={null}
+          onClose={onCloseMock}
+          onSaved={onSavedMock}
+          onGone={onGoneMock}
+        />,
+      )
+
+      fireEvent.change(screen.getByLabelText(/^Name$/i), { target: { value: 'Μαρία' } })
+      fireEvent.change(screen.getByLabelText(/^Phone$/i), { target: { value: '6912345678' } })
+
+      const searchInput = screen.getByPlaceholderText('Search address to auto-fill')
+      fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+      fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ }))
+
+      expect(screen.getByLabelText(/Street address or PO Box/i)).toHaveValue('Κουμουνδούρου 20')
+      expect(searchInput).toHaveValue('Κουμουνδούρου 20, Βόλος')
+      expect(await screen.findByText("The number isn't on the map. Check the pin.")).toBeInTheDocument()
+
+      // Review ruling (Minor 5): in the dialog (compact), Clear empties only the search box; fields, pin and line stay.
+      fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+      expect(searchInput).toHaveValue('')
+      expect(screen.getByLabelText(/Street address or PO Box/i)).toHaveValue('Κουμουνδούρου 20')
+      expect(screen.getByTestId('mock-pin-map-canvas')).toBeInTheDocument()
+      expect(screen.getByText("The number isn't on the map. Check the pin.")).toBeInTheDocument()
+
+      // Confirming clears the line and allows Save with the numbered street and composed formattedAddress
+      fireEvent.click(screen.getByRole('button', { name: 'Pin is on the entrance' }))
+      expect(await screen.findByText('Pin confirmed')).toBeInTheDocument()
+      expect(screen.queryByText("The number isn't on the map. Check the pin.")).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
+      await waitFor(() => {
+        expect(addSavedCustomer).toHaveBeenCalledWith(
+          expect.objectContaining({
+            addressLine1: 'Κουμουνδούρου 20',
+            city: 'Βόλος',
+            zipCode: '38221',
+            formattedAddress: 'Κουμουνδούρου 20, Βόλος 38221',
+            latitude: 39.3615,
+            longitude: 22.9465,
+          }),
+        )
+      })
+    })
+
+    it('AC-6: repeat pick of the same result after adding a number keeps the pin in CustomerDialog', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve([numberlessResult]),
+      })
+
+      render(
+        <CustomerDialog
+          customer={null}
+          onClose={onCloseMock}
+          onSaved={onSavedMock}
+          onGone={onGoneMock}
+        />,
+      )
+
+      const searchInput = screen.getByPlaceholderText('Search address to auto-fill')
+      // First pick without number
+      fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+      fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ }))
+
+      expect(await screen.findByTestId('mock-pin-map-canvas')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Pin is on the entrance' }))
+      expect(await screen.findByText('Pin confirmed')).toBeInTheDocument()
+
+      // Repeat pick with number added, same lat/lon: pin stays on screen and check-the-pin line appears
+      fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+      fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ }))
+
+      expect(screen.getByTestId('mock-pin-map-canvas')).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Show on map' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Pin is on the entrance' })).toBeInTheDocument()
+      expect(await screen.findByText("The number isn't on the map. Check the pin.")).toBeInTheDocument()
+      expect(screen.getByLabelText(/Street address or PO Box/i)).toHaveValue('Κουμουνδούρου 20')
+    })
+
+    it('AC-2: moving the pin clears NUMBER_NOT_ON_MAP (but not ADDRESS_NOT_FOUND_ON_MAP), and a new numbered pick clears it', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve([numberlessResult]),
+      })
+
+      render(
+        <CustomerDialog
+          customer={null}
+          onClose={onCloseMock}
+          onSaved={onSavedMock}
+          onGone={onGoneMock}
+        />,
+      )
+
+      const searchInput = screen.getByPlaceholderText('Search address to auto-fill')
+      fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+      fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ }))
+
+      expect(await screen.findByText("The number isn't on the map. Check the pin.")).toBeInTheDocument()
+
+      // Moving the pin clears NUMBER_NOT_ON_MAP
+      fireEvent.click(screen.getByTestId('mock-pin-map-canvas'))
+      expect(screen.queryByText("The number isn't on the map. Check the pin.")).not.toBeInTheDocument()
+
+      // Trigger line again, then pick a numbered result -> clears the line
+      fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+      fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ }))
+      expect(await screen.findByText("The number isn't on the map. Check the pin.")).toBeInTheDocument()
+
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve([numberedResult]),
+      })
+      fireEvent.change(searchInput, { target: { value: 'Ιάσονος 18' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+      fireEvent.click(await screen.findByRole('button', { name: /Ιάσονος 18, Βόλος/ }))
+      expect(screen.queryByText("The number isn't on the map. Check the pin.")).not.toBeInTheDocument()
+
+      // Moving the pin does NOT clear ADDRESS_NOT_FOUND_ON_MAP from Show on map
+      fireEvent.change(screen.getByLabelText(/Street address or PO Box/i), { target: { value: 'Άγνωστη 5' } })
+      ;(lookUpPinForAddress as jest.Mock).mockResolvedValueOnce({
+        point: { latitude: 39.3622, longitude: 22.9425 },
+        formattedAddress: null,
+        message: ADDRESS_NOT_FOUND_ON_MAP,
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
+      expect(await screen.findByText(t(ADDRESS_NOT_FOUND_ON_MAP))).toBeInTheDocument()
+
+      fireEvent.click(screen.getByTestId('mock-pin-map-canvas'))
+      expect(screen.getByText(t(ADDRESS_NOT_FOUND_ON_MAP))).toBeInTheDocument()
+    })
+
+    it('AC-2: Show on map shows the check-the-pin line when lookUpPinForAddress returns NUMBER_NOT_ON_MAP', async () => {
+      ;(lookUpPinForAddress as jest.Mock).mockResolvedValueOnce({
+        point: { latitude: 39.3615, longitude: 22.9465 },
+        formattedAddress: 'Κουμουνδούρου 20, Βόλος',
+        message: NUMBER_NOT_ON_MAP,
+      })
+
+      render(
+        <CustomerDialog
+          customer={null}
+          onClose={onCloseMock}
+          onSaved={onSavedMock}
+          onGone={onGoneMock}
+        />,
+      )
+
+      fireEvent.change(screen.getByLabelText(/Street address or PO Box/i), { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.change(screen.getByLabelText(/^City$/i), { target: { value: 'Βόλος' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
+
+      expect(await screen.findByText("The number isn't on the map. Check the pin.")).toBeInTheDocument()
+      expect(screen.getByLabelText(/Street address or PO Box/i)).toHaveValue('Κουμουνδούρου 20')
+    })
   })
 })

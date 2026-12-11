@@ -995,7 +995,7 @@ describe('CreateDeliveryForm (spec 0006 & spec 0016)', () => {
       fireEvent.change(searchInput, { target: { value: 'Iasonos 45' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      const pickOption = await screen.findByText('Iasonos 45, Volos, Thessaly, 38221, GR')
+      const pickOption = await screen.findByRole('button', { name: 'Iasonos 45, Volos' })
       fireEvent.click(pickOption)
 
       // Map renders immediately on the picked point and is NOT cleared

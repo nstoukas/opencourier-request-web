@@ -1,4 +1,5 @@
 import { createI18n } from '../../../i18n/createI18n'
+import { NUMBER_NOT_ON_MAP } from './address'
 import {
   addressPinKey,
   hasValidCoordinates,
@@ -10,6 +11,7 @@ import {
 } from './geocode'
 
 const t = createI18n('en').t
+const tEl = createI18n('el').t
 
 describe('geocode utils', () => {
   const originalFetch = global.fetch
@@ -81,22 +83,23 @@ describe('geocode utils', () => {
       expect(GEOCODE_TIMEOUT_MS).toBe(8000)
     })
 
-    it('returns parsed coordinates and displayName on valid response, passing an AbortSignal with timeout', async () => {
+    it('returns parsed coordinates, displayName, and houseNumber on valid response, asking Greek first (el,en) with timeout signal (spec 0071, AC-3)', async () => {
       const fetchSpy = jest.fn().mockResolvedValue({
         ok: true,
         json: jest.fn().mockResolvedValue([
           {
             lat: '39.3628',
             lon: '22.9435',
-            display_name: 'Ermou 120, Volos, Thessaly, 38221, Greece',
+            display_name: 'Ερμού 120, Βόλος, Θεσσαλία, 38221, Ελλάδα',
+            address: { house_number: ' 120 ' },
           },
         ]),
       })
       global.fetch = fetchSpy
 
       const address: GeocodableAddress = {
-        streetAddress: ['Ermou 120'],
-        city: 'Volos',
+        streetAddress: ['Ερμού 120'],
+        city: 'Βόλος',
         countryCode: 'GR',
       }
 
@@ -105,19 +108,42 @@ describe('geocode utils', () => {
       expect(result).toEqual({
         latitude: 39.3628,
         longitude: 22.9435,
-        displayName: 'Ermou 120, Volos, Thessaly, 38221, Greece',
+        displayName: 'Ερμού 120, Βόλος, Θεσσαλία, 38221, Ελλάδα',
+        houseNumber: '120',
       })
 
       expect(fetchSpy).toHaveBeenCalledWith(
         expect.stringContaining('https://nominatim.openstreetmap.org/search'),
         expect.objectContaining({
           headers: {
-            'Accept-Language': 'en',
+            'Accept-Language': 'el,en',
             'User-Agent': 'opencourier-request-web/1.0 (manual delivery form)',
           },
           signal: expect.any(AbortSignal),
         }),
       )
+    })
+
+    it('returns houseNumber undefined when the map result has no house_number', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: jest.fn().mockResolvedValue([
+          {
+            lat: '39.3628',
+            lon: '22.9435',
+            display_name: 'Κουμουνδούρου, Βόλος, Θεσσαλία, 38221, Ελλάδα',
+            address: { road: 'Κουμουνδούρου' },
+          },
+        ]),
+      })
+
+      const result = await geocodeCoordinatesFromAddress({ streetAddress: ['Κουμουνδούρου 20'], city: 'Βόλος' })
+      expect(result).toEqual({
+        latitude: 39.3628,
+        longitude: 22.9435,
+        displayName: 'Κουμουνδούρου, Βόλος, Θεσσαλία, 38221, Ελλάδα',
+        houseNumber: undefined,
+      })
     })
 
     it('returns null on a non ok answer (e.g. 500 error)', async () => {
@@ -161,7 +187,7 @@ describe('geocode utils', () => {
       city: 'Volos',
     }
 
-    it('when found: returns the point and display name, with message null', async () => {
+    it('when found with a house number on the map: returns the point and display name, with message null', async () => {
       global.fetch = jest.fn().mockResolvedValue({
         ok: true,
         json: jest.fn().mockResolvedValue([
@@ -169,6 +195,7 @@ describe('geocode utils', () => {
             lat: '39.3595',
             lon: '22.9490',
             display_name: 'Iasonos 50, Volos, 38221, Greece',
+            address: { house_number: '50' },
           },
         ]),
       })
@@ -178,6 +205,63 @@ describe('geocode utils', () => {
       expect(result).toEqual({
         point: { latitude: 39.3595, longitude: 22.949 },
         formattedAddress: 'Iasonos 50, Volos, 38221, Greece',
+        message: null,
+      })
+    })
+
+    it('when found without a house number and the typed street has one: composes formattedAddress and returns NUMBER_NOT_ON_MAP (spec 0071, AC-2, AC-7)', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: jest.fn().mockResolvedValue([
+          {
+            lat: '39.3611',
+            lon: '22.9462',
+            display_name: 'Κουμουνδούρου, Βόλος, Θεσσαλία, 38221, Ελλάδα',
+            address: { road: 'Κουμουνδούρου' },
+          },
+        ]),
+      })
+
+      const typedAddress: GeocodableAddress = {
+        streetAddress: ['Κουμουνδούρου 20'],
+        city: 'Βόλος',
+        zipCode: '38221',
+      }
+
+      const result = await lookUpPinForAddress(typedAddress, nearPoint, fallbackPoint)
+
+      expect(result).toEqual({
+        point: { latitude: 39.3611, longitude: 22.9462 },
+        formattedAddress: 'Κουμουνδούρου 20, Βόλος 38221',
+        message: NUMBER_NOT_ON_MAP,
+      })
+      expect(NUMBER_NOT_ON_MAP).toBe('pin.numberNotOnMap')
+      expect(t(NUMBER_NOT_ON_MAP)).toBe("The number isn't on the map. Check the pin.")
+      expect(tEl(NUMBER_NOT_ON_MAP)).toBe('Ο αριθμός δεν υπάρχει στον χάρτη. Ελέγξτε την καρφίτσα.')
+    })
+
+    it('when found without a house number and the typed street has no house number (including "25 Μαρτίου"): returns displayName and message null (spec 0071, AC-1, AC-2)', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        json: jest.fn().mockResolvedValue([
+          {
+            lat: '39.3611',
+            lon: '22.9462',
+            display_name: '25ης Μαρτίου, Βόλος, Θεσσαλία, 38221, Ελλάδα',
+            address: { road: '25ης Μαρτίου' },
+          },
+        ]),
+      })
+
+      const result = await lookUpPinForAddress(
+        { streetAddress: ['25 Μαρτίου'], city: 'Βόλος' },
+        nearPoint,
+        fallbackPoint,
+      )
+
+      expect(result).toEqual({
+        point: { latitude: 39.3611, longitude: 22.9462 },
+        formattedAddress: '25ης Μαρτίου, Βόλος, Θεσσαλία, 38221, Ελλάδα',
         message: null,
       })
     })

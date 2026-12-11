@@ -142,30 +142,40 @@ describe('SavedCustomerPicker', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('renders up to 8 rows formatted as "name · phone · street" and clicking picks customer', () => {
+  it('renders up to 8 rows formatted as "name · phone · street, town" (spec 0071, AC-8) and clicking picks customer', () => {
+    const customersWithLongFormatted: SavedCustomer[] = [
+      {
+        ...sampleCustomers[0],
+        addressLine1: 'Κουμουνδούρου 20',
+        city: 'Βόλος',
+        formattedAddress: 'Κουμουνδούρου, Βόλος, Περιφέρεια Θεσσαλίας, 38221, Ελλάδα',
+      },
+      sampleCustomers[1],
+    ]
     ;(useSavedCustomerSearch as jest.Mock).mockReturnValue({
       status: 'ready',
-      items: sampleCustomers,
+      items: customersWithLongFormatted,
       total: 2,
     })
 
     render(<SavedCustomerPicker linked={null} onPick={onPickMock} changeRef={defaultChangeRef} />)
 
-    // First customer row has formattedAddress
+    // First customer row shows "addressLine1, city", never the long formattedAddress first
     expect(screen.getByText('Maria Papadopoulou')).toBeInTheDocument()
     expect(screen.getByText('· +306912345678')).toBeInTheDocument()
-    expect(screen.getByText('· Iasonos 45, Volos')).toBeInTheDocument()
+    expect(screen.getByText('· Κουμουνδούρου 20, Βόλος')).toBeInTheDocument()
+    expect(screen.queryByText(/Περιφέρεια Θεσσαλίας/)).not.toBeInTheDocument()
 
-    // Second customer row falls back to addressLine1
+    // Second customer row shows "addressLine1, city" even with formattedAddress null
     expect(screen.getByText('Kostas Kostopoulos')).toBeInTheDocument()
     expect(screen.getByText('· +306987654321')).toBeInTheDocument()
-    expect(screen.getByText('· Dimitriadis 12')).toBeInTheDocument()
+    expect(screen.getByText('· Dimitriadis 12, Volos')).toBeInTheDocument()
 
     // Click on Maria's item
     const firstItem = screen.getByText('Maria Papadopoulou').closest('[role="option"]')!
     fireEvent.click(firstItem)
 
-    expect(onPickMock).toHaveBeenCalledWith(sampleCustomers[0])
+    expect(onPickMock).toHaveBeenCalledWith(customersWithLongFormatted[0])
   })
 
   it('Enter picks the first row and does not submit a surrounding form', () => {

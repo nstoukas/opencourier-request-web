@@ -184,30 +184,58 @@ describe('fields.ts mapping utilities', () => {
     })
   })
 
-  describe('customerStreet', () => {
-    it('returns formattedAddress when available and trimmed', () => {
+  describe('customerStreet (spec 0071, AC-8)', () => {
+    it('returns "street, town" from addressLine1 and city, ignoring a long formattedAddress', () => {
       expect(
         customerStreet({
-          formattedAddress: '  Ermou 45, Volos  ',
-          addressLine1: 'Ermou 45',
+          addressLine1: '  Κουμουνδούρου 20  ',
+          city: '  Βόλος  ',
+          formattedAddress: 'Κουμουνδούρου, Βόλος, Περιφέρεια Θεσσαλίας, 38221, Ελλάδα',
         }),
-      ).toBe('Ermou 45, Volos')
+      ).toBe('Κουμουνδούρου 20, Βόλος')
     })
 
-    it('falls back to addressLine1 when formattedAddress is null, empty or only whitespace', () => {
+    it('returns addressLine1 alone when city is empty, null, whitespace, or omitted', () => {
       expect(
         customerStreet({
-          formattedAddress: null,
-          addressLine1: 'Iasonos 10',
+          addressLine1: 'Κουμουνδούρου 20',
+          city: '',
+          formattedAddress: 'Κουμουνδούρου, Βόλος, 38221, Ελλάδα',
         }),
-      ).toBe('Iasonos 10')
+      ).toBe('Κουμουνδούρου 20')
 
       expect(
         customerStreet({
-          formattedAddress: '   ',
+          addressLine1: 'Κουμουνδούρου 20',
+          city: null,
+          formattedAddress: 'Κουμουνδούρου, Βόλος, 38221, Ελλάδα',
+        }),
+      ).toBe('Κουμουνδούρου 20')
+
+      expect(
+        customerStreet({
           addressLine1: 'Iasonos 10',
+          formattedAddress: 'Iasonos 10, Volos, 38221, Greece',
         }),
       ).toBe('Iasonos 10')
+    })
+
+    it('falls back to formattedAddress only when addressLine1 is empty or whitespace', () => {
+      expect(
+        customerStreet({
+          addressLine1: '',
+          city: 'Βόλος',
+          formattedAddress: '  Κουμουνδούρου, Βόλος, 38221, Ελλάδα  ',
+        }),
+      ).toBe('Κουμουνδούρου, Βόλος, 38221, Ελλάδα')
+
+      expect(
+        customerStreet({
+          addressLine1: '   ',
+          city: 'Βόλος',
+          formattedAddress: null,
+        }),
+      ).toBe('')
     })
   })
 })
