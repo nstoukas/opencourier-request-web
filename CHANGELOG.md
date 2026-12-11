@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+Scope row 220 (a stuck offer is visible and can be cleared; spec 0069) copied the new server codes `RIDER_HAS_JOB` and `STUCK_OFFER`, `STUCK_OFFER_PAIR`, `STUCK_OFFER_ADD_ON` word for word. Merged 12 December.
+
 Scope row 218 (a dispatch stop pays the rider once, on the record; spec 0068) copied the three new pay event codes word for word (`a32ca26`). Merged 12 December.
 
 Scope row 251 (every server sentence a person reads has Greek words, from the test round) copied the backend's new codes word for word (`5357f48`): the quote refusals `QUOTE_*`, the settings refusals `SETTING_*` and the chat group's `REPORT_LINE`. The order form's Get price already words a refusal by its code, so "no rider free" and "outside the area" now read in Greek. Tests by agy (`15bcd39`); plainer Greek after review (`d965336`). Merged 11 December.
