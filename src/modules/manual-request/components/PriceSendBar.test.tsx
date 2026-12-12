@@ -115,4 +115,76 @@ describe('PriceSendBar (spec 0006, AC-12, AC-13)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send order' }))
     expect(onSend).toHaveBeenCalledTimes(1)
   })
+
+  describe('disabledReason beside Get price (row 248, F15)', () => {
+    it('shows the reason right above the disabled button with role="status" and links the button via aria-describedby', () => {
+      render(
+        <PriceSendBar
+          {...defaultProps}
+          phase="needs-price"
+          disabled={true}
+          disabledReason="Ordering is paused until 14:30."
+        />,
+      )
+
+      const status = screen.getByRole('status')
+      expect(status).toHaveTextContent('Ordering is paused until 14:30.')
+      expect(status.id).toBeTruthy()
+
+      const btn = screen.getByRole('button', { name: 'Get price' })
+      expect(btn).toBeDisabled()
+      expect(btn).toHaveAttribute('aria-describedby', status.id)
+      // The reason appears directly before (above) the button in DOM order.
+      expect(status.compareDocumentPosition(btn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('replaces a stale error alert while disabled with a reason', () => {
+      render(
+        <PriceSendBar
+          {...defaultProps}
+          phase="needs-price"
+          disabled={true}
+          disabledReason="Ordering is paused until 14:30."
+          error="Old pricing error."
+        />,
+      )
+
+      expect(screen.getByRole('status')).toHaveTextContent('Ordering is paused until 14:30.')
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.queryByText('Old pricing error.')).not.toBeInTheDocument()
+    })
+
+    it('shows no reason line and omits aria-describedby when disabled without a reason (e.g. profile loading)', () => {
+      render(
+        <PriceSendBar
+          {...defaultProps}
+          phase="needs-price"
+          disabled={true}
+          disabledReason={null}
+        />,
+      )
+
+      const btn = screen.getByRole('button', { name: 'Get price' })
+      expect(btn).toBeDisabled()
+      expect(btn).not.toHaveAttribute('aria-describedby')
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('price-bar-blocked')).not.toBeInTheDocument()
+    })
+
+    it('shows no reason line and omits aria-describedby when enabled even if disabledReason was passed', () => {
+      render(
+        <PriceSendBar
+          {...defaultProps}
+          phase="needs-price"
+          disabled={false}
+          disabledReason="Ordering is paused until 14:30."
+        />,
+      )
+
+      const btn = screen.getByRole('button', { name: 'Get price' })
+      expect(btn).toBeEnabled()
+      expect(btn).not.toHaveAttribute('aria-describedby')
+      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    })
+  })
 })

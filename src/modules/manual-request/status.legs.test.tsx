@@ -145,8 +145,13 @@ describe('the order page of a leg (spec 0046)', () => {
   // Row 10 review: the other legs' ready times moved too, so the next tap must send their new times.
   it('a ready tap reads the legs again, and the next tap sends each other leg its new ready time', async () => {
     const NEW_READY = '2026-11-21T10:30:00.000Z'
+    // Row 248: placed time relative to now so the 3-hour delay guard keeps +10/+5 visible.
+    const recentCreatedAt = new Date(Date.now() - 10 * 60_000).toISOString()
     ;(fetchOrderLegs as jest.Mock).mockResolvedValue({
-      legs: [legFixture('del-leg-1', 1), legFixture('del-leg-2', 2, { readyAt: '2026-11-21T10:20:00.000Z' })],
+      legs: [
+        legFixture('del-leg-1', 1, { createdAt: recentCreatedAt }),
+        legFixture('del-leg-2', 2, { createdAt: recentCreatedAt, readyAt: '2026-11-21T10:20:00.000Z' }),
+      ],
       missingLegNumbers: [],
     })
     ;(delayDeliveryReady as jest.Mock).mockImplementation(async (id: string) => ({
@@ -155,12 +160,15 @@ describe('the order page of a leg (spec 0046)', () => {
       readyAt: NEW_READY,
       foodReadyAt: null,
     }))
-    showPage(legFixture('del-leg-1', 1))
+    showPage(legFixture('del-leg-1', 1, { createdAt: recentCreatedAt }))
     await screen.findByTestId('order-legs')
     expect(fetchOrderLegs).toHaveBeenCalledTimes(1)
     // What the server holds after the first tap.
     ;(fetchOrderLegs as jest.Mock).mockResolvedValue({
-      legs: [legFixture('del-leg-1', 1, { readyAt: NEW_READY }), legFixture('del-leg-2', 2, { readyAt: NEW_READY })],
+      legs: [
+        legFixture('del-leg-1', 1, { createdAt: recentCreatedAt, readyAt: NEW_READY }),
+        legFixture('del-leg-2', 2, { createdAt: recentCreatedAt, readyAt: NEW_READY }),
+      ],
       missingLegNumbers: [],
     })
 
@@ -181,12 +189,14 @@ describe('the order page of a leg (spec 0046)', () => {
   it('row 10 review (decision OR.8): when fetchOrderLegs never resolves after first load, second tap carries returned readyAt for leg 2', async () => {
     const INITIAL_READY = '2026-11-21T10:20:00.000Z'
     const FIRST_UPDATED_READY = '2026-11-21T10:30:00.000Z'
+    // Row 248: placed time relative to now so the 3-hour delay guard keeps +10/+5 visible.
+    const recentCreatedAt = new Date(Date.now() - 10 * 60_000).toISOString()
 
     // Initial load resolves with initial ready times
     ;(fetchOrderLegs as jest.Mock).mockResolvedValueOnce({
       legs: [
-        legFixture('del-leg-1', 1, { readyAt: INITIAL_READY }),
-        legFixture('del-leg-2', 2, { readyAt: INITIAL_READY }),
+        legFixture('del-leg-1', 1, { createdAt: recentCreatedAt, readyAt: INITIAL_READY }),
+        legFixture('del-leg-2', 2, { createdAt: recentCreatedAt, readyAt: INITIAL_READY }),
       ],
       missingLegNumbers: [],
     })
@@ -201,7 +211,7 @@ describe('the order page of a leg (spec 0046)', () => {
       foodReadyAt: null,
     }))
 
-    showPage(legFixture('del-leg-1', 1, { readyAt: INITIAL_READY }))
+    showPage(legFixture('del-leg-1', 1, { createdAt: recentCreatedAt, readyAt: INITIAL_READY }))
     await screen.findByTestId('order-legs')
     expect(fetchOrderLegs).toHaveBeenCalledTimes(1)
 

@@ -494,7 +494,8 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       orderReference: 'ORD-R1',
       totalCost: 500,
       currencyCode: 'EUR',
-      createdAt: '2026-11-03T12:00:00Z',
+      // Row 248: placed time relative to now so the 3-hour delay guard keeps +5/+10/+15 visible.
+      createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
       pickupReadyAt: '2026-11-03T12:15:00Z',
       readyAt: '2026-11-03T12:32:00Z',
       foodReadyAt: null,
@@ -580,6 +581,19 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
 
       expect(markDeliveryFoodReady).toHaveBeenCalledWith('del-a')
       expect(await within(cardOf('ORD-A')).findByText('Food ready at 14:30')).toBeInTheDocument()
+    })
+
+    it('row 248: passes createdAt to ReadyControls so a card over 3 hours old hides delay buttons and shows the limit line', () => {
+      listOf(card({ id: 'del-old', orderReference: 'ORD-OLD', createdAt: new Date(Date.now() - 185 * 60_000).toISOString() }))
+
+      render(<DeliveriesPage />)
+
+      const oldCard = cardOf('ORD-OLD')
+      expect(within(oldCard).queryByRole('button', { name: '+5' })).not.toBeInTheDocument()
+      expect(within(oldCard).queryByRole('button', { name: '+10' })).not.toBeInTheDocument()
+      expect(within(oldCard).queryByRole('button', { name: '+15' })).not.toBeInTheDocument()
+      expect(within(oldCard).getByRole('button', { name: 'Food ready' })).toBeEnabled()
+      expect(within(oldCard).getByText('Ready time: at most 3 hours after the order.')).toBeInTheDocument()
     })
 
     async function openEditDialog(stored: Record<string, unknown>) {

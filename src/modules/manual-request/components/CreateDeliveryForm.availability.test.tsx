@@ -354,4 +354,125 @@ describe('CreateDeliveryForm availability integration (spec 0029, AC-8)', () => 
 
     expect(screen.queryByText(/Busy mode adds/)).not.toBeInTheDocument()
   })
+
+  describe('Get price says why (row 248, F15)', () => {
+    it('while paused, shows the pause sentence right above disabled Get price with role="status" and aria-describedby', () => {
+      const availability: PartnerAvailability = {
+        busyExtraMinutes: null,
+        pausedUntil: '2026-11-09T14:30:00.000Z',
+        disabledAt: null,
+        disabledReason: null,
+        acceptingOrders: false,
+        notAcceptingReason: 'Ordering is paused until 14:30.',
+      }
+
+      render(<CreateDeliveryForm availability={availability} />)
+
+      const reason = screen.getByTestId('price-bar-blocked')
+      expect(reason).toHaveAttribute('role', 'status')
+      expect(reason).toHaveTextContent('Ordering is paused until 14:30.')
+      expect(reason.id).toBeTruthy()
+
+      const btn = screen.getByRole('button', { name: 'Get price' })
+      expect(btn).toBeDisabled()
+      expect(btn).toHaveAttribute('aria-describedby', reason.id)
+      // Reason appears before (above) the disabled Get price button in the bar.
+      expect(reason.compareDocumentPosition(btn) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('when not paused, shows no blocked reason line and Get price works', async () => {
+      const availability: PartnerAvailability = {
+        busyExtraMinutes: null,
+        pausedUntil: null,
+        disabledAt: null,
+        disabledReason: null,
+        acceptingOrders: true,
+        notAcceptingReason: null,
+      }
+      ;(useSavedCustomerSearch as jest.Mock).mockReturnValue({
+        status: 'ready',
+        items: [sampleCustomer],
+        total: 1,
+      })
+
+      render(<CreateDeliveryForm availability={availability} />)
+
+      const btn = screen.getByRole('button', { name: 'Get price' })
+      expect(btn).toBeEnabled()
+      expect(btn).not.toHaveAttribute('aria-describedby')
+      expect(screen.queryByTestId('price-bar-blocked')).not.toBeInTheDocument()
+
+      fillValidOrderForm()
+      const form = screen.getByLabelText(/Order total/i).closest('form')!
+      await act(async () => {
+        fireEvent.submit(form)
+      })
+
+      expect(mockCreateQuote).toHaveBeenCalledTimes(1)
+    })
+
+    it('while the profile is still loading, keeps Get price disabled with no reason line', () => {
+      ;(usePartnerProfileQuery as jest.Mock).mockReturnValue({
+        data: undefined,
+        isLoading: true,
+        error: undefined,
+      })
+
+      render(<CreateDeliveryForm />)
+
+      const btn = screen.getByRole('button', { name: 'Get price' })
+      expect(btn).toBeDisabled()
+      expect(btn).not.toHaveAttribute('aria-describedby')
+      expect(screen.queryByTestId('price-bar-blocked')).not.toBeInTheDocument()
+      expect(screen.queryByText(/profile is unavailable/i)).not.toBeInTheDocument()
+      expect(screen.queryByText(/pickup details are unavailable/i)).not.toBeInTheDocument()
+    })
+
+    it('once profile finishes loading without a usable pickup, disables Get price and shows why with role="status"', () => {
+      ;(usePartnerProfileQuery as jest.Mock).mockReturnValue({
+        data: undefined,
+        isLoading: false,
+        error: new Error('Load failed'),
+      })
+
+      render(<CreateDeliveryForm />)
+
+      const reason = screen.getByTestId('price-bar-blocked')
+      expect(reason).toHaveAttribute('role', 'status')
+      const btn = screen.getByRole('button', { name: 'Get price' })
+      expect(btn).toBeDisabled()
+      expect(btn).toHaveAttribute('aria-describedby', reason.id)
+    })
+
+    it('pressing Enter while blocked does not call createQuote and does not duplicate the reason as a separate alert', async () => {
+      const availability: PartnerAvailability = {
+        busyExtraMinutes: null,
+        pausedUntil: '2026-11-09T14:30:00.000Z',
+        disabledAt: null,
+        disabledReason: null,
+        acceptingOrders: false,
+        notAcceptingReason: 'Ordering is paused until 14:30.',
+      }
+      ;(useSavedCustomerSearch as jest.Mock).mockReturnValue({
+        status: 'ready',
+        items: [sampleCustomer],
+        total: 1,
+      })
+
+      render(<CreateDeliveryForm availability={availability} />)
+      fillValidOrderForm()
+
+      const form = screen.getByLabelText(/Order total/i).closest('form')!
+      await act(async () => {
+        fireEvent.submit(form)
+      })
+
+      expect(mockCreateQuote).not.toHaveBeenCalled()
+      const reason = screen.getByTestId('price-bar-blocked')
+      expect(reason).toHaveAttribute('role', 'status')
+      expect(reason).toHaveTextContent('Ordering is paused until 14:30.')
+      // PriceSendBar suppresses the stale/duplicate error alert while the disabled reason is shown.
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+  })
 })

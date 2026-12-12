@@ -66,7 +66,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
         id: 'del-xyz-789',
         status: 'ACCEPTED',
         orderReference: 'ORD-555',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
         pickupReadyAt: '2026-09-30T10:15:00Z',
         readyAt: '2026-09-30T10:20:00Z',
         foodReadyAt: null,
@@ -132,7 +133,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       data: {
         id: 'del-xyz-789',
         status: 'ACCEPTED',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
       },
       isLoading: false,
       error: undefined,
@@ -153,7 +155,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       data: {
         id: 'del-xyz-789',
         status: 'DROPPED_OFF',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
       },
       isLoading: false,
       error: undefined,
@@ -179,7 +182,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       data: {
         id: 'del-xyz-789',
         status: 'CANCELED',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
       },
       isLoading: false,
       error: undefined,
@@ -201,7 +205,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       data: {
         id: 'del-xyz-789',
         status: 'FAILED',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
       },
       isLoading: false,
       error: undefined,
@@ -223,7 +228,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
         pickupName: 'Taverna',
         dropoffName: 'Customer',
         deliverableAction: 'HAND_TO_CUSTOMER',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
         updatedAt: '2026-09-30T10:05:00Z',
       },
       isLoading: false,
@@ -245,7 +251,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       data: {
         id: 'del-xyz-789',
         status: 'ASSIGNING_COURIER',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
       },
       isLoading: false,
       error: undefined,
@@ -283,7 +290,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       data: {
         id: 'del-xyz-789',
         status: 'ASSIGNING_COURIER',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
       },
       isLoading: false,
       error: undefined,
@@ -311,7 +319,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       data: {
         id: 'del-xyz-789',
         status: 'ASSIGNING_COURIER',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
       },
       isLoading: false,
       error: undefined,
@@ -414,7 +423,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
         data: {
           id: 'del-xyz-789',
           status: 'ACCEPTED',
-          createdAt: '2026-09-30T10:00:00Z',
+          // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
           pickup: { pickupName: 'Nosh', addressLine1: 'Ermou 10', city: 'Volos' },
           dropoff: {
             dropoffName: 'Elena K.',
@@ -444,7 +454,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
         data: {
           id: 'del-xyz-789',
           status: 'ACCEPTED',
-          createdAt: '2026-09-30T10:00:00Z',
+          // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
           pickup: { pickupName: 'Nosh', addressLine1: 'Ermou 10', city: 'Volos' },
           dropoff: {
             dropoffName: 'Elena K.',
@@ -545,7 +556,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
         data: {
           id: 'del-xyz-789',
           status: 'ACCEPTED',
-          createdAt: '2026-09-30T10:00:00Z',
+          // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
           pickup: { pickupName: 'Taverna Volos', addressLine1: 'Iasonos 10', city: 'Volos' },
           dropoff: { dropoffName: 'Elena K.', addressLine1: 'Dimitriadis 25', city: 'Volos' },
         },
@@ -573,7 +585,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
         data: {
           id: 'del-xyz-789',
           status: 'DISPATCHED',
-          createdAt: '2026-11-03T12:00:00Z',
+          // Row 248: placed time relative to now so the 3-hour delay guard keeps +5/+10/+15 visible.
+          createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
           pickupReadyAt: '2026-11-03T12:15:00Z',
           readyAt: '2026-11-03T12:32:00Z',
           foodReadyAt: null,
@@ -654,6 +667,19 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       await screen.findByText('Ready at 14:42')
       await waitFor(() => expect(mockRefetch).toHaveBeenCalledTimes(1))
     })
+
+    it('row 248: passes createdAt to ReadyControls so an order over 3 hours old hides delay buttons and shows the limit line', () => {
+      orderWith({ createdAt: new Date(Date.now() - 185 * 60_000).toISOString() })
+
+      render(<DeliveryStatusPage />)
+
+      const controls = screen.getByTestId('ready-controls')
+      expect(within(controls).queryByRole('button', { name: '+5' })).not.toBeInTheDocument()
+      expect(within(controls).queryByRole('button', { name: '+10' })).not.toBeInTheDocument()
+      expect(within(controls).queryByRole('button', { name: '+15' })).not.toBeInTheDocument()
+      expect(within(controls).getByRole('button', { name: 'Food ready' })).toBeEnabled()
+      expect(within(controls).getByText('Ready time: at most 3 hours after the order.')).toBeInTheDocument()
+    })
   })
 
   describe('spec 0021 (AC-10) & row 241: order code on status page', () => {
@@ -663,7 +689,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
         data: {
           id: 'cly123456789',
           status: 'ACCEPTED',
-          createdAt: '2026-09-30T10:00:00Z',
+          // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
         },
         isLoading: false,
         error: undefined,
@@ -689,7 +716,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
         data: {
           id: 'del-xyz-789',
           status: 'ACCEPTED',
-          createdAt: '2026-09-30T10:00:00Z',
+          // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
         },
         isLoading: false,
         error: undefined,
