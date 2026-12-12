@@ -19,8 +19,8 @@ import { serverMessage } from '../../../i18n/serverText'
 // The backend's limits (spec 0039): a six digit code, a password of 8 to 72 characters (bcrypt's limit).
 const CODE_PATTERN = /^\d{6}$/
 // Review of row 153: something@something.something, checked here so a typo gets this page's sentence instead of
-// the server's validation English. The server checks it properly.
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// the server's validation English. The server checks it properly. Row 246: the sign in card uses it too.
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PASSWORD_MIN = 8
 const PASSWORD_MAX = 72
 

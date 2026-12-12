@@ -297,7 +297,7 @@ export function AddressSection<T extends FieldValues>({
             name={field('streetAddress.0')}
             render={({ field: f }) => (
               <FormItem className="sm:col-span-6">
-                <FormLabel>{t('address.streetOrPoBox')}</FormLabel>
+                <FormLabel>{t('address.streetAndNumber')}</FormLabel>
                 <FormControl>
                   <Input placeholder={t('address.streetPlaceholder')} {...f} />
                 </FormControl>

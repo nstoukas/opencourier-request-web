@@ -23,7 +23,7 @@ import { loginPartner, saveAccountLanguage, type SignInError } from '../../../ap
 import { LanguageSwitch } from '../../../i18n/LanguageSwitch'
 import { toLanguage } from '../../../i18n/language'
 import { applyLanguage, forgetChosenBeforeSignIn, wasChosenBeforeSignIn } from '../../../i18n/languageChoice'
-import { PasswordReset } from './PasswordReset'
+import { EMAIL_PATTERN, PasswordReset } from './PasswordReset'
 
 /**
  * Turns a failed sign in into plain words for the restaurant, as the translation key of the words
@@ -73,6 +73,12 @@ export function SignInScreen({ onSignedIn, notice }: SignInScreenProps) {
     event.preventDefault()
     if (!email.trim() || !password) {
       setErrorKey('signIn.missingFields')
+      return
+    }
+    // Row 246: a typo in the email is said as one, before sending. The server would refuse it as a 400, which
+    // reads as "email and password do not match" and sends the restaurant looking at the wrong field.
+    if (!EMAIL_PATTERN.test(email.trim())) {
+      setErrorKey('signIn.badEmail')
       return
     }
 
