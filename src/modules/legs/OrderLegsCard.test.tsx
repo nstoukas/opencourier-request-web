@@ -161,9 +161,11 @@ describe('OrderLegsCard (spec 0046, AC-6)', () => {
     })
 
     it('+10 delays both legs, each against its own ready time', async () => {
+      // Row 248: placed time relative to now so the 3-hour delay guard keeps +10 visible.
+      const recentCreatedAt = new Date(Date.now() - 10 * 60_000).toISOString()
       const { onChanged } = renderOrder([
-        legFixture('del-1', 1, { readyAt: READY_ONE }),
-        legFixture('del-2', 2, { readyAt: READY_TWO }),
+        legFixture('del-1', 1, { createdAt: recentCreatedAt, readyAt: READY_ONE }),
+        legFixture('del-2', 2, { createdAt: recentCreatedAt, readyAt: READY_TWO }),
       ])
 
       fireEvent.click(screen.getByRole('button', { name: '+10' }))
@@ -173,6 +175,20 @@ describe('OrderLegsCard (spec 0046, AC-6)', () => {
         ['del-1', 10, READY_ONE],
         ['del-2', 10, READY_TWO],
       ])
+    })
+
+    it('row 248: passes createdAt to ReadyControls so a multi-leg card over 3 hours old hides delay buttons and shows the limit line', () => {
+      const oldCreatedAt = new Date(Date.now() - 185 * 60_000).toISOString()
+      renderOrder([
+        legFixture('del-1', 1, { createdAt: oldCreatedAt, readyAt: READY_ONE }),
+        legFixture('del-2', 2, { createdAt: oldCreatedAt, readyAt: READY_TWO }),
+      ])
+
+      expect(screen.queryByRole('button', { name: '+5' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: '+10' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: '+15' })).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Food ready' })).toBeEnabled()
+      expect(screen.getByText('Ready time: at most 3 hours after the order.')).toBeInTheDocument()
     })
 
     it('a leg already ended is left out of the ready calls', async () => {

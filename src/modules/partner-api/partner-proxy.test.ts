@@ -342,6 +342,128 @@ describe('/api/partner-proxy/[...path] API Route', () => {
     expect(resState.sentText).toBe(throttlerBody)
     expect(resState.headers['set-cookie']).toBeUndefined()
   })
+
+  describe('X-Server-Date header forwarding (row 248, review fixes)', () => {
+    const BACKEND_DATE = 'Sat, 12 Dec 2026 12:10:00 GMT'
+
+    it('copies the backend Date header into X-Server-Date on a backend 200 response', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        status: 200,
+        headers: new Map([
+          ['content-type', 'application/json'],
+          ['date', BACKEND_DATE],
+        ]),
+        text: jest.fn().mockResolvedValue(JSON.stringify({ result: { items: [] } })),
+      } as any)
+
+      const { req, res, resState } = createMockReqRes({
+        method: 'GET',
+        query: { path: ['deliveries'] },
+        url: '/api/partner-proxy/deliveries',
+        cookies: { [PARTNER_SESSION_COOKIE]: 'COOKIE_ACCESS_TOKEN' },
+      })
+
+      await handler(req, res)
+
+      expect(resState.statusCode).toBe(200)
+      expect(resState.headers['x-server-date']).toBe(BACKEND_DATE)
+      // Proxy does not overwrite Date; Node stamps its own Date on the wire.
+      expect(resState.headers['date']).toBeUndefined()
+    })
+
+    it('copies the backend Date header into X-Server-Date on backend error answers too (401, 409)', async () => {
+      for (const status of [401, 409]) {
+        global.fetch = jest.fn().mockResolvedValue({
+          status,
+          headers: new Map([
+            ['content-type', 'application/json'],
+            ['date', BACKEND_DATE],
+          ]),
+          text: jest.fn().mockResolvedValue(JSON.stringify({ message: 'Refused by backend' })),
+        } as any)
+
+        const { req, res, resState } = createMockReqRes({
+          method: 'POST',
+          query: { path: ['deliveries', 'del-1', 'ready-delay'] },
+          url: '/api/partner-proxy/deliveries/del-1/ready-delay',
+          cookies: { [PARTNER_SESSION_COOKIE]: 'COOKIE_ACCESS_TOKEN' },
+          body: { minutes: 10 },
+        })
+
+        await handler(req, res)
+
+        expect(resState.statusCode).toBe(status)
+        expect(resState.headers['x-server-date']).toBe(BACKEND_DATE)
+      }
+    })
+
+    it('sets no X-Server-Date when the backend answer has no Date header', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        status: 200,
+        headers: new Map([['content-type', 'application/json']]),
+        text: jest.fn().mockResolvedValue(JSON.stringify({ result: {} })),
+      } as any)
+
+      const { req, res, resState } = createMockReqRes({
+        method: 'GET',
+        query: { path: ['deliveries'] },
+        url: '/api/partner-proxy/deliveries',
+        cookies: { [PARTNER_SESSION_COOKIE]: 'COOKIE_ACCESS_TOKEN' },
+      })
+
+      await handler(req, res)
+
+      expect(resState.statusCode).toBe(200)
+      expect(resState.headers['x-server-date']).toBeUndefined()
+    })
+
+    it('carries no X-Server-Date on proxy-generated 401 (no cookie), 400 (bad path), 405 (method), and 502 (backend down)', async () => {
+      // 405 Method Not Allowed
+      {
+        const { req, res, resState } = createMockReqRes({ method: 'OPTIONS' })
+        await handler(req, res)
+        expect(resState.statusCode).toBe(405)
+        expect(resState.headers['x-server-date']).toBeUndefined()
+      }
+
+      // 400 Bad Request (path traversal)
+      {
+        const { req, res, resState } = createMockReqRes({
+          method: 'GET',
+          query: { path: ['..', 'admin'] },
+        })
+        await handler(req, res)
+        expect(resState.statusCode).toBe(400)
+        expect(resState.headers['x-server-date']).toBeUndefined()
+      }
+
+      // 401 Unauthorized (missing session cookie)
+      {
+        const { req, res, resState } = createMockReqRes({
+          method: 'GET',
+          query: { path: ['deliveries'] },
+          cookies: {},
+        })
+        await handler(req, res)
+        expect(resState.statusCode).toBe(401)
+        expect(resState.headers['x-server-date']).toBeUndefined()
+      }
+
+      // 502 Bad Gateway (backend unreachable)
+      {
+        global.fetch = jest.fn().mockRejectedValue(new Error('ECONNREFUSED'))
+        const { req, res, resState } = createMockReqRes({
+          method: 'GET',
+          query: { path: ['deliveries'] },
+          url: '/api/partner-proxy/deliveries',
+          cookies: { [PARTNER_SESSION_COOKIE]: 'COOKIE_ACCESS_TOKEN' },
+        })
+        await handler(req, res)
+        expect(resState.statusCode).toBe(502)
+        expect(resState.headers['x-server-date']).toBeUndefined()
+      }
+    })
+  })
 })
 
 describe('forwardedBody helper', () => {

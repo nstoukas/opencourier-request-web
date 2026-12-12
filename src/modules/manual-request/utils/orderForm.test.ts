@@ -6,6 +6,9 @@ import {
   readyAtFromMinutes,
   riderNoteText,
   composeAdminNote,
+  adminNoteRoom,
+  restaurantNoteOf,
+  noteChangedSinceSent,
   isPinConfirmed,
   nearbyViewbox,
   isQuoteExpired,
@@ -206,6 +209,95 @@ describe('orderForm pure utilities (spec 0006 & 0016)', () => {
       const result = composeAdminNote(floor, doorbell, noteWithEmoji)
       expect(Array.from(result)).toHaveLength(255)
       expect(result.endsWith(notePrefix + '🛵')).toBe(true)
+    })
+  })
+
+  describe('adminNoteRoom, restaurantNoteOf, and noteChangedSinceSent (row 241)', () => {
+    describe('adminNoteRoom', () => {
+      it('returns 255 when both floor and doorbell are empty or missing', () => {
+        expect(adminNoteRoom(undefined, undefined)).toBe(255)
+        expect(adminNoteRoom(null, null)).toBe(255)
+        expect(adminNoteRoom('', '   ')).toBe(255)
+      })
+
+      it('subtracts the floor/doorbell line and its newline from 255', () => {
+        // "Floor: 3 · Doorbell: Papadopoulou" is 33 chars, plus 1 for "\n" => 255 - 34 = 221
+        expect(adminNoteRoom('3', 'Papadopoulou')).toBe(221)
+        // "Floor: 3" is 8 chars, plus 1 for "\n" => 255 - 9 = 246
+        expect(adminNoteRoom('3', '')).toBe(246)
+        // "Doorbell: Bell" is 14 chars, plus 1 for "\n" => 255 - 15 = 240
+        expect(adminNoteRoom('', 'Bell')).toBe(240)
+      })
+
+      it('counts emojis as single characters (code points), matching Postgres VarChar and cutToCharacters', () => {
+        // "Doorbell: 🏠" has 11 code points (not 12 UTF-16 code units), plus 1 for "\n" => 255 - 12 = 243
+        expect(adminNoteRoom('', '🏠')).toBe(243)
+        // composeAdminNote with that room keeps the full note up to 243 chars
+        const fullNote = 'a'.repeat(243)
+        const composed = composeAdminNote('', '🏠', fullNote)
+        expect(Array.from(composed)).toHaveLength(255)
+        expect(composed).toBe(`Doorbell: 🏠\n${fullNote}`)
+      })
+    })
+
+    describe('restaurantNoteOf', () => {
+      it('strips the matching Floor/Doorbell first line and returns only the restaurant note', () => {
+        expect(restaurantNoteOf('Floor: 3 · Doorbell: Papadopoulou\nRing twice', '3', 'Papadopoulou')).toBe('Ring twice')
+        expect(restaurantNoteOf('Floor: 3\nLeave by gate', '3', null)).toBe('Leave by gate')
+        expect(restaurantNoteOf('Doorbell: Smith\nCall on arrival', '', 'Smith')).toBe('Call on arrival')
+      })
+
+      it('returns empty string when stored note contains only the matching floor/doorbell line', () => {
+        expect(restaurantNoteOf('Floor: 3 · Doorbell: Papadopoulou', '3', 'Papadopoulou')).toBe('')
+        expect(restaurantNoteOf('Floor: 3', '3', undefined)).toBe('')
+      })
+
+      it('keeps stored text whole when the first line does not match this order\'s floor and doorbell', () => {
+        // Different floor/doorbell -> never hide text the restaurant or API wrote
+        expect(restaurantNoteOf('Floor: 2 · Doorbell: Other\nRing twice', '3', 'Papadopoulou')).toBe(
+          'Floor: 2 · Doorbell: Other\nRing twice',
+        )
+        // Order has no floor/doorbell -> show stored text whole even if it looks like a floor line
+        expect(restaurantNoteOf('Floor: 3\nRing twice', '', '')).toBe('Floor: 3\nRing twice')
+        // Plain note without prefix
+        expect(restaurantNoteOf('Ring twice', '3', 'Papadopoulou')).toBe('Ring twice')
+      })
+
+      it('returns empty string when stored note is null or undefined', () => {
+        expect(restaurantNoteOf(null, '3', 'Papadopoulou')).toBe('')
+        expect(restaurantNoteOf(undefined, '3', 'Papadopoulou')).toBe('')
+      })
+    })
+
+    describe('noteChangedSinceSent', () => {
+      it('returns false when firstNote is empty or missing', () => {
+        expect(noteChangedSinceSent('Floor: 3\nEdited', '', '3', null)).toBe(false)
+        expect(noteChangedSinceSent('Floor: 3\nEdited', null, '3', null)).toBe(false)
+        expect(noteChangedSinceSent('Floor: 3\nEdited', '   ', '3', null)).toBe(false)
+      })
+
+      it('returns false when stored note matches what sending composed from firstNote', () => {
+        const stored = composeAdminNote('3', 'Papadopoulou', 'Ring twice')
+        expect(noteChangedSinceSent(stored, 'Ring twice', '3', 'Papadopoulou')).toBe(false)
+      })
+
+      it('returns false when sending truncated a long firstNote to fit behind the floor/doorbell line', () => {
+        // 240 chars > room 221, so composeAdminNote cuts it to 221 chars at creation; that is NOT an edit.
+        const longFirstNote = 'a'.repeat(240)
+        const storedAtCreation = composeAdminNote('3', 'Papadopoulou', longFirstNote)
+        expect(restaurantNoteOf(storedAtCreation, '3', 'Papadopoulou')).toHaveLength(221)
+        expect(noteChangedSinceSent(storedAtCreation, longFirstNote, '3', 'Papadopoulou')).toBe(false)
+      })
+
+      it('returns true when an edit changed the stored note away from the first note', () => {
+        const edited = composeAdminNote('3', 'Papadopoulou', 'Do not ring, baby asleep')
+        expect(noteChangedSinceSent(edited, 'Ring twice', '3', 'Papadopoulou')).toBe(true)
+      })
+
+      it('returns true when an edit cleared the note leaving only the floor/doorbell line', () => {
+        const cleared = composeAdminNote('3', 'Papadopoulou', '')
+        expect(noteChangedSinceSent(cleared, 'Ring twice', '3', 'Papadopoulou')).toBe(true)
+      })
     })
   })
 

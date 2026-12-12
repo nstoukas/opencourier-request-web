@@ -66,7 +66,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
         id: 'del-xyz-789',
         status: 'ACCEPTED',
         orderReference: 'ORD-555',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
         pickupReadyAt: '2026-09-30T10:15:00Z',
         readyAt: '2026-09-30T10:20:00Z',
         foodReadyAt: null,
@@ -115,11 +116,12 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
     expect(screen.getByRole('button', { name: '+10' })).toBeInTheDocument()
     expect(screen.getByText('Dropoff ready')).toBeInTheDocument()
 
-    // Courier details rendered through DetailList with mono for courier ID
+    // Courier details rendered through DetailList; Row 241 removes the internal courier ID from the page
     expect(screen.getByText('Courier')).toBeInTheDocument()
     expect(screen.getByText('Dimitris P.')).toBeInTheDocument()
-    const courierIdElem = screen.getByText('courier-42')
-    expect(courierIdElem).toHaveClass('font-mono')
+    expect(screen.getByText('+30 6900000000')).toBeInTheDocument()
+    expect(screen.queryByText('courier-42')).not.toBeInTheDocument()
+    expect(screen.queryByText('Courier ID')).not.toBeInTheDocument()
 
     // Cancel delivery button is enabled for non-terminal status
     const cancelBtn = screen.getByRole('button', { name: /Cancel delivery/i })
@@ -131,7 +133,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       data: {
         id: 'del-xyz-789',
         status: 'ACCEPTED',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
       },
       isLoading: false,
       error: undefined,
@@ -152,7 +155,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       data: {
         id: 'del-xyz-789',
         status: 'DROPPED_OFF',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
       },
       isLoading: false,
       error: undefined,
@@ -178,7 +182,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       data: {
         id: 'del-xyz-789',
         status: 'CANCELED',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
       },
       isLoading: false,
       error: undefined,
@@ -200,7 +205,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       data: {
         id: 'del-xyz-789',
         status: 'FAILED',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
       },
       isLoading: false,
       error: undefined,
@@ -222,7 +228,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
         pickupName: 'Taverna',
         dropoffName: 'Customer',
         deliverableAction: 'HAND_TO_CUSTOMER',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
         updatedAt: '2026-09-30T10:05:00Z',
       },
       isLoading: false,
@@ -244,7 +251,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       data: {
         id: 'del-xyz-789',
         status: 'ASSIGNING_COURIER',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
       },
       isLoading: false,
       error: undefined,
@@ -282,7 +290,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       data: {
         id: 'del-xyz-789',
         status: 'ASSIGNING_COURIER',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
       },
       isLoading: false,
       error: undefined,
@@ -310,7 +319,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       data: {
         id: 'del-xyz-789',
         status: 'ASSIGNING_COURIER',
-        createdAt: '2026-09-30T10:00:00Z',
+        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
       },
       isLoading: false,
       error: undefined,
@@ -413,7 +423,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
         data: {
           id: 'del-xyz-789',
           status: 'ACCEPTED',
-          createdAt: '2026-09-30T10:00:00Z',
+          // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
           pickup: { pickupName: 'Nosh', addressLine1: 'Ermou 10', city: 'Volos' },
           dropoff: {
             dropoffName: 'Elena K.',
@@ -443,7 +454,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
         data: {
           id: 'del-xyz-789',
           status: 'ACCEPTED',
-          createdAt: '2026-09-30T10:00:00Z',
+          // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
           pickup: { pickupName: 'Nosh', addressLine1: 'Ermou 10', city: 'Volos' },
           dropoff: {
             dropoffName: 'Elena K.',
@@ -544,7 +556,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
         data: {
           id: 'del-xyz-789',
           status: 'ACCEPTED',
-          createdAt: '2026-09-30T10:00:00Z',
+          // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
           pickup: { pickupName: 'Taverna Volos', addressLine1: 'Iasonos 10', city: 'Volos' },
           dropoff: { dropoffName: 'Elena K.', addressLine1: 'Dimitriadis 25', city: 'Volos' },
         },
@@ -572,7 +585,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
         data: {
           id: 'del-xyz-789',
           status: 'DISPATCHED',
-          createdAt: '2026-11-03T12:00:00Z',
+          // Row 248: placed time relative to now so the 3-hour delay guard keeps +5/+10/+15 visible.
+          createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
           pickupReadyAt: '2026-11-03T12:15:00Z',
           readyAt: '2026-11-03T12:32:00Z',
           foodReadyAt: null,
@@ -653,16 +667,30 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       await screen.findByText('Ready at 14:42')
       await waitFor(() => expect(mockRefetch).toHaveBeenCalledTimes(1))
     })
+
+    it('row 248: passes createdAt to ReadyControls so an order over 3 hours old hides delay buttons and shows the limit line', () => {
+      orderWith({ createdAt: new Date(Date.now() - 185 * 60_000).toISOString() })
+
+      render(<DeliveryStatusPage />)
+
+      const controls = screen.getByTestId('ready-controls')
+      expect(within(controls).queryByRole('button', { name: '+5' })).not.toBeInTheDocument()
+      expect(within(controls).queryByRole('button', { name: '+10' })).not.toBeInTheDocument()
+      expect(within(controls).queryByRole('button', { name: '+15' })).not.toBeInTheDocument()
+      expect(within(controls).getByRole('button', { name: 'Food ready' })).toBeEnabled()
+      expect(within(controls).getByText('Ready time: at most 3 hours after the order.')).toBeInTheDocument()
+    })
   })
 
-  describe('spec 0021 (AC-10): order code on status page', () => {
-    it('renders the order code big (# plus last 6 chars) above the status card title with the full delivery id', () => {
+  describe('spec 0021 (AC-10) & row 241: order code on status page', () => {
+    it('renders the order code big (# plus last 6 chars) without showing the full delivery id', () => {
       mockRouter.query = { deliveryId: 'cly123456789' }
       ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue({
         data: {
           id: 'cly123456789',
           status: 'ACCEPTED',
-          createdAt: '2026-09-30T10:00:00Z',
+          // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
         },
         isLoading: false,
         error: undefined,
@@ -678,21 +706,18 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       expect(codeElement).toHaveClass('block', 'font-mono', 'text-4xl', 'font-bold')
       expect(screen.getByText(/Order code/)).toBeInTheDocument()
 
-      // The status card's title still keeps the full delivery id
-      const titleElement = screen.getByText('cly123456789')
-      expect(titleElement).toBeInTheDocument()
-
-      // Order code sits on its own line above the status card's title in the DOM
-      expect(codeElement.compareDocumentPosition(titleElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // Row 241: the full internal delivery id is no longer shown under the big code
+      expect(screen.queryByText('cly123456789')).not.toBeInTheDocument()
     })
 
-    it('renders the order code for a standard delivery id prefix/suffix', () => {
+    it('renders the order code for a standard delivery id prefix/suffix without the full id', () => {
       mockRouter.query = { deliveryId: 'del-xyz-789' }
       ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue({
         data: {
           id: 'del-xyz-789',
           status: 'ACCEPTED',
-          createdAt: '2026-09-30T10:00:00Z',
+          // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
+        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
         },
         isLoading: false,
         error: undefined,
@@ -703,7 +728,7 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
 
       const codeElement = screen.getByTestId('order-code')
       expect(codeElement).toHaveTextContent('#yz-789')
-      expect(screen.getByText('del-xyz-789')).toBeInTheDocument()
+      expect(screen.queryByText('del-xyz-789')).not.toBeInTheDocument()
     })
 
     it('shows nothing for order code when there is no delivery id in router query', () => {
@@ -721,9 +746,6 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       // Neither the order code badge nor the "Order code" label should be rendered
       expect(screen.queryByTestId('order-code')).not.toBeInTheDocument()
       expect(screen.queryByText(/Order code/)).not.toBeInTheDocument()
-
-      // CardTitle falls back to em dash when there is no id
-      expect(screen.getByText('—')).toBeInTheDocument()
     })
   })
 })

@@ -85,9 +85,11 @@ describe('My Orders with a multi leg order (spec 0046, AC-6)', () => {
   it('a single delivery keeps its own card, outside the order\'s card', () => {
     showList([legFixture('del-leg-1', 1), legFixture('del-leg-2', 2), single])
 
-    const idLine = screen.getByText('del-single-000001')
-    expect(idLine).toBeInTheDocument()
-    expect(screen.getByTestId('order-legs-card')).not.toContainElement(idLine)
+    // Row 241: the single delivery card shows its 6-char order code (#000001), never its full id.
+    const codeLine = screen.getByText('#000001')
+    expect(codeLine).toBeInTheDocument()
+    expect(screen.getByTestId('order-legs-card')).not.toContainElement(codeLine)
+    expect(screen.queryByText('del-single-000001')).not.toBeInTheDocument()
     // The legs are not also listed as cards of their own.
     expect(screen.queryByText('del-leg-1')).not.toBeInTheDocument()
     expect(screen.queryByText('del-leg-2')).not.toBeInTheDocument()
