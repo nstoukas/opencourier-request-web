@@ -1274,7 +1274,9 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
           pricedAddress={priced?.values.dropoffAddress.formattedAddress || null}
           error={barError ? showMessage(barError, t) : null}
           disabled={blockedMessage !== null}
-          disabledReason={blockedMessage ? showMessage(blockedMessage, t) : null}
+          // No reason while the profile is still loading: the pickup block above says "Loading…" then, and the
+          // pickup is not yet known to be unusable (review of 248). The button stays off meanwhile.
+          disabledReason={blockedMessage && !isProfileLoading ? showMessage(blockedMessage, t) : null}
           onSend={handleSend}
           onHeightChange={setBarHeight}
         />

@@ -1,5 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
 import { forwardedForHeader } from '../../../utils/forwardedFor'
+import { SERVER_DATE_HEADER } from '../../../utils/serverClock'
 import {
   PARTNER_SESSION_COOKIE,
   buildClearedSessionCookie,
@@ -65,10 +66,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     // Row 248: the backend's own clock, so the page cuts a time rule (the 3 hour ready time guard) on the clock the
-    // backend checks it with. Set here, Node keeps it rather than stamping this server's own time.
+    // backend checks it with. Its own header, set only here, on an answer the backend gave: the proxy's own 400,
+    // 401, 405 and 502 above and below carry this server's clock, so they never carry this header (review of 248).
     const upstreamDate = upstreamRes.headers.get('date')
     if (upstreamDate) {
-      res.setHeader('Date', upstreamDate)
+      res.setHeader(SERVER_DATE_HEADER, upstreamDate)
     }
 
     if (upstreamRes.status === 401) {

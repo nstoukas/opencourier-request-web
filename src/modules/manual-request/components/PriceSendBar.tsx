@@ -88,7 +88,9 @@ export function PriceSendBar({
         ) : null}
 
         {reason ? (
-          <p id="price-bar-blocked" className="text-base font-medium" data-testid="price-bar-blocked">
+          // role="status": a screen reader says the reason when it appears (a pause from another tab, the co-op's
+          // disable), not only when it reaches the button, which most browsers skip with Tab while it is off.
+          <p id="price-bar-blocked" role="status" className="text-base font-medium" data-testid="price-bar-blocked">
             {reason}
           </p>
         ) : null}

@@ -17,7 +17,7 @@ import {
 import { EnumDeliveryEventType } from '../shared-types'
 import { notifyPartnerUnauthorized } from './partnerSessionEvents'
 import { usePolledFetch } from '../hooks/usePolledFetch'
-import { noteServerDate } from '../utils/serverClock'
+import { SERVER_DATE_HEADER, noteServerDate } from '../utils/serverClock'
 import type { Language } from '../i18n/language'
 import { NO_ANSWER_CODE, REQUEST_TIMEOUT_CODE, TOO_MANY_REQUESTS_CODE } from '../i18n/serverText'
 import {
@@ -93,10 +93,11 @@ export async function manualRequestFetch<T>(
     clearTimeout(timeoutId)
   }
 
-  // Row 248: every answer, refusals too, carries the backend's `Date` (the partner proxy hands it on), so a
-  // rule the backend checks against its own clock can be cut on that clock here (src/utils/serverClock.ts).
+  // Row 248: every answer the backend gave, refusals too, carries its clock in `X-Server-Date` (the partner proxy
+  // copies it there), so a rule the backend checks against its own clock can be cut on that clock here
+  // (src/utils/serverClock.ts). The proxy's own answers carry none and change nothing.
   // `?.`: a test's stand-in answer may have no headers at all.
-  noteServerDate(response.headers?.get?.('date'), sentAtMs, Date.now())
+  noteServerDate(response.headers?.get?.(SERVER_DATE_HEADER), sentAtMs, Date.now())
 
   if (!response.ok) {
     let body: any

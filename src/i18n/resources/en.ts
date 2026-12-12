@@ -540,8 +540,9 @@ export const en = {
     readyAt: 'Ready {{atTime}}',
     foodReady: 'Food ready',
     // Row 248: why some or all of +5/+10/+15 are gone (the backend's ready time guard).
-    delayLimit_one: 'Delay limit: {{count}} hour after the order.',
-    delayLimit_other: 'Delay limit: {{count}} hours after the order.',
+    // The same words as the backend's refusal (READY_TOO_LATE), and the Greek's meaning.
+    delayLimit_one: 'Ready time: at most {{count}} hour after the order.',
+    delayLimit_other: 'Ready time: at most {{count}} hours after the order.',
   },
   // A complaint about the rider on an order (spec 0052).
   complaints: {

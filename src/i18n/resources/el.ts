@@ -504,8 +504,9 @@ export const el: Translations = {
     readyAt: 'Έτοιμο {{atTime}}',
     foodReady: 'Φαγητό έτοιμο',
     // Row 248: why some or all of +5/+10/+15 are gone (the backend's ready time guard).
-    delayLimit_one: 'Όριο καθυστέρησης: {{count}} ώρα μετά την παραγγελία.',
-    delayLimit_other: 'Όριο καθυστέρησης: {{count}} ώρες μετά την παραγγελία.',
+    // The same words as the backend's refusal (READY_TOO_LATE), so it cannot be read as "you may delay 3 hours".
+    delayLimit_one: 'Ώρα ετοιμότητας: έως {{count}} ώρα μετά την παραγγελία.',
+    delayLimit_other: 'Ώρα ετοιμότητας: έως {{count}} ώρες μετά την παραγγελία.',
   },
   complaints: {
     sectionTitle: 'Παράπονο για τον διανομέα',

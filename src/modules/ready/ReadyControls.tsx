@@ -37,8 +37,9 @@ export function ReadyControls({ deliveryId, order, onChanged, otherLegs = [] }: 
   const [shown, setShown] = useState<ReadyFields>(order)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
-  // Row 248: bumped when a delay button reaches its cut, only so the component draws again and hides it.
-  const [, setCutTick] = useState(0)
+  // Row 248: bumped when a delay button's timer fires, so the component draws again and hides it. The timer's
+  // effect below follows it too, so a timer that fired a little early is set again (review of 248).
+  const [cutTick, setCutTick] = useState(0)
   // agy's review of row 10: each other leg's ready time as our last tap left it, with the time the page
   // showed for that leg then. Until the page reads the legs again, the next tap sends the answer, not the
   // old time (which the backend refuses, so the legs' times drift apart and a leg rider waits, charged to
@@ -101,12 +102,15 @@ export function ReadyControls({ deliveryId, order, onChanged, otherLegs = [] }: 
 
   // A timer for the moment the next shown delay would start being refused, so it goes away then rather than
   // at the next poll. One millisecond past the cut, as the backend still takes a delay landing exactly on it.
+  // The wait is worked out on the clock difference known now; a later answer can move that difference, so the
+  // timer may fire while the cut is still ahead. Then the redraw gives the same `cutAtMs`, and only `cutTick`
+  // changing runs this effect again, so it waits again for what is left, until the cut has passed.
   useEffect(() => {
     if (cutAtMs === null) return
     const waitMs = Math.min(Math.max(cutAtMs - serverNow() + 1, 0), LONGEST_TIMER_MS)
     const timer = setTimeout(() => setCutTick((tick) => tick + 1), waitMs)
     return () => clearTimeout(timer)
-  }, [cutAtMs])
+  }, [cutAtMs, cutTick])
 
   if (view === 'none' && !shown.readyAt) return null
 
