@@ -12,8 +12,11 @@ type Kind = 'WRONG_ITEM' | 'MISSING_ITEM'
 const SOMETHING_ELSE = '__other__'
 
 // Row 247: an item's pill value. The prefix keeps an item that happens to be named "__other__" apart from
-// "Something else".
+// "Something else", so the form keeps this value in state, never the bare name.
 const itemValue = (name: string) => `item:${name}`
+// The first item's pill value, or "Something else" on an order that lists no items.
+const firstChoice = (orderItems: Props['orderItems']) =>
+  orderItems[0] ? itemValue(orderItems[0].name) : SOMETHING_ELSE
 
 type Props = {
   deliveryId: string
@@ -59,7 +62,8 @@ export function ReportProductCard({ deliveryId, orderItems }: Props) {
   const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const [kind, setKind] = useState<Kind>('WRONG_ITEM')
-  const [item, setItem] = useState<string>(orderItems[0]?.name ?? SOMETHING_ELSE)
+  // The chosen pill's value: SOMETHING_ELSE, or itemValue(name) for an item.
+  const [item, setItem] = useState<string>(firstChoice(orderItems))
   // useId: a stable id that is the same on the server and in the browser, to tie Send to its reason.
   const needsId = useId()
   const [note, setNote] = useState('')
@@ -125,14 +129,14 @@ export function ReportProductCard({ deliveryId, orderItems }: Props) {
     try {
       await reportDeliveryProduct(deliveryId, {
         kind,
-        itemName: item === SOMETHING_ELSE ? undefined : item,
+        itemName: item === SOMETHING_ELSE ? undefined : item.slice('item:'.length),
         note: note.trim() || undefined,
       })
       // Row 247: the form closes and starts afresh, so another report can be sent; the list shows this one.
       setSent(true)
       setOpen(false)
       setKind('WRONG_ITEM')
-      setItem(orderItems[0]?.name ?? SOMETHING_ELSE)
+      setItem(firstChoice(orderItems))
       setNote('')
     } catch (err: any) {
       setError(serverMessage(err, i18n) || t('productReport.sendFailed'))
@@ -167,8 +171,8 @@ export function ReportProductCard({ deliveryId, orderItems }: Props) {
           })),
           { value: SOMETHING_ELSE, label: t('productReport.somethingElse') },
         ]}
-        value={item === SOMETHING_ELSE ? SOMETHING_ELSE : itemValue(item)}
-        onValueChange={(value) => setItem(value === SOMETHING_ELSE ? SOMETHING_ELSE : value.slice('item:'.length))}
+        value={item}
+        onValueChange={setItem}
       />
       <Textarea
         aria-label={t('productReport.note')}
