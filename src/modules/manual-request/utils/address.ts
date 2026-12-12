@@ -49,9 +49,20 @@ export function typedHouseNumber(text: string): string | null {
 
 // The street line: the street name, then the number (Greek order, "Ιάσονος 12"). No street name, no line.
 export function streetWithNumber(road: string, number: string | null): string {
-  const street = road.trim()
-  if (!street) return ''
-  return [street, (number ?? '').trim()].filter(Boolean).join(' ')
+  if (!road.trim()) return ''
+  return streetAndNumber(road, number)
+}
+
+// Row 250: a stored street and its number, the number only once. Some stored addresses keep it in the street too
+// ("Ερμού 120" with the number "120"), which read "Ερμού 120 120"; when the street already ends with the number, the
+// street is the line. Only the last word counts, so a street named after a date keeps its number ("25 Μαρτίου" and 25
+// give "25 Μαρτίου 25"). With no street, the number alone, as these lines have always shown it.
+export function streetAndNumber(street: string, number: string | null): string {
+  const name = street.trim()
+  const houseNumber = (number ?? '').trim()
+  const lastWord = name.split(/[\s,]+/).pop()
+  if (houseNumber && lastWord?.toLowerCase() === houseNumber.toLowerCase()) return name
+  return [name, houseNumber].filter(Boolean).join(' ')
 }
 
 // The town of a result, as the pick has always chosen it.

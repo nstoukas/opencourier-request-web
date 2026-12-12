@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { SignOut } from '@phosphor-icons/react'
@@ -22,6 +22,18 @@ const NAV_LINKS = [
   { href: '/manual-request/customers', labelKey: 'frame.navCustomers' },
 ] as const
 
+// Row 250: the mask that fades the links' row where it has more to scroll to: 2 rem of fade on each side that has more,
+// solid in between. A mask hides by transparency, so the fade shows the header's own background, whatever its colour.
+// `CSSProperties` is React's type for an inline style object.
+function navFade(left: boolean, right: boolean): CSSProperties | undefined {
+  if (!left && !right) return undefined
+  const mask = `linear-gradient(to right, ${left ? 'transparent, black 2rem' : 'black, black'}, ${
+    right ? 'black calc(100% - 2rem), transparent' : 'black, black'
+  })`
+  // The -webkit- copy for Safari before 15.4.
+  return { maskImage: mask, WebkitMaskImage: mask }
+}
+
 interface PortalHeaderProps {
   email: string | null
   onSignOut: () => void
@@ -29,9 +41,30 @@ interface PortalHeaderProps {
 
 /** The sticky 56px header: the co-op's mark, the three pages, the language switch, and Sign Out. */
 function PortalHeader({ email, onSignOut }: PortalHeaderProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const router = useRouter()
   const navRef = useRef<HTMLElement>(null)
+  // Row 250: whether the links' row has more to scroll to on each side, so a fade can show it (the scrollbar is hidden).
+  const [moreLeft, setMoreLeft] = useState(false)
+  const [moreRight, setMoreRight] = useState(false)
+
+  // Measures the row: what is hidden left of it (scrolled past) and right of it (not reached yet). 1 px of slack, as
+  // browsers round the widths. `useCallback` keeps the same function from one render to the next, so the effect below
+  // can list it and remove exactly the listener it added.
+  const measureNav = useCallback(() => {
+    const nav = navRef.current
+    if (!nav) return
+    setMoreLeft(nav.scrollLeft > 1)
+    setMoreRight(nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1)
+  }, [])
+
+  // Measured again when the window changes size (a phone turned sideways) and when the page or the language changes
+  // (the labels' widths change).
+  useEffect(() => {
+    measureNav()
+    window.addEventListener('resize', measureNav)
+    return () => window.removeEventListener('resize', measureNav)
+  }, [measureNav, router.pathname, i18n.language])
 
   // On a phone the links scroll sideways; bring the current page's link into view, so it is never
   // the one cut off at the edge. `inline: 'nearest'` moves the row only as far as needed.
@@ -55,7 +88,14 @@ function PortalHeader({ email, onSignOut }: PortalHeaderProps) {
 
         {/* The links take the room the mark and the right hand buttons leave: when that is too little
             (a phone), the row scrolls sideways inside the header (never the page), each link on one line. */}
-        <nav ref={navRef} aria-label={t('frame.navLabel')} className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+        {/* Row 250: a side that has more links fades out (a CSS mask), the only sign the row scrolls. */}
+        <nav
+          ref={navRef}
+          aria-label={t('frame.navLabel')}
+          onScroll={measureNav}
+          className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
+          style={navFade(moreLeft, moreRight)}
+        >
           {NAV_LINKS.map((link) => {
             const isCurrent = router.pathname === link.href
             return (
@@ -65,7 +105,8 @@ function PortalHeader({ email, onSignOut }: PortalHeaderProps) {
                 key={link.href}
                 asChild
                 variant="ghost"
-                className={cn('shrink-0 whitespace-nowrap px-3', isCurrent && 'bg-secondary text-secondary-foreground')}
+                // Row 250: 44 px high, the touch size the design asks for (PRODUCT.md).
+                className={cn('h-11 shrink-0 whitespace-nowrap px-3', isCurrent && 'bg-secondary text-secondary-foreground')}
               >
                 <Link href={link.href} aria-current={isCurrent ? 'page' : undefined}>
                   {t(link.labelKey)}
@@ -76,14 +117,15 @@ function PortalHeader({ email, onSignOut }: PortalHeaderProps) {
         </nav>
 
         {/* Row 238: never narrower than its buttons, so Sign Out always stays on screen. */}
-        <div className="ml-auto flex shrink-0 items-center gap-2">
+        {/* Row 250: 4 px between the buttons (was 8), giving back part of the width their 44 px touch size takes. */}
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           {/* The restaurant's chat with the co-op's dispatch (spec 0034, AC-14). */}
           <MessageDispatch email={email} />
           {/* Greek or English (spec 0054, AC-2). */}
           {/* Signed in (the header only shows then): each switch also saves to the account. */}
           <LanguageSwitch signedIn />
           {/* The signed in email shows as Sign Out's tooltip: the header has no room for it as text. */}
-          <Button type="button" variant="ghost" className="shrink-0 px-3" onClick={onSignOut} title={email ?? undefined}>
+          <Button type="button" variant="ghost" className="h-11 min-w-11 shrink-0 px-3" onClick={onSignOut} title={email ?? undefined}>
             <SignOut className="size-5 lg:mr-2 lg:size-4" />
             <span className="sr-only lg:not-sr-only">{t('frame.signOut')}</span>
           </Button>

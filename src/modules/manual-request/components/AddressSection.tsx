@@ -196,13 +196,11 @@ export function AddressSection<T extends FieldValues>({
 
   return (
     <div className="space-y-3">
-      {compact ? (
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">{label}</h3>
-      ) : (
-        <label htmlFor={searchId} className="block text-sm font-medium leading-none">
-          {label}
-        </label>
-      )}
+      {/* Row 250: a label like every other field's in both places (the dialog's used to be an all capitals heading),
+          tied to the search box so a screen reader names the box by it. */}
+      <label htmlFor={searchId} className="block text-sm font-medium leading-none">
+        {label}
+      </label>
 
       {/* ── Geocoding search ─────────────────────────────────────────────── */}
       <div>

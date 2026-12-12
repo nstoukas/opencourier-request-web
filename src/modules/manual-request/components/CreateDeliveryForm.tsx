@@ -1069,13 +1069,16 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
                 </div>
               )}
 
-              <div className="grid grid-cols-3 gap-3">
+              {/* Row 250: the two fields share their rows (CSS subgrid), so the boxes line up even when one label wraps
+                  onto two lines ("Όροφος (προαιρετικό)" in a narrow column). Each field spans four rows: label, box,
+                  counter, message; a row nobody uses is 0 px high. */}
+              <div className="grid grid-cols-3 gap-x-3">
                 <FormField
                   control={form.control}
                   name="floor"
                   render={({ field }) => (
-                    <FormItem className="col-span-1">
-                      <FormLabel>
+                    <FormItem className="col-span-1 row-span-4 grid grid-rows-subgrid">
+                      <FormLabel className="self-end">
                         {t('form.floor')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
                       </FormLabel>
                       <FormControl>
@@ -1090,8 +1093,8 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
                   control={form.control}
                   name="doorbell"
                   render={({ field }) => (
-                    <FormItem className="col-span-2">
-                      <FormLabel>
+                    <FormItem className="col-span-2 row-span-4 grid grid-rows-subgrid">
+                      <FormLabel className="self-end">
                         {t('form.doorbell')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
                       </FormLabel>
                       <FormControl>

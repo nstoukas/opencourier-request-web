@@ -4,6 +4,7 @@ import { RiderComplaintSection } from '../../../modules/complaints/RiderComplain
 import { useCallback, useState } from 'react'
 import { OrderLegsSection } from '../../../modules/legs/OrderLegsSection'
 import { legLabel } from '../../../modules/manual-request/utils/legs'
+import { streetAndNumber } from '../../../modules/manual-request/utils/address'
 import { splitChargeNote, splitOutcomeLine } from '../../../modules/legs/splitOutcome'
 import Head from 'next/head'
 import { useTranslation } from 'react-i18next'
@@ -61,7 +62,8 @@ function formatLocationAddress(loc: PartnerDeliveryPickupDto | PartnerDeliveryDr
   // number, the postcode before the town, a region if any, and the country only when it is not Greece.
   const streetLine =
     loc.addressLine1?.trim() ||
-    [loc.street, loc.houseNumber].filter(Boolean).join(' ').trim()
+    // Row 250: the number once, even when the stored street already ends with it.
+    streetAndNumber(loc.street ?? '', loc.houseNumber ?? null)
   const postcodeTown = [loc.zipCode, loc.city].filter(Boolean).join(' ')
   const country = loc.countryCode && loc.countryCode.toUpperCase() !== 'GR' ? loc.countryCode : null
   const parts = [streetLine || null, postcodeTown || null, loc.state || null, country].filter(Boolean)

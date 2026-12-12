@@ -3,6 +3,7 @@ import {
   PartnerProfileDto,
 } from '../modules/manual-request/types'
 import { CUSTOMER_NAME_MAX } from '../modules/manual-request/utils/orderForm'
+import { streetAndNumber } from '../modules/manual-request/utils/address'
 
 export interface PartnerPickupFormValues {
   pickupName: string
@@ -27,7 +28,8 @@ export function mapPartnerProfileToPickupValues(profile: PartnerProfileDto): Par
   }
 
   const { street, houseNumber, city, state, zipCode, countryCode, latitude, longitude, formattedAddress } = profile.pickupAddress
-  const streetCombined = [street, houseNumber].filter(Boolean).join(' ').trim()
+  // Row 250: the number once, even when the stored street already ends with it ("Ερμού 120" and 120).
+  const streetCombined = streetAndNumber(street ?? '', houseNumber ?? null)
   const upperCountryCode = (countryCode ?? '').toUpperCase()
   const finalCity = city ?? ''
   const finalState = state ?? ''
@@ -85,7 +87,7 @@ export function checkPartnerPickupUsable(profile: PartnerProfileDto | undefined)
 
   const { street, houseNumber, city, state, latitude, longitude } = profile.pickupAddress
 
-  const streetCombined = [street, houseNumber].filter(Boolean).join(' ').trim()
+  const streetCombined = streetAndNumber(street ?? '', houseNumber ?? null)
   if (!streetCombined) {
     return { usable: false, reason: 'pickup.missingStreet' }
   }

@@ -177,7 +177,9 @@ export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryD
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
-      <DialogContent className="max-w-lg">
+      {/* Row 250: the title says it all, so the dialog has no description line. `aria-describedby={undefined}` tells
+          Radix that is on purpose (without it, Radix warns that a description is missing). */}
+      <DialogContent className="max-w-lg" aria-describedby={undefined}>
         <DialogHeader>
           {/* Row 241: the order named by its code, the one the rider shows (spec 0021). */}
           <DialogTitle>{t('orders.editTitle', { code: orderCodeOf(current.id) })}</DialogTitle>

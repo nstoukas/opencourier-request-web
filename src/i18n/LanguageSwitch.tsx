@@ -43,7 +43,8 @@ export function LanguageSwitch({ className, signedIn = false }: { className?: st
           title={LANGUAGE_NAMES[language]}
           onClick={() => choose(language)}
           className={cn(
-            'h-8 min-w-9 rounded px-2 text-xs font-semibold uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+            // Row 250: 44 by 44 px, the touch size the design asks for (was 36 by 32).
+            'h-11 min-w-11 rounded px-2 text-xs font-semibold uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
             language === current ? 'bg-secondary text-secondary-foreground' : 'text-muted-foreground hover:text-foreground',
           )}
         >
