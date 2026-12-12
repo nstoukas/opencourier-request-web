@@ -196,27 +196,11 @@ export function isPinConfirmed(
   )
 }
 
-// ─── The address search's area preference (AC-10) ─────────────────────────────
+// ─── A point on the map ───────────────────────────────────────────────────────
+// (The address search's area preference, spec 0006 AC-10, went with spec 0073: the co-op's own address service
+// holds only the area around the instance, so there is nothing further away to push down.)
 
 export interface GeoPoint {
   latitude: number
   longitude: number
-}
-
-// About 15 km around a point at Volos's latitude (39.4°): 0.14° of latitude and 0.18° of longitude.
-const VIEWBOX_HALF_LAT = 0.14
-const VIEWBOX_HALF_LON = 0.18
-
-// Nominatim's `viewbox` (left, top, right, bottom): it makes results near the point come first, without
-// `bounded`, so an address further away can still be found.
-export function nearbyViewbox(point: GeoPoint): string {
-  const { latitude, longitude } = point
-  return [
-    longitude - VIEWBOX_HALF_LON,
-    latitude + VIEWBOX_HALF_LAT,
-    longitude + VIEWBOX_HALF_LON,
-    latitude - VIEWBOX_HALF_LAT,
-  ]
-    .map((value) => value.toFixed(5))
-    .join(',')
 }

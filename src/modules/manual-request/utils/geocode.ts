@@ -1,8 +1,13 @@
 // Turning a typed address into a map point. Shared by the order form and the saved customer dialog
 // (spec 0005), so both look an address up the same way. Moved here from CreateDeliveryForm.tsx.
+//
+// Spec 0073 (row 240): every lookup goes to the co-op's own address service, through the portal's own server
+// (the partner proxy) and the backend's `GET /address-search`. The browser never calls an outside map service.
 
-import { GeoPoint, nearbyViewbox } from './orderForm'
-import { composedFormattedAddress, NUMBER_NOT_ON_MAP, typedHouseNumber } from './address'
+import { manualRequestFetch } from '../../../api/manualRequestApi'
+import { isTooManyRequests, NO_ANSWER_CODE } from '../../../i18n/serverText'
+import { GeoPoint } from './orderForm'
+import { composedFormattedAddress, NUMBER_NOT_ON_MAP, ResultAddress, typedHouseNumber } from './address'
 
 // The address fields a lookup reads. Any address form value with these fields fits.
 export interface GeocodableAddress {
@@ -14,7 +19,49 @@ export interface GeocodableAddress {
   countryCode?: string
 }
 
-export const GEOCODE_TIMEOUT_MS = 8000
+// ─── The search itself (spec 0073, AC-1) ──────────────────────────────────────
+
+// One place the address service found. The backend passes on these fields of Nominatim's own answer and no others,
+// so row 239's helpers (`./address.ts`) read it unchanged. `&` joins two types: every field of both.
+export interface AddressSearchResult {
+  place_id: number
+  display_name: string
+  lat: string
+  lon: string
+  address: ResultAddress & { state?: string; country_code?: string }
+}
+
+// Ask the co-op's address service. `limit`: 10 for the search list (row 239 keeps 5 distinct), 1 for a lookup. The
+// backend waits at most 4 s for the service and answers 503 ADDRESS_SEARCH_UNAVAILABLE after that. A failure throws
+// the request helper's error (`statusCode`, `code`); `addressSearchFailureKey` below words it.
+export async function searchAddresses(q: string, limit: 1 | 10): Promise<AddressSearchResult[]> {
+  // URLSearchParams encodes the text safely (spaces, Greek letters, "&").
+  const query = new URLSearchParams({ q, limit: String(limit) })
+  const results = await manualRequestFetch<AddressSearchResult[]>(`/address-search?${query.toString()}`)
+  return Array.isArray(results) ? results : []
+}
+
+// The translation key of AC-3's one line: the service down or slow (503 ADDRESS_SEARCH_UNAVAILABLE), the proxy's 502,
+// the request helper's own timeout, a refused query (400), or anything else that is not one of the two below.
+export const ADDRESS_SEARCH_UNAVAILABLE = 'address.searchUnavailable'
+
+// What a failed search or Show on map says (spec 0073, AC-3), as a translation key, or null for a 401: the request
+// helper has already handed that to the portal frame's session check (`onPartnerUnauthorized`), which says it.
+export function addressSearchFailureKey(error: unknown): string | null {
+  if ((error as { statusCode?: unknown } | null)?.statusCode === 401) return null
+  // Too many requests in a minute (spec 0065): the portal's own sentence.
+  if (isTooManyRequests(error)) return 'common.tooManyRequests'
+  return ADDRESS_SEARCH_UNAVAILABLE
+}
+
+// The pickup fallback at Get price keeps its wording (spec 0073, AC-3): "did not answer" for the service, "check your
+// connection" when nothing answered at all (no connection, the proxy's 502). Always a sentence: Get price stops on it.
+export function pickupLookupFailureKey(error: unknown): string {
+  if ((error as { statusCode?: unknown } | null)?.statusCode === 401) return 'form.sessionExpired'
+  if (isTooManyRequests(error)) return 'common.tooManyRequests'
+  if ((error as { code?: unknown } | null)?.code === NO_ANSWER_CODE) return 'pin.lookupFailed'
+  return 'pin.lookupTimedOut'
+}
 
 // `houseNumber` (spec 0071): the number the map service has for the place found, if any.
 export type GeocodeCoordinatesResult = { latitude: number; longitude: number; displayName?: string; houseNumber?: string }
@@ -33,12 +80,9 @@ export function hasValidCoordinates(latitude: number, longitude: number) {
   return Number.isFinite(latitude) && Number.isFinite(longitude) && !(latitude === 0 && longitude === 0)
 }
 
-// `near` (optional): the restaurant's pickup point, so a street name found in several towns gives the
-// one near the restaurant first (spec 0006, AC-10).
-export async function geocodeCoordinatesFromAddress(
-  address: GeocodableAddress,
-  near?: GeoPoint,
-): Promise<GeocodeCoordinatesResult | null> {
+// The first place found for a typed address, or null when the service finds none. Throws when the search fails
+// (the callers word it: `addressSearchFailureKey`, `pickupLookupFailureKey`).
+export async function geocodeCoordinatesFromAddress(address: GeocodableAddress): Promise<GeocodeCoordinatesResult | null> {
   const query = [
     address.streetAddress?.[0],
     address.houseNumber,
@@ -49,28 +93,11 @@ export async function geocodeCoordinatesFromAddress(
   ]
     .filter(Boolean)
     .join(', ')
+  // Nothing to look up (a pickup with no address on file): not found, as the public service's refusal gave before,
+  // rather than a request the backend would refuse.
+  if (!query.trim()) return null
 
-  const viewbox = near && hasValidCoordinates(near.latitude, near.longitude) ? `&viewbox=${nearbyViewbox(near)}` : ''
-  const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&addressdetails=1&limit=1${viewbox}`
-  // A public service that may stall: after 8 s the lookup gives up (the fetch throws), so Save or Get
-  // Estimate never spins for ever.
-  const response = await fetch(url, {
-    headers: {
-      // Greek first for everyone (spec 0071, AC-3), like the address search.
-      'Accept-Language': 'el,en',
-      'User-Agent': 'opencourier-request-web/1.0 (manual delivery form)',
-    },
-    signal: AbortSignal.timeout(GEOCODE_TIMEOUT_MS),
-  })
-  if (!response.ok) return null
-
-  const result = (await response.json()) as Array<{
-    lat: string
-    lon: string
-    display_name?: string
-    address?: { house_number?: string }
-  }>
-  const first = result[0]
+  const [first] = await searchAddresses(query, 1)
   if (!first) return null
 
   const latitude = parseFloat(first.lat)
@@ -93,26 +120,17 @@ export const ADDRESS_NOT_FOUND_ON_MAP = 'pin.notFound'
 
 // Where to put the pin for a typed address: the lookup's point, or, when the lookup finds nothing,
 // `fallback` (the restaurant's own point, else Volos centre) with a sentence asking the restaurant to
-// move the map. A lookup that fails or does not answer is an error, in plain words.
+// move the map. A lookup that fails is an error: AC-3's key of spec 0073, or null after a 401 (the session check says it).
 export type PinLookupResult =
   | { point: GeoPoint; formattedAddress: string | null; message: string | null }
-  | { error: string }
+  | { error: string | null }
 
-export async function lookUpPinForAddress(
-  address: GeocodableAddress,
-  near: GeoPoint | undefined,
-  fallback: GeoPoint,
-): Promise<PinLookupResult> {
+export async function lookUpPinForAddress(address: GeocodableAddress, fallback: GeoPoint): Promise<PinLookupResult> {
   let found: GeocodeCoordinatesResult | null
   try {
-    found = await geocodeCoordinatesFromAddress(address, near)
+    found = await geocodeCoordinatesFromAddress(address)
   } catch (lookupError) {
-    return {
-      error:
-        (lookupError as Error | undefined)?.name === 'TimeoutError'
-          ? 'pin.lookupTimedOut'
-          : 'pin.lookupFailed',
-    }
+    return { error: addressSearchFailureKey(lookupError) }
   }
   if (!found) {
     return { point: fallback, formattedAddress: null, message: ADDRESS_NOT_FOUND_ON_MAP }

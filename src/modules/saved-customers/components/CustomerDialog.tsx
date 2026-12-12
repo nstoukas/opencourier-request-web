@@ -185,7 +185,8 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
     if (pinMessage === NUMBER_NOT_ON_MAP && !hasValidCoordinates(latitude, longitude)) setPinMessage(null)
   }, [pinMessage, latitude, longitude])
 
-  // "Show on map" for a typed address: the lookup near Volos; not found, the map opens at Volos centre.
+  // "Show on map" for a typed address: the lookup; not found, the map opens at Volos centre. A failed lookup shows
+  // spec 0073's line (AC-3); the dialog's typed fields are always open, so there is no Type it to open.
   const showOnMap = async () => {
     const valid = await form.trigger(['dropoffAddress.streetAddress.0', 'dropoffAddress.city'])
     if (!valid) return
@@ -193,7 +194,7 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
     setPinMessage(null)
     const keyAtStart = pinKey(form.getValues())
     try {
-      const result = await lookUpPinForAddress(form.getValues('dropoffAddress'), VOLOS_CENTRE, VOLOS_CENTRE)
+      const result = await lookUpPinForAddress(form.getValues('dropoffAddress'), VOLOS_CENTRE)
       // The street was edited while the lookup ran: its answer is for the old address.
       if (pinKey(form.getValues()) !== keyAtStart) return
       if ('error' in result) {

@@ -139,8 +139,8 @@ export const el: Translations = {
   },
   address: {
     noResults: 'Δεν βρέθηκαν αποτελέσματα. Δοκιμάστε μια πιο συγκεκριμένη διεύθυνση.',
-    searchTimedOut: 'Η αναζήτηση δεν απάντησε. Δοκιμάστε ξανά ή πληκτρολογήστε τη διεύθυνση.',
-    searchFailed: 'Η αναζήτηση απέτυχε. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.',
+    // Spec 0073 (AC-3): every search that gets no usable answer (the service down or slow, no answer, a refused query).
+    searchUnavailable: 'Η αναζήτηση δεν απαντά. Γράψτε τη διεύθυνση και βάλτε την καρφίτσα.',
     searchPlaceholder: 'Αναζήτηση διεύθυνσης για αυτόματη συμπλήρωση',
     streetPlaceholder: 'π.χ. Ιάσονος 12',
     clearSearch: 'Καθαρισμός αναζήτησης',
@@ -211,6 +211,7 @@ export const el: Translations = {
     notFound: 'Η διεύθυνση δεν βρέθηκε. Μετακινήστε τον χάρτη στην είσοδο του πελάτη.',
     // Spec 0071 (AC-2): a typed house number the map does not have.
     numberNotOnMap: 'Ο αριθμός δεν υπάρχει στον χάρτη. Ελέγξτε την καρφίτσα.',
+    // The pickup fallback at Get price only (spec 0073, AC-3 keeps its wording).
     lookupTimedOut: 'Η αναζήτηση διεύθυνσης δεν απάντησε. Δοκιμάστε ξανά ή αναζητήστε τη διεύθυνση και διαλέξτε ένα αποτέλεσμα.',
     lookupFailed: 'Η αναζήτηση διεύθυνσης απέτυχε. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.',
   },

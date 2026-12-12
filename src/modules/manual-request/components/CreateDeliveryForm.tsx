@@ -59,6 +59,7 @@ import {
   hasValidCoordinates,
   lookUpPinForAddress,
   ADDRESS_NOT_FOUND_ON_MAP,
+  pickupLookupFailureKey,
 } from '../utils/geocode'
 import { NUMBER_NOT_ON_MAP, searchBoxText } from '../utils/address'
 import {
@@ -119,7 +120,7 @@ const buildAddressSchema = (t: TFunction) => z.object({
   countryCode: z.string().length(2, t('form.countryCode')).transform((value) => value.toUpperCase()),
   // Hidden, and always sent empty for the drop off (spec 0006, Key invariants).
   houseNumber: z.string().optional(),
-  /** OpenStreetMap Nominatim `display_name` when chosen from search or geocoder fallback. */
+  /** The address service's `display_name` (the co-op's own Nominatim, spec 0073) when chosen from search or a lookup. */
   formattedAddress: z.string().optional(),
 })
 
@@ -640,19 +641,15 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
       const pickupLngSource = pickupMapped?.pickupLongitude ?? values.pickupLongitude
 
       // The drop off point is the confirmed pin, never looked up here (spec 0016, AC-5); only the pickup
-      // can still need a lookup. It gets its own catch: a timeout or a dropped connection there would
-      // otherwise put the browser's own words ("signal timed out") in the bar.
+      // can still need a lookup, through the co-op's address service (spec 0073; the backend gives up after 4 s). It
+      // gets its own catch, worded as before (AC-3): the request helper's English is for developers.
       let pickupCoordinates: { latitude: number; longitude: number } | null
       try {
         pickupCoordinates = hasValidCoordinates(pickupLatSource, pickupLngSource)
           ? { latitude: pickupLatSource, longitude: pickupLngSource }
           : await geocodeCoordinatesFromAddress(pickupAddressSource)
       } catch (lookupError) {
-        setBarError(
-          (lookupError as Error | undefined)?.name === 'TimeoutError'
-            ? keyMessage('pin.lookupTimedOut')
-            : keyMessage('pin.lookupFailed'),
-        )
+        setBarError(keyMessage(pickupLookupFailureKey(lookupError)))
         return
       }
 
@@ -841,8 +838,8 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
     if (pricedRef.current) handleDiscard()
   }
 
-  // "Show on map" for a typed address (AC-4): the lookup, near the restaurant; not found, the map opens at
-  // the restaurant (or Volos centre) and asks the restaurant to move it to the entrance.
+  // "Show on map" for a typed address (AC-4): the lookup; not found, the map opens at the restaurant (or Volos
+  // centre) and asks the restaurant to move it to the entrance. A failed lookup shows spec 0073's line (AC-3).
   const handleShowOnMap = async () => {
     const valid = await form.trigger(['dropoffAddress.streetAddress.0', 'dropoffAddress.city'])
     if (!valid) return
@@ -850,7 +847,7 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
     setPinMessage(null)
     const keyAtStart = addressPinKey(form.getValues('dropoffAddress'))
     try {
-      const result = await lookUpPinForAddress(form.getValues('dropoffAddress'), pickupPoint, pickupPoint ?? VOLOS_CENTRE)
+      const result = await lookUpPinForAddress(form.getValues('dropoffAddress'), pickupPoint ?? VOLOS_CENTRE)
       // The street was edited while the lookup ran: its answer is for the old address.
       if (addressPinKey(form.getValues('dropoffAddress')) !== keyAtStart) return
       if ('error' in result) {
@@ -1030,7 +1027,6 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
                 // The address the form holds, so it stays visible after Change too (empty on a new form): "street
                 // number, town" as typed (spec 0071, AC-5), else the full text.
                 initialQuery={searchBoxText(form.getValues('dropoffAddress'))}
-                near={pickupPoint}
                 defaultTown={profile?.pickupAddress?.city ?? ''}
                 onPick={handleAddressPick}
               />

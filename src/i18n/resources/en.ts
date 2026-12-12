@@ -148,8 +148,8 @@ export const en = {
   // The address search and its typed fallback (the order form and the saved customer dialog).
   address: {
     noResults: 'No results found. Try a more specific address.',
-    searchTimedOut: 'Search did not answer. Try again, or type the address.',
-    searchFailed: 'Search failed. Check your connection and try again.',
+    // Spec 0073 (AC-3): every search that gets no usable answer (the service down or slow, no answer, a refused query).
+    searchUnavailable: "Search isn't answering. Type the address and place the pin.",
     searchPlaceholder: 'Search address to auto-fill',
     streetPlaceholder: 'e.g. Iasonos 12',
     clearSearch: 'Clear search',
@@ -225,6 +225,7 @@ export const en = {
     notFound: "Address not found. Move the map to the customer's entrance.",
     // Spec 0071 (AC-2): a typed house number the map does not have.
     numberNotOnMap: "The number isn't on the map. Check the pin.",
+    // The pickup fallback at Get price only (spec 0073, AC-3 keeps its wording).
     lookupTimedOut: 'The address lookup did not answer. Try again, or search the address and pick a result.',
     lookupFailed: 'The address lookup failed. Check your connection and try again.',
   },

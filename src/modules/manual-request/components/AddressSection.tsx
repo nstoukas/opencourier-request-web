@@ -20,8 +20,13 @@ import {
 import { MagnifyingGlass, MapPin, X } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '../../../ui-shared-utils'
-import { addressPinKey, GEOCODE_TIMEOUT_MS, hasValidCoordinates } from '../utils/geocode'
-import { GeoPoint, nearbyViewbox } from '../utils/orderForm'
+import {
+  ADDRESS_SEARCH_UNAVAILABLE,
+  addressPinKey,
+  addressSearchFailureKey,
+  AddressSearchResult,
+  searchAddresses,
+} from '../utils/geocode'
 import {
   composedFormattedAddress,
   distinctResults,
@@ -30,28 +35,6 @@ import {
   townOf,
   typedHouseNumber,
 } from '../utils/address'
-
-// ── Nominatim types ───────────────────────────────────────────────────────────
-
-interface NominatimResult {
-  place_id: number
-  display_name: string
-  lat: string
-  lon: string
-  address: {
-    house_number?: string
-    road?: string
-    city?: string
-    town?: string
-    village?: string
-    suburb?: string
-    neighbourhood?: string
-    city_district?: string
-    state?: string
-    postcode?: string
-    country_code?: string
-  }
-}
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
@@ -66,8 +49,6 @@ interface AddressSectionProps<T extends FieldValues> {
   compact?: boolean
   // What the search box starts with, e.g. a saved customer's address when editing it.
   initialQuery?: string
-  // The restaurant's pickup point: search results near it come first (spec 0006, AC-10).
-  near?: GeoPoint
   // The Town the typed fallback starts with when the form has none yet: the restaurant's own town.
   defaultTown?: string
   // Spec 0071: told after every pick, with the pin key of the address it filled (so the parent keeps the new point even
@@ -81,7 +62,6 @@ export function AddressSection<T extends FieldValues>({
   label,
   compact = false,
   initialQuery = '',
-  near,
   defaultTown = '',
   onPick,
 }: AddressSectionProps<T>) {
@@ -94,7 +74,7 @@ export function AddressSection<T extends FieldValues>({
 
   // ── Geocoding search state ──────────────────────────────────────────────
   const [query, setQuery] = useState(initialQuery)
-  const [results, setResults] = useState<NominatimResult[]>([])
+  const [results, setResults] = useState<AddressSearchResult[]>([])
   const [isSearching, setIsSearching] = useState(false)
   // The error's translation key, translated where it is shown (row 47 review, finding 3).
   const [searchErrorKey, setSearchErrorKey] = useState<string | null>(null)
@@ -133,37 +113,26 @@ export function AddressSection<T extends FieldValues>({
     setSearchErrorKey(null)
     setResults([])
     try {
-      const viewbox = near && hasValidCoordinates(near.latitude, near.longitude) ? `&viewbox=${nearbyViewbox(near)}` : ''
-      // Ten asked for, five distinct kept (spec 0071, AC-4): the service returns the same street several times.
-      const url = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=json&addressdetails=1&limit=10${viewbox}`
-      const res = await fetch(url, {
-        headers: {
-          // The same request whatever the reader's language: the address text is stored and shared with riders,
-          // admin and the restaurant, so which names the service gives back is not a display choice (decision 47.7).
-          // Greek first for everyone (spec 0071, AC-3), as riders and restaurants in Volos read it.
-          'Accept-Language': 'el,en',
-          'User-Agent': 'opencourier-request-web/1.0 (manual delivery form)',
-        },
-        // A public service that may stall: give up after 8 s, like the lookup at Get price.
-        signal: AbortSignal.timeout(GEOCODE_TIMEOUT_MS),
-      })
-      // A refusal (Nominatim answers 429 or 5xx with a JSON object, not a list) goes to the catch below,
-      // so the restaurant sees "Search failed" instead of nothing at all.
-      if (!res.ok) throw new Error(`Search failed (HTTP ${res.status})`)
-      const data: NominatimResult[] = await res.json()
+      // Through the portal's own server to the co-op's address service (spec 0073, AC-1). The backend asks in Greek
+      // first for everyone (spec 0071, AC-3; the stored text is shared with riders, admin and the restaurant, so the
+      // language is not a display choice, decision 47.7). Ten asked for, five distinct kept (spec 0071, AC-4): the
+      // service returns the same street several times.
+      const data = await searchAddresses(q, 10)
       if (data.length === 0) setSearchErrorKey('address.noResults')
       setResults(distinctResults(data, 5))
       setShowResults(true)
     } catch (error) {
-      setSearchErrorKey(
-        (error as Error | undefined)?.name === 'TimeoutError' ? 'address.searchTimedOut' : 'address.searchFailed',
-      )
+      // Spec 0073 (AC-3): one line for every search that got no usable answer, and in the order form the typed
+      // fields open, so an order is never stuck on the search. The dialog shows its typed fields already.
+      const key = addressSearchFailureKey(error)
+      setSearchErrorKey(key)
+      if (key === ADDRESS_SEARCH_UNAVAILABLE && !compact) openTyping()
     } finally {
       setIsSearching(false)
     }
   }
 
-  const handleSelect = (r: NominatimResult) => {
+  const handleSelect = (r: AddressSearchResult) => {
     const a = r.address
     const road = (a.road ?? '').trim()
     const found = (a.house_number ?? '').trim()
