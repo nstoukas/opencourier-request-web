@@ -118,7 +118,12 @@ export function OrderLegsCard({
         {missing.length === 0 && open.length > 0 ? (
           <ReadyControls
             deliveryId={open[0].id}
-            order={{ status: open[0].status, readyAt: open[0].readyAt, foodReadyAt: open[0].foodReadyAt }}
+            order={{
+              status: open[0].status,
+              readyAt: open[0].readyAt,
+              foodReadyAt: open[0].foodReadyAt,
+              createdAt: open[0].createdAt,
+            }}
             onChanged={onChanged}
             otherLegs={open.slice(1).map((leg) => ({
               id: leg.id,

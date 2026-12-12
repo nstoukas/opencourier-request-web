@@ -32,8 +32,11 @@ interface PriceSendBarProps {
   pricedAddress: string | null
   // A failed price or send, in plain words.
   error: string | null
-  // True when no price can be asked for at all (the restaurant's pickup is not usable).
+  // True when no price can be asked for at all (the restaurant's pickup is not usable, or it takes no orders).
   disabled: boolean
+  // Row 248 (F15): why the button is off, in plain words, shown right above it, so the reason sits where the
+  // restaurant is looking and not only in the banner at the top of a long form. Optional: absent says nothing.
+  disabledReason?: string | null
   onSend: () => void
   // The bar's height, so the form can keep its last field clear of a fixed bar.
   onHeightChange: (height: number) => void
@@ -46,6 +49,7 @@ export function PriceSendBar({
   pricedAddress,
   error,
   disabled,
+  disabledReason = null,
   onSend,
   onHeightChange,
 }: PriceSendBarProps) {
@@ -66,6 +70,10 @@ export function PriceSendBar({
   const sends = phase === 'priced' || phase === 'sending'
   const busy = phase === 'pricing' || phase === 'sending'
   const showsPrice = quote && (phase === 'priced' || phase === 'sending')
+  // While the button is off with a reason, the reason takes the error's place: an error from before is
+  // stale, and pressing Enter on the blocked form gives the same sentence (row 248).
+  const reason = disabled && disabledReason ? disabledReason : null
+  const shownError = reason ? null : error
 
   return (
     <div
@@ -73,10 +81,16 @@ export function PriceSendBar({
       className="fixed inset-x-0 bottom-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)] md:static md:border-t-0 md:pb-0"
     >
       <div className="mx-auto w-full max-w-3xl space-y-3 px-4 py-3 md:px-0">
-        {error ? (
+        {shownError ? (
           <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>{shownError}</AlertDescription>
           </Alert>
+        ) : null}
+
+        {reason ? (
+          <p id="price-bar-blocked" className="text-base font-medium" data-testid="price-bar-blocked">
+            {reason}
+          </p>
         ) : null}
 
         {/* aria-live: a screen reader says the price when it arrives, and says when it expired. */}
@@ -93,6 +107,8 @@ export function PriceSendBar({
           size="xl"
           className="w-full"
           disabled={disabled || busy}
+          // aria-describedby: a screen reader reads the reason with the greyed button.
+          aria-describedby={reason ? 'price-bar-blocked' : undefined}
           onClick={sends ? onSend : undefined}
         >
           {busy ? <Spinner className="mr-2" /> : null}

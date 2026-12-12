@@ -587,30 +587,32 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
     }
   }
 
+  // Why no price can be asked for at all, or null when one can: the pickup is not usable, or the restaurant
+  // takes no orders now (paused, or disabled by the co-op). Row 248 (F15): the bar shows it beside the greyed
+  // button, and pressing Enter shows the same.
+  const blockedMessage: ShownMessage | null = !pickupCheck.usable
+    ? keyMessage(pickupCheck.reason ?? 'form.pickupNotUsable')
+    : availability?.acceptingOrders === false
+    ? availability.notAcceptingReason
+      ? textMessage(
+          codedSentenceText(
+            i18n,
+            'error',
+            availability.notAcceptingCode,
+            availability.notAcceptingParams,
+            availability.notAcceptingReason,
+          ),
+        )
+      : keyMessage('form.notAccepting')
+    : null
+
   const priceOrder = async (values: CreateDeliveryFormValues) => {
     setBarError(null)
     showPrice(null)
 
-    if (!pickupCheck.usable) {
-      setBarError(keyMessage(pickupCheck.reason ?? 'form.pickupNotUsable'))
-      return
-    }
-
     // Spec 0029 (agy review): pressing Enter submits the form even with the button off, so say why here.
-    if (availability?.acceptingOrders === false) {
-      setBarError(
-        availability.notAcceptingReason
-          ? textMessage(
-              codedSentenceText(
-                i18n,
-                'error',
-                availability.notAcceptingCode,
-                availability.notAcceptingParams,
-                availability.notAcceptingReason,
-              ),
-            )
-          : keyMessage('form.notAccepting'),
-      )
+    if (blockedMessage) {
+      setBarError(blockedMessage)
       return
     }
 
@@ -1271,7 +1273,8 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
           quotes={priced?.quotes ?? []}
           pricedAddress={priced?.values.dropoffAddress.formattedAddress || null}
           error={barError ? showMessage(barError, t) : null}
-          disabled={!pickupCheck.usable || availability?.acceptingOrders === false}
+          disabled={blockedMessage !== null}
+          disabledReason={blockedMessage ? showMessage(blockedMessage, t) : null}
           onSend={handleSend}
           onHeightChange={setBarHeight}
         />

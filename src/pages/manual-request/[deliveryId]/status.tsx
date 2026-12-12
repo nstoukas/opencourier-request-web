@@ -120,7 +120,7 @@ function PartnerDeliveryDetails({
         {legsLoaded ? (
           <ReadyControls
             deliveryId={data.id}
-            order={{ status: data.status, readyAt: data.readyAt, foodReadyAt: data.foodReadyAt }}
+            order={{ status: data.status, readyAt: data.readyAt, foodReadyAt: data.foodReadyAt, createdAt: data.createdAt }}
             onChanged={onChanged}
             otherLegs={otherLegs.map((leg) => ({
               id: leg.id,

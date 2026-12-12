@@ -64,6 +64,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       res.setHeader('Content-Type', contentType)
     }
 
+    // Row 248: the backend's own clock, so the page cuts a time rule (the 3 hour ready time guard) on the clock the
+    // backend checks it with. Set here, Node keeps it rather than stamping this server's own time.
+    const upstreamDate = upstreamRes.headers.get('date')
+    if (upstreamDate) {
+      res.setHeader('Date', upstreamDate)
+    }
+
     if (upstreamRes.status === 401) {
       res.setHeader('Set-Cookie', buildClearedSessionCookie())
     }

@@ -4,7 +4,18 @@ import { Button } from '../../admin-web-components'
 import { delayDeliveryReady, markDeliveryFoodReady } from '../../api/manualRequestApi'
 import { useFormat } from '../../i18n/useFormat'
 import { serverMessage } from '../../i18n/serverText'
-import { READY_DELAY_OPTIONS, ReadyFields, readyView } from './readyState'
+import {
+  MAX_READY_AFTER_CREATION_MINUTES,
+  READY_DELAY_OPTIONS,
+  ReadyFields,
+  allowedDelays,
+  nextDelayCutMs,
+  readyView,
+} from './readyState'
+import { serverNow } from '../../utils/serverClock'
+
+// setTimeout's longest wait (about 24.8 days); a longer one fires at once.
+const LONGEST_TIMER_MS = 2_147_483_647
 
 type Props = {
   deliveryId: string
@@ -26,6 +37,8 @@ export function ReadyControls({ deliveryId, order, onChanged, otherLegs = [] }: 
   const [shown, setShown] = useState<ReadyFields>(order)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
+  // Row 248: bumped when a delay button reaches its cut, only so the component draws again and hides it.
+  const [, setCutTick] = useState(0)
   // agy's review of row 10: each other leg's ready time as our last tap left it, with the time the page
   // showed for that leg then. Until the page reads the legs again, the next tap sends the answer, not the
   // old time (which the backend refuses, so the legs' times drift apart and a leg rider waits, charged to
@@ -80,6 +93,21 @@ export function ReadyControls({ deliveryId, order, onChanged, otherLegs = [] }: 
   }
 
   const view = readyView(shown)
+  // Row 248 (F14): only the delays the backend would still take, by its rule and on its clock. The placed time
+  // comes from the page's copy: it never changes, and a tap's answer is not needed for it.
+  const timing: ReadyFields = { ...shown, createdAt: order.createdAt }
+  const delays = allowedDelays(timing, serverNow())
+  const cutAtMs = view === 'actions' ? nextDelayCutMs(timing, serverNow()) : null
+
+  // A timer for the moment the next shown delay would start being refused, so it goes away then rather than
+  // at the next poll. One millisecond past the cut, as the backend still takes a delay landing exactly on it.
+  useEffect(() => {
+    if (cutAtMs === null) return
+    const waitMs = Math.min(Math.max(cutAtMs - serverNow() + 1, 0), LONGEST_TIMER_MS)
+    const timer = setTimeout(() => setCutTick((tick) => tick + 1), waitMs)
+    return () => clearTimeout(timer)
+  }, [cutAtMs])
+
   if (view === 'none' && !shown.readyAt) return null
 
   return (
@@ -91,7 +119,7 @@ export function ReadyControls({ deliveryId, order, onChanged, otherLegs = [] }: 
       </p>
       {view === 'actions' ? (
         <div className="flex flex-wrap gap-2">
-          {READY_DELAY_OPTIONS.map((minutes) => (
+          {delays.map((minutes) => (
             <Button
               key={minutes}
               type="button"
@@ -107,6 +135,12 @@ export function ReadyControls({ deliveryId, order, onChanged, otherLegs = [] }: 
             {t('ready.foodReady')}
           </Button>
         </div>
+      ) : null}
+      {/* Row 248: a delay that would be refused is not shown, and this says why, beside the buttons. */}
+      {view === 'actions' && delays.length < READY_DELAY_OPTIONS.length ? (
+        <p className="text-sm text-muted-foreground" data-testid="ready-delay-limit">
+          {t('ready.delayLimit', { count: MAX_READY_AFTER_CREATION_MINUTES / 60 })}
+        </p>
       ) : null}
       {error ? (
         <p role="alert" className="text-sm text-destructive">

@@ -17,6 +17,7 @@ import {
 import { EnumDeliveryEventType } from '../shared-types'
 import { notifyPartnerUnauthorized } from './partnerSessionEvents'
 import { usePolledFetch } from '../hooks/usePolledFetch'
+import { noteServerDate } from '../utils/serverClock'
 import type { Language } from '../i18n/language'
 import { NO_ANSWER_CODE, REQUEST_TIMEOUT_CODE, TOO_MANY_REQUESTS_CODE } from '../i18n/serverText'
 import {
@@ -63,6 +64,8 @@ export async function manualRequestFetch<T>(
   }
 
   let response: Response
+  // The browser's clock when the call went out, to read the backend's clock off its answer (row 248).
+  const sentAtMs = Date.now()
   try {
     response = await fetch(url, {
       ...options,
@@ -89,6 +92,11 @@ export async function manualRequestFetch<T>(
   } finally {
     clearTimeout(timeoutId)
   }
+
+  // Row 248: every answer, refusals too, carries the backend's `Date` (the partner proxy hands it on), so a
+  // rule the backend checks against its own clock can be cut on that clock here (src/utils/serverClock.ts).
+  // `?.`: a test's stand-in answer may have no headers at all.
+  noteServerDate(response.headers?.get?.('date'), sentAtMs, Date.now())
 
   if (!response.ok) {
     let body: any

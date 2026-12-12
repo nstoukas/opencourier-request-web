@@ -194,7 +194,12 @@ export default function DeliveriesPage() {
 
                     <ReadyControls
                       deliveryId={delivery.id}
-                      order={{ status: delivery.status, readyAt: delivery.readyAt, foodReadyAt: delivery.foodReadyAt }}
+                      order={{
+                        status: delivery.status,
+                        readyAt: delivery.readyAt,
+                        foodReadyAt: delivery.foodReadyAt,
+                        createdAt: delivery.createdAt,
+                      }}
                       onChanged={refetch}
                     />
 
