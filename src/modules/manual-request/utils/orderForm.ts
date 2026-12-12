@@ -79,6 +79,9 @@ export function isQuoteFailure(error: unknown): boolean {
 export const FLOOR_MAX = 20
 export const DOORBELL_MAX = 60
 export const RIDER_NOTE_MAX = 250
+// Row 249: the customer's name, on an order and on a saved customer. The backend refuses a longer one with
+// CUSTOMER_NAME_LENGTH (its columns hold 255, but no real name needs more than 100 and the rider reads it).
+export const CUSTOMER_NAME_MAX = 100
 // Delivery.dropoffNotes and dropoffSellerNotes are 255 characters in the database.
 export const DELIVERY_NOTE_COLUMN_MAX = 255
 

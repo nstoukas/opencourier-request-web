@@ -39,6 +39,7 @@ import {
 import { NUMBER_NOT_ON_MAP, searchBoxText } from '../../manual-request/utils/address'
 import {
   ConfirmedPin,
+  CUSTOMER_NAME_MAX,
   DOORBELL_MAX,
   FLOOR_MAX,
   GeoPoint,
@@ -54,7 +55,12 @@ import { isTooManyRequests } from '../../../i18n/serverText'
 // `dropoffLatitude`, `dropoffLongitude`) so AddressSection can be reused unchanged in its compact mode.
 // Built from `t`, so its refusals read in the reader's language (row 47).
 const buildDialogSchema = (t: TFunction) => z.object({
-  name: z.string().trim().min(1, t('customerDialog.nameRequired')),
+  // Row 249: the backend's limit on a customer's name, said here before saving.
+  name: z
+    .string()
+    .trim()
+    .min(1, t('customerDialog.nameRequired'))
+    .max(CUSTOMER_NAME_MAX, t('form.keepTo', { max: CUSTOMER_NAME_MAX })),
   phone: z.string().trim().min(1, t('customerDialog.phoneRequired')),
   notes: z.string().optional(),
   // Spec 0016: the floor and the name on the doorbell, the backend's column sizes.
@@ -309,6 +315,7 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
                   <FormControl>
                     <Input autoComplete="off" {...field} />
                   </FormControl>
+                  <LimitCounter length={field.value?.trim().length ?? 0} limit={CUSTOMER_NAME_MAX} />
                   <FormMessage />
                 </FormItem>
               )}

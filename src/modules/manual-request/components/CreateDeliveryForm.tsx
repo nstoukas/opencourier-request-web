@@ -65,6 +65,7 @@ import { NUMBER_NOT_ON_MAP, searchBoxText } from '../utils/address'
 import {
   composeAdminNote,
   ConfirmedPin,
+  CUSTOMER_NAME_MAX,
   DOORBELL_MAX,
   euroAmountToCents,
   FLOOR_MAX,
@@ -145,7 +146,11 @@ function buildFormSchema(t: TFunction) {
   pickupLongitude: z.number({ invalid_type_error: t('form.longitudeInvalid') }),
 
   // The customer
-  dropoffName: z.string().refine((value) => value.trim() !== '', t('form.customerNameRequired')),
+  dropoffName: z
+    .string()
+    .refine((value) => value.trim() !== '', t('form.customerNameRequired'))
+    // Row 249: the limit the backend holds too; a form rule, so a saved customer's longer name still shows.
+    .refine((value) => value.trim().length <= CUSTOMER_NAME_MAX, t('form.keepTo', { max: CUSTOMER_NAME_MAX })),
   dropoffPhoneNumber: z.string().min(7, phoneRequired),
   dropoffAddress: addressSchema,
   dropoffLatitude: z.number({ invalid_type_error: t('form.latitudeInvalid') }),
@@ -993,6 +998,7 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
                     <FormControl>
                       <Input autoComplete="off" className="h-12 text-base" {...field} />
                     </FormControl>
+                    <LimitCounter length={field.value?.trim().length ?? 0} limit={CUSTOMER_NAME_MAX} />
                     <FormMessage />
                   </FormItem>
                 )}
