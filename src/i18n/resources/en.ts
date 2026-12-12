@@ -118,7 +118,8 @@ export const en = {
     legNotSentHint: 'Try again or cancel the legs already sent, on the order page.',
     sentAsLegs: 'Order sent as {{count}} deliveries',
     deliveryCreated: 'Delivery created',
-    deliveryProcessing: 'Delivery {{id}} is now being processed.',
+    // Row 241 review: the new order named by its code (orderCodeOf), the one the rider shows.
+    deliveryProcessing: 'Order #{{code}} is now being processed.',
     loadingProfile: "Loading your restaurant's details…",
     profileFailed: 'Your restaurant’s details could not be loaded.',
     pickupAdminOnly: "Only a co-op admin can set your restaurant's pickup details",
@@ -348,7 +349,8 @@ export const en = {
     fee: 'Fee',
     tips: 'Tips',
     courierCompensation: 'Courier compensation',
-    deliverableAction: 'At the door',
+    // Not "At the door": its value "Left at the door" would say the door twice (row 241 review).
+    deliverableAction: 'Handover',
     undeliverableAction: 'If the customer is not there',
     undeliverableReason: 'Why it was not delivered',
     requiresId: 'Requires ID',

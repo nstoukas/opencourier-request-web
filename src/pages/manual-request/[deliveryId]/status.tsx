@@ -38,7 +38,7 @@ import {
   undeliverableActionText,
   vehicleText,
 } from '../../../modules/manual-request/utils/orderWords'
-import { restaurantNoteOf } from '../../../modules/manual-request/utils/orderForm'
+import { noteChangedSinceSent, restaurantNoteOf } from '../../../modules/manual-request/utils/orderForm'
 import { restaurantErrorText } from '../../../utils/restaurantError'
 import { PageHeader } from '../../../modules/portal/components/PortalFrame'
 import { CancelDeliveryDialog } from '../../../modules/cancel/CancelDeliveryDialog'
@@ -93,6 +93,11 @@ function PartnerDeliveryDetails({
     ? restaurantNoteOf(data.dropoff.dropoffNotes, data.dropoff.dropoffFloor, data.dropoff.dropoffDoorbell).trim()
     : ''
   const sellerNote = data.dropoff?.dropoffSellerNotes?.trim() ?? ''
+  // Row 241 review: the first note is shown again only when an edit changed the note, not when sending only cut it
+  // to fit behind the floor line.
+  const noteEdited = data.dropoff
+    ? noteChangedSinceSent(data.dropoff.dropoffNotes, sellerNote, data.dropoff.dropoffFloor, data.dropoff.dropoffDoorbell)
+    : false
   // Row 241 (test round F6, F8): the restaurant's own reference, under its own label; a quote id the system filled in
   // is not shown.
   const reference = restaurantReferenceOf(data.orderReference, [data.quoteId, data.deliveryQuoteId])
@@ -206,7 +211,7 @@ function PartnerDeliveryDetails({
                   { label: t('orderPage.notes'), value: dropoffNote || '—' },
                   // The note as first sent (dropoffSellerNotes), which the rider also sees: shown only once an edit
                   // made the two differ, so the restaurant sees both notes the rider has.
-                  ...(sellerNote && sellerNote !== dropoffNote
+                  ...(noteEdited
                     ? [{ label: t('orderPage.sellerNotes'), value: sellerNote } as const]
                     : []),
                 ]}

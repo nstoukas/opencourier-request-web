@@ -97,6 +97,7 @@ import { BarPhase, PriceSendBar } from './PriceSendBar'
 import { BOX_COUNTS, MAX_BOXES, legDeliveryInput, legLabel, orderReferenceForLegs } from '../utils/legs'
 import { PartnerAvailability } from '../types'
 import { useRequestPageNavigator } from '../../../hooks/useRequestPageNavigator'
+import { orderCodeOf } from '../../../utils/orderCode'
 import {
   checkPartnerPickupUsable,
   mapPartnerProfileToPickupValues,
@@ -765,7 +766,8 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
     } else {
       toast({
         title: order.quotes.length > 1 ? t('form.sentAsLegs', { count: order.quotes.length }) : t('form.deliveryCreated'),
-        description: t('form.deliveryProcessing', { id: deliveryId }),
+        // Row 241 review: the order named by its code, never the full internal id.
+        description: t('form.deliveryProcessing', { code: orderCodeOf(deliveryId) }),
       })
     }
 

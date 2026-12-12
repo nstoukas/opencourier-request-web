@@ -100,16 +100,43 @@ export function composeAdminNote(
   doorbell: string | undefined,
   note: string | undefined,
 ): string {
-  const floorText = (floor ?? '').trim()
-  const doorbellText = (doorbell ?? '').trim()
   const noteText = (note ?? '').trim()
-  const firstLine = [floorText ? `Floor: ${floorText}` : '', doorbellText ? `Doorbell: ${doorbellText}` : '']
-    .filter(Boolean)
-    .join(' · ')
+  const firstLine = floorLineOf(floor, doorbell)
   if (!firstLine) return cutToCharacters(noteText, DELIVERY_NOTE_COLUMN_MAX)
   if (!noteText) return firstLine
-  const room = DELIVERY_NOTE_COLUMN_MAX - firstLine.length - 1
+  const room = adminNoteRoom(floor, doorbell)
   return room > 0 ? `${firstLine}\n${cutToCharacters(noteText, room)}` : firstLine
+}
+
+// "Floor: 3 · Doorbell: Papadopoulou", each part left out when empty; '' when both are.
+function floorLineOf(floor: string | null | undefined, doorbell: string | null | undefined): string {
+  const floorText = (floor ?? '').trim()
+  const doorbellText = (doorbell ?? '').trim()
+  return [floorText ? `Floor: ${floorText}` : '', doorbellText ? `Doorbell: ${doorbellText}` : '']
+    .filter(Boolean)
+    .join(' · ')
+}
+
+// Row 241 review: how many characters of note fit in the 255 character admin note behind this order's floor and
+// doorbell line and its line break. Counted by character (Array.from), the way the note is cut, so the Edit
+// dialog's box can stop at exactly the length that is kept whole.
+export function adminNoteRoom(floor: string | null | undefined, doorbell: string | null | undefined): number {
+  const firstLine = floorLineOf(floor, doorbell)
+  return firstLine ? DELIVERY_NOTE_COLUMN_MAX - Array.from(firstLine).length - 1 : DELIVERY_NOTE_COLUMN_MAX
+}
+
+// Row 241 review: true only when the admin note no longer holds the note the order was first sent with
+// (dropoffSellerNotes), which means an edit changed it. A note cut to fit behind the floor line at sending is the
+// same note, so it does not count as a change.
+export function noteChangedSinceSent(
+  stored: string | null | undefined,
+  firstNote: string | null | undefined,
+  floor: string | null | undefined,
+  doorbell: string | null | undefined,
+): boolean {
+  const first = (firstNote ?? '').trim()
+  if (!first) return false
+  return composeAdminNote(floor ?? undefined, doorbell ?? undefined, first) !== (stored ?? '')
 }
 
 // Row 241 (test round F5): the restaurant's own note out of the admin note (dropoffNotes), the opposite of

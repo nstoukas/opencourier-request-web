@@ -16,7 +16,8 @@ import { fetchPartnerDelivery, useUpdateManualRequestDeliveryMutation } from '..
 import { PartnerDeliveryDto } from '../manual-request/types'
 import { serverMessage } from '../../i18n/serverText'
 import { keyMessage, showMessage, textMessage, type ShownMessage } from '../../i18n/shownMessage'
-import { composeAdminNote, restaurantNoteOf } from '../manual-request/utils/orderForm'
+import { adminNoteRoom, composeAdminNote, restaurantNoteOf } from '../manual-request/utils/orderForm'
+import { LimitCounter } from '../manual-request/components/LimitCounter'
 import { restaurantReferenceOf } from '../manual-request/utils/orderWords'
 import { orderCodeOf } from '../../utils/orderCode'
 
@@ -100,6 +101,8 @@ export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryD
   // out (decision 168.2: a left out time stays as stored).
   const [pickupDeadlineAt, setPickupDeadlineAt] = useState(toDatetimeLocal(delivery.pickupDeadlineAt))
   const [dropoffNotes, setDropoffNotes] = useState(dropoffNoteShown(delivery))
+  // Row 241 review: how long the note can be behind this order's floor and doorbell line (adminNoteRoom).
+  const noteRoom = adminNoteRoom(current.dropoff?.dropoffFloor, current.dropoff?.dropoffDoorbell)
   const [dropoffReadyAt, setDropoffReadyAt] = useState(toDatetimeLocal(delivery.dropoffReadyAt))
   const [dropoffDeadlineAt, setDropoffDeadlineAt] = useState(toDatetimeLocal(delivery.dropoffDeadlineAt))
   // A key or the server's words, translated where it is shown (src/i18n/shownMessage.ts).
@@ -235,7 +238,12 @@ export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryD
                 onChange={(e) => setDropoffNotes(e.target.value)}
                 placeholder={t('orders.editDropoffNotesPlaceholder')}
                 rows={2}
+                // Row 241 review: the box stops where the stored note would be cut (255 less this order's floor and
+                // doorbell line), so nothing typed is lost after "updated".
+                maxLength={noteRoom}
               />
+              {/* The same counter as the order form's note: shown from 80 % of the room. */}
+              <LimitCounter length={dropoffNotes.length} limit={noteRoom} />
             </div>
             <div className="grid sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
