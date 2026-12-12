@@ -586,6 +586,10 @@ export const en = {
     note: 'Note',
     notePlaceholder: 'Add a note',
     send: 'Send report',
+    kindLabel: 'What went wrong',
+    itemLabel: 'Which item',
+    needsItemOrNote: 'To send, pick an item or write a note.',
+    needsNoteNoItems: 'This order lists no items. To send, write a note.',
   },
   // Message Dispatch: the restaurant's chat with the co-op's dispatch (spec 0034).
   chat: {

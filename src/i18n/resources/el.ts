@@ -547,6 +547,10 @@ export const el: Translations = {
     note: 'Σημείωση',
     notePlaceholder: 'Προσθέστε μια σημείωση',
     send: 'Αποστολή αναφοράς',
+    kindLabel: 'Τι πήγε στραβά',
+    itemLabel: 'Ποιο είδος',
+    needsItemOrNote: 'Για αποστολή, διαλέξτε είδος ή γράψτε σημείωση.',
+    needsNoteNoItems: 'Η παραγγελία δεν έχει είδη. Για αποστολή, γράψτε σημείωση.',
   },
   chat: {
     newMessageAnnouncement: 'Νέο μήνυμα από τον συντονισμό',
