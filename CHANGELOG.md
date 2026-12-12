@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+Scope row 239 (addresses keep their house number, spec 0071, from the test round) was built on the branch `fix/house-number-kept` and merged in on 12 December. Most Volos streets have no house numbers on the public map, so picking a search result dropped the number the restaurant had typed, the list repeated the same street in Greek and English, and a saved customer's card showed the map's long text. Now the typed number is kept on the picked street ("Κουμουνδούρου 20"), the pin map says "The number isn't on the map. Check the pin." until the pin is confirmed or moved, the search asks for Greek first and shows at most 5 distinct short lines, the box and the customer card show "street number, town", and the order and the saved customer are sent with the numbered street and the confirmed pin (`c110efd`; review fixes after Fable `79e806a`: a street name's own number is never read as the house number; tests by agy `35520de`, 1476 pass, put backs redone by hand). Checked live in Chrome on 12 December: "Κουμουνδούρου 20" picked on a numberless Volos result was stored as the order's street with the confirmed pin, and the saved customer kept it too.
+
 Scope row 220 (a stuck offer is visible and can be cleared; spec 0069) copied the new server codes `RIDER_HAS_JOB` and `STUCK_OFFER`, `STUCK_OFFER_PAIR`, `STUCK_OFFER_ADD_ON` word for word. Merged 12 December.
 
 Scope row 218 (a dispatch stop pays the rider once, on the record; spec 0068) copied the three new pay event codes word for word (`a32ca26`). Merged 12 December.
