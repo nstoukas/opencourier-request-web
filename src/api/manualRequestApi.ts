@@ -17,6 +17,7 @@ import {
 import { EnumDeliveryEventType } from '../shared-types'
 import { notifyPartnerUnauthorized } from './partnerSessionEvents'
 import { usePolledFetch } from '../hooks/usePolledFetch'
+import { PLACEHOLDER_ITEM_NAME } from '../modules/manual-request/utils/orderItems'
 import { SERVER_DATE_HEADER, noteServerDate } from '../utils/serverClock'
 import type { Language } from '../i18n/language'
 import { NO_ANSWER_CODE, REQUEST_TIMEOUT_CODE, TOO_MANY_REQUESTS_CODE } from '../i18n/serverText'
@@ -236,7 +237,7 @@ function mapDeliveryInputForPartner(input: ManualRequestDeliveryInput) {
     dropoffPhoneNumber: input.dropoffPhoneNumber,
     orderItems: input.orderItems ?? [
       {
-        name: input.packageDescription || 'Package',
+        name: input.packageDescription || PLACEHOLDER_ITEM_NAME,
         quantity: 1,
         size: input.packageSize || 'SMALL',
       },

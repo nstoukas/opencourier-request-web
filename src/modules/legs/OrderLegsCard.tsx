@@ -6,6 +6,7 @@ import { HistoryItem, absentLegNumbers, legLabel, legsToCancel } from '../manual
 import { useFormat } from '../../i18n/useFormat'
 import { ReadyControls } from '../ready/ReadyControls'
 import { CancelOrderLegsDialog } from './CancelOrderLegsDialog'
+import { CancelOutcome } from '../cancel/CancelOutcome'
 import { LEFT_UNSPLIT_TEXT, SPLIT_CHARGE_NOTE, splitOutcomeLine } from './splitOutcome'
 import { orderCodeOf } from '../../utils/orderCode'
 
@@ -75,6 +76,8 @@ export function OrderLegsCard({
                   {t(LEFT_UNSPLIT_TEXT)}
                 </span>
               ) : null}
+              {/* Row 243: a cancelled leg says who asked, and its own charge if it had one. */}
+              <CancelOutcome delivery={leg} className="basis-full space-y-1" />
             </li>
           ))}
           {missing.map((legNumber) => (

@@ -211,6 +211,21 @@ export interface PartnerDeliveryDto {
   // (the order was cancelled for the restaurant to send again). Null or absent otherwise, or from an
   // older server.
   splitOutcome?: 'SPLIT' | 'LEFT' | null
+  // Row 243 (spec 0015, AC-5): who asked for the cancel, from which status, and when. All null when the order was
+  // never cancelled, and absent from a server older than row 243, hence optional.
+  cancelledBy?: 'RESTAURANT' | 'CUSTOMER' | 'COOP' | null
+  cancelledFromStatus?: string | null
+  cancelledAt?: string | null
+  // Row 243 (spec 0015, AC-6): what this restaurant was charged for the cancel, the amount in cents. Null when it was
+  // not charged; absent from an older server.
+  partnerCharge?: PartnerDeliveryChargeDto | null
+}
+
+// Row 243: the backend's `DeliveryPartnerChargeDto`. `reason` is CANCELLATION today (the backend reads only that).
+export interface PartnerDeliveryChargeDto {
+  amount: number
+  currencyCode: string
+  reason: string
 }
 
 // Spec 0046 (AC-3, AC-6): GET /deliveries/:id/order-legs, the legs of one order and the ones never sent.

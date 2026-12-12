@@ -25,6 +25,7 @@ import { serverMessage } from '../../../i18n/serverText'
 import { keyMessage, showMessage, textMessage, type ShownMessage } from '../../../i18n/shownMessage'
 import { PageHeader } from '../../../modules/portal/components/PortalFrame'
 import { CancelDeliveryDialog } from '../../../modules/cancel/CancelDeliveryDialog'
+import { CancelOutcome } from '../../../modules/cancel/CancelOutcome'
 import { EditDeliveryDialog } from '../../../modules/edit/EditDeliveryDialog'
 import { OrderLegsCard } from '../../../modules/legs/OrderLegsCard'
 import { groupHistory } from '../../../modules/manual-request/utils/legs'
@@ -158,6 +159,8 @@ export default function DeliveriesPage() {
                             </>
                           ) : null
                         })()}
+                        {/* Row 243 (test round F9): who asked for the cancel, and any charge with its reason. */}
+                        <CancelOutcome delivery={delivery} className="space-y-1" />
                       </div>
                       <StatusBadge status={delivery.status} />
                     </div>

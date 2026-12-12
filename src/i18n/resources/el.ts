@@ -171,6 +171,7 @@ export const el: Translations = {
     addAnother: 'Προσθήκη άλλου είδους',
     kindOf: 'Είδος: {{name}}',
     itemNumber: 'είδος {{number}}',
+    noneListed: 'Δεν δόθηκαν είδη',
   },
   bar: {
     getPrice: 'Λήψη τιμής',
@@ -282,6 +283,13 @@ export const el: Translations = {
     whoWants: 'Ποιος θέλει την ακύρωση;',
     keepIt: 'Να μείνει',
     confirm: 'Ακύρωση διανομής',
+  },
+  cancelOutcome: {
+    byRestaurant: 'Ακυρώθηκε με αίτημα του καταστήματός σας',
+    byCustomer: 'Ακυρώθηκε με αίτημα του πελάτη',
+    byCoop: 'Ακυρώθηκε από τον συντονισμό του συνεταιρισμού',
+    chargedForCancel: 'Χρέωση στο κατάστημά σας: {{amount}}, γιατί την είχε ήδη αποδεχτεί διανομέας',
+    charged: 'Χρέωση στο κατάστημά σας: {{amount}}',
   },
   cancelLegs: {
     cancelled: 'Ακυρώθηκε',

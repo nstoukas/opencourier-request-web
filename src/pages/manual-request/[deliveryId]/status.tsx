@@ -42,6 +42,8 @@ import { noteChangedSinceSent, restaurantNoteOf } from '../../../modules/manual-
 import { restaurantErrorText } from '../../../utils/restaurantError'
 import { PageHeader } from '../../../modules/portal/components/PortalFrame'
 import { CancelDeliveryDialog } from '../../../modules/cancel/CancelDeliveryDialog'
+import { CancelOutcome } from '../../../modules/cancel/CancelOutcome'
+import { isPlaceholderOnly } from '../../../modules/manual-request/utils/orderItems'
 
 const TERMINAL_STATUSES = new Set(['DROPPED_OFF', 'CANCELED', 'FAILED'])
 
@@ -89,6 +91,9 @@ function PartnerDeliveryDetails({
   const format = useFormat()
   const tips = data.tips ?? 0
   const orderItems = data.orderItems ?? []
+  // Row 243 (test round F9): an order sent with no items carries the API's English placeholder; it reads as "No items
+  // listed" in the reader's language, keeping the size.
+  const noItemsListed = isPlaceholderOnly(orderItems)
   const dropoffNote = data.dropoff
     ? restaurantNoteOf(data.dropoff.dropoffNotes, data.dropoff.dropoffFloor, data.dropoff.dropoffDoorbell).trim()
     : ''
@@ -250,8 +255,8 @@ function PartnerDeliveryDetails({
             <ul className="divide-y rounded-md border text-sm">
               {orderItems.map((item, i) => (
                 <li key={`${item.name}-${i}`} className="flex flex-wrap justify-between gap-2 px-3 py-2">
-                  <span className="font-medium">
-                    {item.name}
+                  <span className={noItemsListed ? 'text-muted-foreground' : 'font-medium'}>
+                    {noItemsListed ? t('items.noneListed') : item.name}
                     {/* Spec 0028: the restaurant's mark, so it sees what the rider will see first. */}
                     {item.kind === 'DRINK' || item.kind === 'SIDE' ? (
                       <span className="ml-2 rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">
@@ -260,8 +265,10 @@ function PartnerDeliveryDetails({
                     ) : null}
                   </span>
                   <span className="text-muted-foreground">
-                    ×{item.quantity}
-                    {item.size ? ` · ${SIZE_KEYS[item.size] ? t(SIZE_KEYS[item.size]) : item.size}` : ''}
+                    {noItemsListed ? '' : `×${item.quantity}`}
+                    {item.size
+                      ? `${noItemsListed ? '' : ' · '}${SIZE_KEYS[item.size] ? t(SIZE_KEYS[item.size]) : item.size}`
+                      : ''}
                   </span>
                 </li>
               ))}
@@ -473,6 +480,8 @@ export default function ManualRequestStatusPage() {
                 {t(splitNoteKey)}
               </p>
             ) : null}
+            {/* Row 243 (test round F9): who asked for the cancel, and any charge with its reason. */}
+            {partnerData ? <CancelOutcome delivery={partnerData} className="space-y-1" /> : null}
             {data && partnerMode ? (
               <PartnerDeliveryDetails
                 data={data as PartnerDeliveryDto}

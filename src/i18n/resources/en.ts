@@ -181,6 +181,7 @@ export const en = {
     addAnother: 'Add another item',
     kindOf: 'Kind of {{name}}',
     itemNumber: 'item {{number}}',
+    noneListed: 'No items listed',
   },
   // The order form's fixed bar: the price and the one button.
   bar: {
@@ -302,6 +303,14 @@ export const en = {
     whoWants: 'Who wants to cancel?',
     keepIt: 'Keep it',
     confirm: 'Cancel delivery',
+  },
+  // Row 243 (test round F9): who asked for a cancel, and what the restaurant was charged for it (spec 0015).
+  cancelOutcome: {
+    byRestaurant: "Cancelled at your restaurant's request",
+    byCustomer: "Cancelled at the customer's request",
+    byCoop: "Cancelled by the co-op's dispatch",
+    chargedForCancel: 'Charged to your restaurant: {{amount}}, as a rider had already accepted it',
+    charged: 'Charged to your restaurant: {{amount}}',
   },
   cancelLegs: {
     cancelled: 'Cancelled',

@@ -17,6 +17,7 @@ import { serverMessage } from '../../i18n/serverText'
 import { usePolledFetch } from '../../hooks/usePolledFetch'
 import { CancelOrderLegsDialog } from './CancelOrderLegsDialog'
 import { orderCodeOf } from '../../utils/orderCode'
+import { CancelOutcome } from '../cancel/CancelOutcome'
 
 // Row 140 review: a real business name for the new leg, else empty. Before row 140 this app copied the
 // customer's name into the business name, so a value equal to the customer's name is that copy.
@@ -114,6 +115,8 @@ export function OrderLegsSection({ deliveryId, version, onChanged, onLegs }: Pro
                 {t('orderLegs.view')}
               </Link>
             )}
+            {/* Row 243: another cancelled leg says who asked, and its own charge (this page's leg says it above). */}
+            {leg.id === deliveryId ? null : <CancelOutcome delivery={leg} className="basis-full space-y-1" />}
           </li>
         ))}
       </ul>
