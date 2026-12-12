@@ -18,11 +18,30 @@ import {
   listSavedCustomers,
 } from '../../../api/savedCustomersApi'
 import type { SavedCustomer } from '../types'
-import { FLOOR_MAX, DOORBELL_MAX } from '../../manual-request/utils/orderForm'
+import { FLOOR_MAX, DOORBELL_MAX, VOLOS_CENTRE } from '../../manual-request/utils/orderForm'
 import { createI18n } from '../../../i18n/createI18n'
-import { TOO_MANY_REQUESTS_CODE } from '../../../i18n/serverText'
+import { NO_ANSWER_CODE, TOO_MANY_REQUESTS_CODE } from '../../../i18n/serverText'
+import { onPartnerUnauthorized } from '../../../api/partnerSessionEvents'
 
 const t = createI18n('en').t
+const actualGeocode = jest.requireActual('../../manual-request/utils/geocode')
+
+function okAddressSearch(results: unknown) {
+  return {
+    ok: true,
+    status: 200,
+    text: () => Promise.resolve(JSON.stringify({ error: false, result: results })),
+  }
+}
+
+function errorAddressSearch(status: number, body: unknown) {
+  return {
+    ok: false,
+    status,
+    statusText: '',
+    json: () => Promise.resolve(body),
+  }
+}
 
 // Mock geocode utilities
 jest.mock('../../manual-request/utils/geocode', () => {
@@ -565,10 +584,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
     })
 
     it('AC-1, AC-2, AC-7, AC-9 & review Minor 5: kept typed number shows the line, dialog Clear keeps the pin and the line, confirm clears it, and Save sends the numbered addressLine1 and composed formattedAddress', async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve([numberlessResult]),
-      })
+      global.fetch = jest.fn().mockResolvedValue(okAddressSearch([numberlessResult]))
       ;(addSavedCustomer as jest.Mock).mockResolvedValue({ ...existingCustomer, id: 'cust-71' })
 
       render(
@@ -620,10 +636,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
     })
 
     it('AC-6: repeat pick of the same result after adding a number keeps the pin in CustomerDialog', async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve([numberlessResult]),
-      })
+      global.fetch = jest.fn().mockResolvedValue(okAddressSearch([numberlessResult]))
 
       render(
         <CustomerDialog
@@ -657,10 +670,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
     })
 
     it('AC-2: moving the pin clears NUMBER_NOT_ON_MAP (but not ADDRESS_NOT_FOUND_ON_MAP), and a new numbered pick clears it', async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve([numberlessResult]),
-      })
+      global.fetch = jest.fn().mockResolvedValue(okAddressSearch([numberlessResult]))
 
       render(
         <CustomerDialog
@@ -688,10 +698,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
       fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ }))
       expect(await screen.findByText("The number isn't on the map. Check the pin.")).toBeInTheDocument()
 
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve([numberedResult]),
-      })
+      global.fetch = jest.fn().mockResolvedValue(okAddressSearch([numberedResult]))
       fireEvent.change(searchInput, { target: { value: 'Ιάσονος 18' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
       fireEvent.click(await screen.findByRole('button', { name: /Ιάσονος 18, Βόλος/ }))
@@ -733,6 +740,125 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
 
       expect(await screen.findByText("The number isn't on the map. Check the pin.")).toBeInTheDocument()
       expect(screen.getByLabelText(/Street address or PO Box/i)).toHaveValue('Κουμουνδούρου 20')
+    })
+  })
+
+  describe('Spec 0073: own address service in CustomerDialog (AC-1 & AC-3)', () => {
+    const originalFetch = global.fetch
+
+    afterEach(() => {
+      global.fetch = originalFetch
+    })
+
+    it('AC-1 & AC-3: search calls /api/partner-proxy/address-search with limit=10 and on 503 shows the unavailable line only (no Type it path)', async () => {
+      const fetchMock = jest.fn().mockResolvedValue(
+        errorAddressSearch(503, {
+          error: true,
+          result: [{ message: "Search isn't answering.", code: 'ADDRESS_SEARCH_UNAVAILABLE', statusCode: 503 }],
+        }),
+      )
+      global.fetch = fetchMock
+
+      render(
+        <CustomerDialog
+          customer={null}
+          onClose={onCloseMock}
+          onSaved={onSavedMock}
+          onGone={onGoneMock}
+        />,
+      )
+
+      fireEvent.change(screen.getByPlaceholderText('Search address to auto-fill'), {
+        target: { value: 'Κουμουνδούρου & Ιάσονος' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+
+      expect(
+        await screen.findByText("Search isn't answering. Type the address and place the pin."),
+      ).toBeInTheDocument()
+      // Saved customer dialog has no "Can't find it? Type it" path; its compact typed fields stay visible.
+      expect(screen.queryByRole('button', { name: "Can't find it? Type it" })).not.toBeInTheDocument()
+      expect(screen.getByLabelText(/Street address or PO Box/i)).toBeInTheDocument()
+
+      const calledUrl = fetchMock.mock.calls[0][0] as string
+      const parsed = new URL(calledUrl, 'http://localhost:3090')
+      expect(parsed.pathname).toBe('/api/partner-proxy/address-search')
+      expect(parsed.searchParams.get('q')).toBe('Κουμουνδούρου & Ιάσονος')
+      expect(parsed.searchParams.get('limit')).toBe('10')
+    })
+
+    it('AC-1 & AC-3: Show on map calls lookUpPinForAddress with 2 args (no near), requests limit=1, and maps 503/502/timeout/400, 429, and 401', async () => {
+      // Delegate to the real lookUpPinForAddress so the dialog exercises the full proxy fetch + failure mapping.
+      ;(lookUpPinForAddress as jest.Mock).mockImplementation((...args) => actualGeocode.lookUpPinForAddress(...args))
+
+      const abortErr = new Error('The operation was aborted')
+      abortErr.name = 'AbortError'
+
+      const fetchMock = jest
+        .fn()
+        .mockResolvedValueOnce(
+          errorAddressSearch(503, {
+            error: true,
+            result: [{ message: "Search isn't answering.", code: 'ADDRESS_SEARCH_UNAVAILABLE', statusCode: 503 }],
+          }),
+        )
+        .mockResolvedValueOnce(
+          errorAddressSearch(502, { message: 'Backend unreachable.', code: NO_ANSWER_CODE }),
+        )
+        .mockRejectedValueOnce(abortErr)
+        .mockResolvedValueOnce(
+          errorAddressSearch(400, { error: true, result: [{ message: 'q too long', statusCode: 400 }] }),
+        )
+        .mockResolvedValueOnce(errorAddressSearch(429, { message: 'Too Many Requests' }))
+        .mockResolvedValueOnce(errorAddressSearch(401, { message: 'Unauthorized' }))
+      global.fetch = fetchMock
+
+      render(
+        <CustomerDialog
+          customer={null}
+          onClose={onCloseMock}
+          onSaved={onSavedMock}
+          onGone={onGoneMock}
+        />,
+      )
+
+      fireEvent.change(screen.getByLabelText(/Street address or PO Box/i), { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.change(screen.getByLabelText(/^City$/i), { target: { value: 'Βόλος' } })
+
+      // 503, 502, timeout, 400 all show the unavailable line and keep no map open.
+      for (let i = 0; i < 4; i += 1) {
+        fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
+        await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(i + 1))
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Show on map' })).toBeEnabled())
+        expect(await screen.findByRole('alert')).toHaveTextContent(
+          "Search isn't answering. Type the address and place the pin.",
+        )
+        expect(screen.queryByTestId('mock-pin-map-canvas')).not.toBeInTheDocument()
+      }
+
+      // Check the 2-argument call shape (no near) and limit=1 on the wire.
+      expect(lookUpPinForAddress).toHaveBeenCalledWith(expect.any(Object), VOLOS_CENTRE)
+      const firstUrl = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost:3090')
+      expect(firstUrl.pathname).toBe('/api/partner-proxy/address-search')
+      expect(firstUrl.searchParams.get('limit')).toBe('1')
+
+      // 429 shows too many requests.
+      fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(5))
+      await waitFor(() =>
+        expect(screen.getByRole('alert')).toHaveTextContent('Too many requests. Wait a minute and try again.'),
+      )
+
+      // 401 shows no alert in the pin area and notifies session check.
+      const listener = jest.fn()
+      const unsubscribe = onPartnerUnauthorized(listener)
+      try {
+        fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
+        await waitFor(() => expect(listener).toHaveBeenCalledTimes(1))
+        await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+      } finally {
+        unsubscribe()
+      }
     })
   })
 })

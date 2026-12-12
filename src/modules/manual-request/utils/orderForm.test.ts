@@ -10,7 +10,6 @@ import {
   restaurantNoteOf,
   noteChangedSinceSent,
   isPinConfirmed,
-  nearbyViewbox,
   isQuoteExpired,
   isQuoteFailure,
   ORDER_TOTAL_MAX,
@@ -387,14 +386,6 @@ describe('orderForm pure utilities (spec 0006 & 0016)', () => {
       for (const value of [-1, 91, 120, 12.5, 0.1, Number.NaN, Number.POSITIVE_INFINITY]) {
         expect(isReadyInMinutes(value)).toBe(false)
       }
-    })
-  })
-
-  describe('nearbyViewbox (AC-10)', () => {
-    it('creates a ~15 km viewbox string (left, top, right, bottom) formatted to 5 decimals', () => {
-      const point = { latitude: 39.3628, longitude: 22.9435 }
-      const viewbox = nearbyViewbox(point)
-      expect(viewbox).toBe('22.76350,39.50280,23.12350,39.22280')
     })
   })
 

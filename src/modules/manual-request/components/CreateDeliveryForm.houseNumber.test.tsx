@@ -31,6 +31,7 @@ jest.mock('./PinMapCanvas', () => ({
 }))
 
 jest.mock('../../../api/manualRequestApi', () => ({
+  ...jest.requireActual('../../../api/manualRequestApi'),
   usePartnerProfileQuery: jest.fn(),
   useCreateManualRequestQuoteMutation: jest.fn(),
   useConfirmManualRequestDeliveryMutation: jest.fn(),
@@ -111,17 +112,21 @@ describe('CreateDeliveryForm — addresses keep their house number (spec 0071)',
   const mockNavigator = { goToManualRequestStatus: jest.fn() }
   const originalFetch = global.fetch
 
-  function mockNominatim(results: any[]) {
+  function mockAddressSearch(results: any[]) {
     global.fetch = jest.fn().mockImplementation((url: string) => {
       if (typeof url === 'string' && url.includes('partner-metadata')) {
         return Promise.resolve({ ok: true, json: () => Promise.resolve({ savedCustomerRetentionMonths: 12 }) })
       }
-      return Promise.resolve({ ok: true, json: () => Promise.resolve(results) })
+      return Promise.resolve({
+        ok: true,
+        status: 200,
+        text: () => Promise.resolve(JSON.stringify({ error: false, result: results })),
+      })
     })
   }
 
   async function searchAndPickNumberless(queryText = 'Κουμουνδούρου 20') {
-    mockNominatim([numberlessVolosResult])
+    mockAddressSearch([numberlessVolosResult])
     const searchInput = screen.getByPlaceholderText('e.g. Iasonos 12')
     fireEvent.change(searchInput, { target: { value: queryText } })
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
@@ -155,7 +160,7 @@ describe('CreateDeliveryForm — addresses keep their house number (spec 0071)',
       createdAt: new Date().toISOString(),
     })
     mockConfirmDelivery.mockResolvedValue({ id: 'del-71', status: 'WAITING_FOR_ACCEPT' })
-    mockNominatim([numberlessVolosResult])
+    mockAddressSearch([numberlessVolosResult])
   })
 
   afterEach(() => {
@@ -277,7 +282,7 @@ describe('CreateDeliveryForm — addresses keep their house number (spec 0071)',
 
     // Now check the not-found message via the Type it path: moving the map must NOT erase ADDRESS_NOT_FOUND_ON_MAP
     fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
-    mockNominatim([])
+    mockAddressSearch([])
     fireEvent.click(screen.getByRole('button', { name: "Can't find it? Type it" }))
     fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Άγνωστη Οδός 9' } })
     fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
@@ -294,7 +299,7 @@ describe('CreateDeliveryForm — addresses keep their house number (spec 0071)',
     expect(await screen.findByText("The number isn't on the map. Check the pin.")).toBeInTheDocument()
 
     // New pick that has its own house_number clears the line
-    mockNominatim([numberedVolosResult])
+    mockAddressSearch([numberedVolosResult])
     fireEvent.change(searchInput, { target: { value: 'Ιάσονος 18' } })
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
     fireEvent.click(await screen.findByRole('button', { name: /Ιάσονος 18, Βόλος/ }))
@@ -356,7 +361,7 @@ describe('CreateDeliveryForm — addresses keep their house number (spec 0071)',
   })
 
   it('AC-2: "Type it" + Show on map keeps the typed house number and shows the check-the-pin line when the map result has no number', async () => {
-    mockNominatim([numberlessVolosResult])
+    mockAddressSearch([numberlessVolosResult])
     render(<CreateDeliveryForm />)
 
     fireEvent.click(screen.getByRole('button', { name: "Can't find it? Type it" }))

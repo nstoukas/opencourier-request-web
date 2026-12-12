@@ -4,17 +4,38 @@ import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import { useForm, FormProvider } from 'react-hook-form'
 import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../../../i18n/createI18n'
+import { NO_ANSWER_CODE } from '../../../i18n/serverText'
+import { onPartnerUnauthorized } from '../../../api/partnerSessionEvents'
 import { AddressSection } from './AddressSection'
 import { addressPinKey } from '../utils/geocode'
-import { GeoPoint } from '../utils/orderForm'
+
+// Helper matching the partner proxy + backend { result } envelope that manualRequestFetch reads.
+function okSearchResponse(results: unknown) {
+  return {
+    ok: true,
+    status: 200,
+    text: () => Promise.resolve(JSON.stringify({ error: false, result: results })),
+  }
+}
+
+// Helper matching a backend or proxy error response read by manualRequestFetch.
+function errorSearchResponse(status: number, body: unknown, statusText = '') {
+  return {
+    ok: false,
+    status,
+    statusText,
+    json: () => Promise.resolve(body),
+  }
+}
 
 describe('AddressSection (/src/modules/manual-request/components/AddressSection.tsx)', () => {
+  const originalFetch = global.fetch
+
   function AddressSectionWrapper({
     prefix = 'dropoff',
     label = 'Dropoff Address',
     compact = false,
     initialQuery = '',
-    near,
     defaultTown = '',
     onPick,
     onFormReady,
@@ -23,7 +44,6 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
     label?: string
     compact?: boolean
     initialQuery?: string
-    near?: GeoPoint
     defaultTown?: string
     onPick?: (pick: { pinKey: string; numberFromTyping: boolean }) => void
     onFormReady?: (methods: any) => void
@@ -56,7 +76,6 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
           label={label}
           compact={compact}
           initialQuery={initialQuery}
-          near={near}
           defaultTown={defaultTown}
           onPick={onPick}
         />
@@ -66,6 +85,10 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
 
   beforeEach(() => {
     jest.resetAllMocks()
+  })
+
+  afterEach(() => {
+    global.fetch = originalFetch
   })
 
   describe('orderForm mode (compact=false)', () => {
@@ -99,19 +122,17 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
     })
 
     it('AC-10: picking a search result fills the street in Greek order (name then number: "Iasonos 12")', async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: () =>
-          Promise.resolve([
-            {
-              place_id: 1234,
-              display_name: 'Iasonos 12, Volos 38221, Greece',
-              lat: '39.362',
-              lon: '22.945',
-              address: { road: 'Iasonos', house_number: '12', city: 'Volos', postcode: '38221', country_code: 'gr' },
-            },
-          ]),
-      })
+      global.fetch = jest.fn().mockResolvedValue(
+        okSearchResponse([
+          {
+            place_id: 1234,
+            display_name: 'Iasonos 12, Volos 38221, Greece',
+            lat: '39.362',
+            lon: '22.945',
+            address: { road: 'Iasonos', house_number: '12', city: 'Volos', postcode: '38221', country_code: 'gr' },
+          },
+        ]),
+      )
 
       let formMethods: any
       render(<AddressSectionWrapper onFormReady={(m) => (formMethods = m)} />)
@@ -138,19 +159,17 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
     })
 
     it('Clear search empties street, formattedAddress, zipCode, and map coordinates (0, 0), and keeps city', async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: () =>
-          Promise.resolve([
-            {
-              place_id: 1234,
-              display_name: 'Iasonos 12, Volos 38221, Greece',
-              lat: '39.362',
-              lon: '22.945',
-              address: { road: 'Iasonos', house_number: '12', city: 'Volos', postcode: '38221', country_code: 'gr' },
-            },
-          ]),
-      })
+      global.fetch = jest.fn().mockResolvedValue(
+        okSearchResponse([
+          {
+            place_id: 1234,
+            display_name: 'Iasonos 12, Volos 38221, Greece',
+            lat: '39.362',
+            lon: '22.945',
+            address: { road: 'Iasonos', house_number: '12', city: 'Volos', postcode: '38221', country_code: 'gr' },
+          },
+        ]),
+      )
 
       let formMethods: any
       render(<AddressSectionWrapper onFormReady={(m) => (formMethods = m)} />)
@@ -202,43 +221,6 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       expect(townInput).toBeInTheDocument()
       expect(townInput).toHaveValue('Volos')
       expect(formMethods.getValues('dropoffAddress.city')).toBe('Volos')
-    })
-
-    it('AC-10: search sends viewbox around pickup point and does not send bounded', async () => {
-      const fetchMock = jest.fn().mockResolvedValue({
-        json: () => Promise.resolve([]),
-      })
-      global.fetch = fetchMock
-
-      const nearPoint = { latitude: 39.3628, longitude: 22.9435 }
-      render(<AddressSectionWrapper near={nearPoint} />)
-
-      const searchInput = screen.getByPlaceholderText('e.g. Iasonos 12')
-      fireEvent.change(searchInput, { target: { value: 'Iasonos' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-
-      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-      const url = fetchMock.mock.calls[0][0] as string
-
-      expect(url).toContain('viewbox=')
-      // ~15 km box around 39.3628, 22.9435: minLon, maxLat, maxLon, minLat
-      expect(url).toContain('22.76350,39.50280,23.12350,39.22280')
-      expect(url).not.toContain('bounded=')
-    })
-
-    it('AC-10: search timeout displays exact message "Search did not answer. Try again, or type the address."', async () => {
-      const timeoutError = new Error('The operation was aborted due to timeout')
-      timeoutError.name = 'TimeoutError'
-      global.fetch = jest.fn().mockRejectedValue(timeoutError)
-
-      render(<AddressSectionWrapper />)
-
-      const searchInput = screen.getByPlaceholderText('e.g. Iasonos 12')
-      fireEvent.change(searchInput, { target: { value: 'Timeout Street' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-
-      const errorText = await screen.findByText('Search did not answer. Try again, or type the address.')
-      expect(errorText).toBeInTheDocument()
     })
 
     it('AC-10 & AC-13: street validation error displays message and automatically opens typed fields', async () => {
@@ -295,6 +277,165 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
     })
   })
 
+  describe('Spec 0073: own address service via partner proxy (AC-1 & AC-3)', () => {
+    it('AC-1: calls /api/partner-proxy/address-search with encoded q (Greek, spaces, &) and limit=10, never an outside host', async () => {
+      const fetchMock = jest.fn().mockResolvedValue(okSearchResponse([]))
+      global.fetch = fetchMock
+
+      render(<AddressSectionWrapper />)
+
+      fireEvent.change(screen.getByPlaceholderText('e.g. Iasonos 12'), {
+        target: { value: 'Κουμουνδούρου & Ιάσονος 20' },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+
+      // Empty answer shows existing address.noResults and keeps typed fields closed.
+      expect(await screen.findByText('No results found. Try a more specific address.')).toBeInTheDocument()
+      expect(screen.queryByLabelText(/Street and number/i)).not.toBeInTheDocument()
+
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      const [calledUrl, init] = fetchMock.mock.calls[0] as [string, RequestInit]
+      expect(calledUrl.startsWith('/api/partner-proxy/address-search?')).toBe(true)
+      expect(calledUrl).not.toMatch(/^https?:\/\//i)
+      const parsed = new URL(calledUrl, 'http://localhost:3090')
+      expect(parsed.pathname).toBe('/api/partner-proxy/address-search')
+      expect(parsed.searchParams.get('q')).toBe('Κουμουνδούρου & Ιάσονος 20')
+      expect(parsed.searchParams.get('limit')).toBe('10')
+      expect(parsed.searchParams.has('viewbox')).toBe(false)
+      expect(init.credentials).toBe('same-origin')
+    })
+
+    it('AC-3 (order form): 503 ADDRESS_SEARCH_UNAVAILABLE shows the unavailable line (EN and EL) and opens typed fields at once', async () => {
+      global.fetch = jest.fn().mockResolvedValue(
+        errorSearchResponse(503, {
+          error: true,
+          result: [{ message: "Search isn't answering.", code: 'ADDRESS_SEARCH_UNAVAILABLE', statusCode: 503 }],
+        }),
+      )
+
+      const { unmount } = render(<AddressSectionWrapper defaultTown="Volos" />)
+
+      expect(screen.queryByLabelText(/Street and number/i)).not.toBeInTheDocument()
+
+      fireEvent.change(screen.getByPlaceholderText('e.g. Iasonos 12'), { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+
+      expect(
+        await screen.findByText("Search isn't answering. Type the address and place the pin."),
+      ).toBeInTheDocument()
+      expect(screen.getByLabelText(/Street and number/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/Town/i)).toHaveValue('Volos')
+
+      unmount()
+
+      // Greek portal wording
+      const elI18n = createI18n('el')
+      render(
+        <I18nextProvider i18n={elI18n}>
+          <AddressSectionWrapper defaultTown="Βόλος" />
+        </I18nextProvider>,
+      )
+
+      fireEvent.change(screen.getByPlaceholderText('π.χ. Ιάσονος 12'), { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Αναζήτηση' }))
+
+      expect(
+        await screen.findByText('Η αναζήτηση δεν απαντά. Γράψτε τη διεύθυνση και βάλτε την καρφίτσα.'),
+      ).toBeInTheDocument()
+      expect(screen.getByLabelText(/Οδός και αριθμός/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/Πόλη/i)).toHaveValue('Βόλος')
+    })
+
+    it('AC-3 (order form): proxy 502 no answer, helper timeout (AbortError), 400, and unexpected errors each show the unavailable line and open typed fields', async () => {
+      const abortErr = new Error('The operation was aborted')
+      abortErr.name = 'AbortError'
+
+      const failures: Array<{ name: string; setup: () => void }> = [
+        {
+          name: 'proxy 502 with NO_ANSWER',
+          setup: () => {
+            global.fetch = jest.fn().mockResolvedValue(
+              errorSearchResponse(502, { message: 'Backend unreachable.', code: NO_ANSWER_CODE }),
+            )
+          },
+        },
+        {
+          name: 'request helper timeout (AbortError)',
+          setup: () => {
+            global.fetch = jest.fn().mockRejectedValue(abortErr)
+          },
+        },
+        {
+          name: '400 refused query',
+          setup: () => {
+            global.fetch = jest.fn().mockResolvedValue(
+              errorSearchResponse(400, { error: true, result: [{ message: 'q too long', statusCode: 400 }] }),
+            )
+          },
+        },
+        {
+          name: 'unexpected 500 error',
+          setup: () => {
+            global.fetch = jest.fn().mockResolvedValue(errorSearchResponse(500, { message: 'Internal server error' }))
+          },
+        },
+      ]
+
+      for (const scenario of failures) {
+        scenario.setup()
+        const { unmount } = render(<AddressSectionWrapper defaultTown="Volos" />)
+
+        fireEvent.change(screen.getByPlaceholderText('e.g. Iasonos 12'), { target: { value: 'Ιάσονος 12' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+
+        expect(
+          await screen.findByText("Search isn't answering. Type the address and place the pin."),
+        ).toBeInTheDocument()
+        expect(screen.getByLabelText(/Street and number/i)).toBeInTheDocument()
+        expect(screen.getByLabelText(/Town/i)).toHaveValue('Volos')
+        unmount()
+      }
+    })
+
+    it('AC-3 (order form): 429 shows the too many requests sentence, renders no results, and leaves typed fields closed', async () => {
+      global.fetch = jest.fn().mockResolvedValue(
+        errorSearchResponse(429, { message: 'ThrottlerException: Too Many Requests' }),
+      )
+
+      const { container } = render(<AddressSectionWrapper defaultTown="Volos" />)
+
+      fireEvent.change(screen.getByPlaceholderText('e.g. Iasonos 12'), { target: { value: 'Rate Limited Street' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+
+      expect(await screen.findByText('Too many requests. Wait a minute and try again.')).toBeInTheDocument()
+      expect(container.querySelector('ul')).not.toBeInTheDocument()
+      // Typed fields stay closed on 429; the "Can't find it? Type it" link stays in place.
+      expect(screen.queryByLabelText(/Street and number/i)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: "Can't find it? Type it" })).toBeInTheDocument()
+    })
+
+    it('AC-3 (order form): 401 shows nothing in the section, leaves typed fields closed, and triggers session check', async () => {
+      const listener = jest.fn()
+      const unsubscribe = onPartnerUnauthorized(listener)
+      global.fetch = jest.fn().mockResolvedValue(errorSearchResponse(401, { message: 'Unauthorized' }))
+
+      try {
+        const { container } = render(<AddressSectionWrapper defaultTown="Volos" />)
+
+        fireEvent.change(screen.getByPlaceholderText('e.g. Iasonos 12'), { target: { value: 'Ιάσονος 12' } })
+        fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+
+        await waitFor(() => expect(listener).toHaveBeenCalledTimes(1))
+        expect(screen.queryByText(/Search isn't answering/i)).not.toBeInTheDocument()
+        expect(screen.queryByText(/Too many requests/i)).not.toBeInTheDocument()
+        expect(container.querySelector('p.text-destructive')).not.toBeInTheDocument()
+        expect(screen.queryByLabelText(/Street and number/i)).not.toBeInTheDocument()
+      } finally {
+        unsubscribe()
+      }
+    })
+  })
+
   describe('compact mode (compact=true, for Customers dialog)', () => {
     it('does not render "Floor and doorbell" (moved to CustomerDialog in spec 0016), renders Street, City and Zip', () => {
       render(<AddressSectionWrapper compact={true} />)
@@ -317,19 +458,17 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
     })
 
     it('renders search results in the page flow (relative, not absolute)', async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: () =>
-          Promise.resolve([
-            {
-              place_id: 1234,
-              display_name: 'Iasonos 45, Volos, GR',
-              lat: '39.362',
-              lon: '22.945',
-              address: { road: 'Iasonos', house_number: '45', city: 'Volos' },
-            },
-          ]),
-      })
+      global.fetch = jest.fn().mockResolvedValue(
+        okSearchResponse([
+          {
+            place_id: 1234,
+            display_name: 'Iasonos 45, Volos, GR',
+            lat: '39.362',
+            lon: '22.945',
+            address: { road: 'Iasonos', house_number: '45', city: 'Volos' },
+          },
+        ]),
+      )
 
       const { container } = render(<AddressSectionWrapper compact={true} initialQuery="Iasonos 45" />)
 
@@ -343,41 +482,69 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       expect(resultsList).not.toHaveClass('absolute')
     })
 
-    it('Search refusal: HTTP non-ok (e.g. 429) shows "Search failed. Check your connection and try again." and no results', async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: false,
-        status: 429,
-        json: () => Promise.resolve({ error: 'x' }),
+    it('AC-3 (compact): 503 ADDRESS_SEARCH_UNAVAILABLE shows the unavailable line only and does NOT run openTyping', async () => {
+      global.fetch = jest.fn().mockResolvedValue(
+        errorSearchResponse(503, {
+          error: true,
+          result: [{ message: "Search isn't answering.", code: 'ADDRESS_SEARCH_UNAVAILABLE', statusCode: 503 }],
+        }),
+      )
+
+      // Passing defaultTown proves openTyping is NOT invoked in compact mode (openTyping would fill city with defaultTown).
+      let formMethods: any
+      render(<AddressSectionWrapper compact={true} defaultTown="Volos" onFormReady={(m) => (formMethods = m)} />)
+
+      fireEvent.change(screen.getByPlaceholderText('Search address to auto-fill'), {
+        target: { value: 'Κουμουνδούρου 20' },
       })
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      const { container } = render(<AddressSectionWrapper />)
+      expect(
+        await screen.findByText("Search isn't answering. Type the address and place the pin."),
+      ).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: "Can't find it? Type it" })).not.toBeInTheDocument()
+      expect(formMethods.getValues('dropoffAddress.city')).toBe('')
+    })
 
-      const searchInput = screen.getByPlaceholderText('e.g. Iasonos 12')
+    it('AC-3 (compact): 429 shows too many requests and 401 shows nothing in the section', async () => {
+      global.fetch = jest.fn().mockResolvedValue(
+        errorSearchResponse(429, { message: 'ThrottlerException: Too Many Requests' }),
+      )
+
+      const { container } = render(<AddressSectionWrapper compact={true} />)
+
+      const searchInput = screen.getByPlaceholderText('Search address to auto-fill')
       fireEvent.change(searchInput, { target: { value: 'Rate Limited Street' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      const errorMsg = await screen.findByText('Search failed. Check your connection and try again.')
-      expect(errorMsg).toBeInTheDocument()
+      expect(await screen.findByText('Too many requests. Wait a minute and try again.')).toBeInTheDocument()
+      expect(container.querySelector('ul')).not.toBeInTheDocument()
 
-      const resultsList = container.querySelector('ul')
-      expect(resultsList).not.toBeInTheDocument()
-      expect(screen.queryByRole('option')).not.toBeInTheDocument()
+      // Now 401: clears the section error and shows nothing
+      const listener = jest.fn()
+      const unsubscribe = onPartnerUnauthorized(listener)
+      global.fetch = jest.fn().mockResolvedValue(errorSearchResponse(401, { message: 'Unauthorized' }))
+      try {
+        fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+        await waitFor(() => expect(listener).toHaveBeenCalledTimes(1))
+        expect(container.querySelector('p.text-destructive')).not.toBeInTheDocument()
+      } finally {
+        unsubscribe()
+      }
     })
 
     it('in compact mode, Clear search empties only the box and leaves the form street and point as they were', async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: () =>
-          Promise.resolve([
-            {
-              place_id: 1234,
-              display_name: 'Iasonos 45, Volos 38221, Greece',
-              lat: '39.362',
-              lon: '22.945',
-              address: { road: 'Iasonos', house_number: '45', city: 'Volos', postcode: '38221' },
-            },
-          ]),
-      })
+      global.fetch = jest.fn().mockResolvedValue(
+        okSearchResponse([
+          {
+            place_id: 1234,
+            display_name: 'Iasonos 45, Volos 38221, Greece',
+            lat: '39.362',
+            lon: '22.945',
+            address: { road: 'Iasonos', house_number: '45', city: 'Volos', postcode: '38221' },
+          },
+        ]),
+      )
 
       let formMethods: any
       render(<AddressSectionWrapper compact={true} onFormReady={(m) => (formMethods = m)} />)
@@ -408,11 +575,8 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
   })
 
   describe('Spec 0071: addresses keep their house number (AC-1, AC-3, AC-4, AC-5, AC-7)', () => {
-    it('AC-3 & AC-4: sends Accept-Language "el,en" and limit=10 in both English and Greek portals', async () => {
-      const fetchMock = jest.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve([]),
-      })
+    it('AC-3 & AC-4 (with spec 0073 AC-1): calls the same /api/partner-proxy/address-search route with limit=10 in both English and Greek portals', async () => {
+      const fetchMock = jest.fn().mockResolvedValue(okSearchResponse([]))
       global.fetch = fetchMock
 
       // English portal
@@ -421,12 +585,10 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
       await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-      expect(fetchMock.mock.calls[0][0]).toContain('limit=10')
-      expect(fetchMock.mock.calls[0][1]).toEqual(
-        expect.objectContaining({
-          headers: expect.objectContaining({ 'Accept-Language': 'el,en' }),
-        }),
-      )
+      const enUrl = new URL(fetchMock.mock.calls[0][0] as string, 'http://localhost:3090')
+      expect(enUrl.pathname).toBe('/api/partner-proxy/address-search')
+      expect(enUrl.searchParams.get('q')).toBe('Κουμουνδούρου 20')
+      expect(enUrl.searchParams.get('limit')).toBe('10')
 
       unmount()
 
@@ -441,12 +603,10 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       fireEvent.click(screen.getByRole('button', { name: 'Αναζήτηση' }))
 
       await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2))
-      expect(fetchMock.mock.calls[1][0]).toContain('limit=10')
-      expect(fetchMock.mock.calls[1][1]).toEqual(
-        expect.objectContaining({
-          headers: expect.objectContaining({ 'Accept-Language': 'el,en' }),
-        }),
-      )
+      const elUrl = new URL(fetchMock.mock.calls[1][0] as string, 'http://localhost:3090')
+      expect(elUrl.pathname).toBe('/api/partner-proxy/address-search')
+      expect(elUrl.searchParams.get('q')).toBe('Κουμουνδούρου 20')
+      expect(elUrl.searchParams.get('limit')).toBe('10')
     })
 
     it('AC-4: collapses duplicate shown lines, caps at 5, shows muted postcode, and falls back to display_name without a road', async () => {
@@ -506,10 +666,7 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
         },
       ]
 
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: () => Promise.resolve(rawResults),
-      })
+      global.fetch = jest.fn().mockResolvedValue(okSearchResponse(rawResults))
 
       const { container } = render(<AddressSectionWrapper />)
       fireEvent.change(screen.getByPlaceholderText('e.g. Iasonos 12'), { target: { value: 'Κουμουνδούρου' } })
@@ -531,19 +688,17 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
     })
 
     it('AC-1, AC-5, AC-7: picking a no-number result keeps the typed number, composes formattedAddress, shortens the box text, and calls onPick with numberFromTyping=true', async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: () =>
-          Promise.resolve([
-            {
-              place_id: 10,
-              display_name: 'Κουμουνδούρου, Βόλος, Περιφέρεια Θεσσαλίας, 38221, Ελλάδα',
-              lat: '39.3615',
-              lon: '22.9465',
-              address: { road: 'Κουμουνδούρου', city: 'Βόλος', postcode: '38221', country_code: 'gr' },
-            },
-          ]),
-      })
+      global.fetch = jest.fn().mockResolvedValue(
+        okSearchResponse([
+          {
+            place_id: 10,
+            display_name: 'Κουμουνδούρου, Βόλος, Περιφέρεια Θεσσαλίας, 38221, Ελλάδα',
+            lat: '39.3615',
+            lon: '22.9465',
+            address: { road: 'Κουμουνδούρου', city: 'Βόλος', postcode: '38221', country_code: 'gr' },
+          },
+        ]),
+      )
 
       let formMethods: any
       const onPick = jest.fn()
@@ -569,19 +724,17 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
     })
 
     it('AC-1: reads the typed number from the box at the moment of pick ("search street, add 20, then pick")', async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: () =>
-          Promise.resolve([
-            {
-              place_id: 11,
-              display_name: 'Κουμουνδούρου, Βόλος, 38221, Ελλάδα',
-              lat: '39.3615',
-              lon: '22.9465',
-              address: { road: 'Κουμουνδούρου', city: 'Βόλος', postcode: '38221', country_code: 'gr' },
-            },
-          ]),
-      })
+      global.fetch = jest.fn().mockResolvedValue(
+        okSearchResponse([
+          {
+            place_id: 11,
+            display_name: 'Κουμουνδούρου, Βόλος, 38221, Ελλάδα',
+            lat: '39.3615',
+            lon: '22.9465',
+            address: { road: 'Κουμουνδούρου', city: 'Βόλος', postcode: '38221', country_code: 'gr' },
+          },
+        ]),
+      )
 
       let formMethods: any
       const onPick = jest.fn()
@@ -607,19 +760,17 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
     })
 
     it('AC-1: when the result has its own house_number, uses it instead of the typed one and reports numberFromTyping=false', async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: () =>
-          Promise.resolve([
-            {
-              place_id: 12,
-              display_name: 'Κουμουνδούρου 18, Βόλος, 38221, Ελλάδα',
-              lat: '39.3615',
-              lon: '22.9465',
-              address: { road: 'Κουμουνδούρου', house_number: '18', city: 'Βόλος', postcode: '38221', country_code: 'gr' },
-            },
-          ]),
-      })
+      global.fetch = jest.fn().mockResolvedValue(
+        okSearchResponse([
+          {
+            place_id: 12,
+            display_name: 'Κουμουνδούρου 18, Βόλος, 38221, Ελλάδα',
+            lat: '39.3615',
+            lon: '22.9465',
+            address: { road: 'Κουμουνδούρου', house_number: '18', city: 'Βόλος', postcode: '38221', country_code: 'gr' },
+          },
+        ]),
+      )
 
       let formMethods: any
       const onPick = jest.fn()
@@ -644,19 +795,17 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
     })
 
     it('AC-1: when the result has no road, adds no number and reports numberFromTyping=false', async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: () =>
-          Promise.resolve([
-            {
-              place_id: 13,
-              display_name: 'Πλατεία Αγίου Νικολάου, Βόλος',
-              lat: '39.360',
-              lon: '22.945',
-              address: { city: 'Βόλος', postcode: '38221', country_code: 'gr' },
-            },
-          ]),
-      })
+      global.fetch = jest.fn().mockResolvedValue(
+        okSearchResponse([
+          {
+            place_id: 13,
+            display_name: 'Πλατεία Αγίου Νικολάου, Βόλος',
+            lat: '39.360',
+            lon: '22.945',
+            address: { city: 'Βόλος', postcode: '38221', country_code: 'gr' },
+          },
+        ]),
+      )
 
       let formMethods: any
       const onPick = jest.fn()
@@ -680,19 +829,17 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
     })
 
     it('AC-1: searching "25 Μαρτίου" and picking a numberless result does not invent 25 as the house number', async () => {
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        json: () =>
-          Promise.resolve([
-            {
-              place_id: 14,
-              display_name: '25ης Μαρτίου, Βόλος, 38221, Ελλάδα',
-              lat: '39.361',
-              lon: '22.946',
-              address: { road: '25ης Μαρτίου', city: 'Βόλος', postcode: '38221', country_code: 'gr' },
-            },
-          ]),
-      })
+      global.fetch = jest.fn().mockResolvedValue(
+        okSearchResponse([
+          {
+            place_id: 14,
+            display_name: '25ης Μαρτίου, Βόλος, 38221, Ελλάδα',
+            lat: '39.361',
+            lon: '22.946',
+            address: { road: '25ης Μαρτίου', city: 'Βόλος', postcode: '38221', country_code: 'gr' },
+          },
+        ]),
+      )
 
       let formMethods: any
       const onPick = jest.fn()

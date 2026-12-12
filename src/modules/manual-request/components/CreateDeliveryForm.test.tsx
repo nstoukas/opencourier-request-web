@@ -20,6 +20,7 @@ import {
   geocodeCoordinatesFromAddress,
   lookUpPinForAddress,
   ADDRESS_NOT_FOUND_ON_MAP,
+  ADDRESS_SEARCH_UNAVAILABLE,
 } from '../utils/geocode'
 import {
   FLOOR_MAX,
@@ -58,8 +59,9 @@ jest.mock('./PinMapCanvas', () => ({
   ),
 }))
 
-// Mock manualRequestApi queries and mutations
+// Mock manualRequestApi queries and mutations (keep manualRequestFetch real for address search)
 jest.mock('../../../api/manualRequestApi', () => ({
+  ...jest.requireActual('../../../api/manualRequestApi'),
   usePartnerProfileQuery: jest.fn(),
   useCreateManualRequestQuoteMutation: jest.fn(),
   useConfirmManualRequestDeliveryMutation: jest.fn(),
@@ -176,12 +178,14 @@ describe('CreateDeliveryForm (spec 0006 & spec 0016)', () => {
           json: () => Promise.resolve({ savedCustomerRetentionMonths: 12 }),
         })
       }
+      const results = [
+        { place_id: 1, lat: '39.3600', lon: '22.9400', display_name: 'Iasonos 45, Volos, Thessaly, 38221, GR', address: {} },
+      ]
       return Promise.resolve({
         ok: true,
-        json: () =>
-          Promise.resolve([
-            { lat: '39.3600', lon: '22.9400', display_name: 'Iasonos 45, Volos, Thessaly, 38221, GR' },
-          ]),
+        status: 200,
+        text: () => Promise.resolve(JSON.stringify({ error: false, result: results })),
+        json: () => Promise.resolve({ error: false, result: results }),
       })
     })
   })
@@ -975,18 +979,19 @@ describe('CreateDeliveryForm (spec 0006 & spec 0016)', () => {
     })
 
     it('spec 0016: a search pick (address and point together) does NOT clear the point', async () => {
+      const results = [
+        {
+          place_id: 1234,
+          display_name: 'Iasonos 45, Volos, Thessaly, 38221, GR',
+          lat: '39.362',
+          lon: '22.945',
+          address: { road: 'Iasonos', house_number: '45', city: 'Volos' },
+        },
+      ]
       global.fetch = jest.fn().mockResolvedValue({
         ok: true,
-        json: () =>
-          Promise.resolve([
-            {
-              place_id: 1234,
-              display_name: 'Iasonos 45, Volos, Thessaly, 38221, GR',
-              lat: '39.362',
-              lon: '22.945',
-              address: { road: 'Iasonos', house_number: '45', city: 'Volos' },
-            },
-          ]),
+        status: 200,
+        text: () => Promise.resolve(JSON.stringify({ error: false, result: results })),
       })
 
       render(<CreateDeliveryForm />)
@@ -1853,7 +1858,7 @@ describe('CreateDeliveryForm (spec 0006 & spec 0016)', () => {
 
     it('Show on map: displays error message when lookup fails', async () => {
       ;(lookUpPinForAddress as jest.Mock).mockResolvedValueOnce({
-        error: 'The address lookup failed. Check your connection and try again.',
+        error: ADDRESS_SEARCH_UNAVAILABLE,
       })
 
       render(<CreateDeliveryForm />)
@@ -1866,7 +1871,7 @@ describe('CreateDeliveryForm (spec 0006 & spec 0016)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
 
       const alert = await screen.findByRole('alert')
-      expect(alert).toHaveTextContent('The address lookup failed. Check your connection and try again.')
+      expect(alert).toHaveTextContent("Search isn't answering. Type the address and place the pin.")
       expect(screen.queryByTestId('mock-pin-map-canvas')).not.toBeInTheDocument()
     })
 
