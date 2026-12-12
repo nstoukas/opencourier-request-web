@@ -16,7 +16,8 @@ export interface SavedCustomer {
   latitude: number
   longitude: number
   formattedAddress: string | null
-  lastUsedAt: string
+  // Row 245: null until an order uses the customer ("not used yet").
+  lastUsedAt: string | null
   // Row 99: when a rider last moved this customer's pin, or null (cleared when the restaurant sets a
   // different point).
   pinMovedByRiderAt?: string | null

@@ -19,11 +19,7 @@ interface CustomerCardProps {
 export function CustomerCard({ customer, onEdit, onDelete }: CustomerCardProps) {
   const { t } = useTranslation()
   const format = useFormat()
-  const lastUsed = new Date(customer.lastUsedAt)
-  const ago = formatDistanceToNow(lastUsed, {
-    addSuffix: true,
-    locale: format.language === 'el' ? dateFnsGreek : dateFnsEnglish,
-  })
+  const locale = format.language === 'el' ? dateFnsGreek : dateFnsEnglish
 
   return (
     <Card>
@@ -34,8 +30,18 @@ export function CustomerCard({ customer, onEdit, onDelete }: CustomerCardProps) 
           <p className="text-sm text-muted-foreground">
             <span className="break-words">{customerStreet(customer)}</span>
             {' · '}
-            {/* <time> gives the exact moment to assistive tech and tools; the text is the friendly form. */}
-            <time dateTime={customer.lastUsedAt}>{t('customers.usedAgo', { ago })}</time>
+            {/* Row 245: lastUsedAt is null until an order uses the customer, so one added by hand
+                reads "not used yet" instead of "used less than a minute ago". */}
+            {customer.lastUsedAt === null ? (
+              <span>{t('customers.notUsedYet')}</span>
+            ) : (
+              // <time> gives the exact moment to assistive tech and tools; the text is the friendly form.
+              <time dateTime={customer.lastUsedAt}>
+                {t('customers.usedAgo', {
+                  ago: formatDistanceToNow(new Date(customer.lastUsedAt), { addSuffix: true, locale }),
+                })}
+              </time>
+            )}
           </p>
           {customer.pinMovedByRiderAt ? (
             // Row 99: a rider stood at the door and moved the pin there (spec 0016). The restaurant sees

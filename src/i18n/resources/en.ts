@@ -454,6 +454,7 @@ export const en = {
     retentionMonths_other: 'Only your restaurant sees it. It is deleted after {{count}} months unused.',
     saveTick: 'Save this customer for next time (they agreed)',
     usedAgo: 'used {{ago}}',
+    notUsedYet: 'not used yet',
     pinMovedByRider: 'Pin moved by a rider on',
     editNamed: 'Edit {{name}}',
     edit: 'Edit',
