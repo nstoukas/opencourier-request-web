@@ -102,16 +102,20 @@ describe('order page item marks (spec 0028 AC-6)', () => {
     expect(souvlaki).toHaveTextContent('Souvlaki×2 · Large')
   })
 
-  it("an old order (today's single Package item) looks as today: no badge anywhere", () => {
+  // Row 243 (test round F9): the single "Package" placeholder item now reads "No items listed" with its size.
+  it("an order with only the single Package placeholder reads 'No items listed' with the size and no badge", () => {
     renderWithItems([{ name: 'Package', quantity: 1, size: 'SMALL' }])
 
     expect(screen.getByText('Items')).toBeInTheDocument()
-    const row = rowOf('Package')
-    expect(row).toHaveTextContent('Package×1 · Small')
+    const row = rowOf('No items listed')
+    expect(row).toHaveTextContent('No items listed')
+    expect(row).toHaveTextContent('Small')
+    expect(row).not.toHaveTextContent('Package')
+    expect(row).not.toHaveTextContent('×1')
     expect(screen.queryByText('Drink')).not.toBeInTheDocument()
     expect(screen.queryByText('Side')).not.toBeInTheDocument()
-    // The name span holds only the name.
-    expect(within(row).getByText('Package').children).toHaveLength(0)
+    // The name span holds only the placeholder sentence.
+    expect(within(row).getByText('No items listed').children).toHaveLength(0)
   })
 
   it('an order with no items shows no Items list', () => {

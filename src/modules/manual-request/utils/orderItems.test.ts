@@ -6,7 +6,9 @@ import {
   ITEM_NAME_REQUIRED,
   ITEM_NAME_TOO_LONG,
   ITEM_QUANTITY_MAX,
+  PLACEHOLDER_ITEM_NAME,
   emptyItemLine,
+  isPlaceholderOnly,
   orderItemsPayload,
 } from './orderItems'
 
@@ -123,5 +125,45 @@ describe('item line rules (spec 0028 AC-2)', () => {
     expect(t(ITEM_NAME_REQUIRED)).toBe('Name the item, or remove the line.')
     expect(ITEM_NAME_TOO_LONG).toBe('items.nameTooLong')
     expect(t(ITEM_NAME_TOO_LONG, { max: 60 })).toBe('Keep the item name to 60 characters.')
+  })
+})
+
+// Row 243 (test round F9): recognize the single "Package" placeholder item sent when no items were listed.
+describe('isPlaceholderOnly (row 243)', () => {
+  it('uses "Package" as the placeholder item name', () => {
+    expect(PLACEHOLDER_ITEM_NAME).toBe('Package')
+  })
+
+  it('is true for a single unmarked Package item with quantity 1', () => {
+    expect(isPlaceholderOnly([{ name: 'Package', quantity: 1 }])).toBe(true)
+    expect(isPlaceholderOnly([{ name: 'Package', quantity: 1, kind: null }])).toBe(true)
+    expect(isPlaceholderOnly([{ name: 'Package', quantity: 1, kind: undefined }])).toBe(true)
+  })
+
+  it('is false for an empty item list', () => {
+    expect(isPlaceholderOnly([])).toBe(false)
+  })
+
+  it('is false for a single item with another name (or different casing)', () => {
+    expect(isPlaceholderOnly([{ name: 'Souvlaki', quantity: 1 }])).toBe(false)
+    expect(isPlaceholderOnly([{ name: 'package', quantity: 1 }])).toBe(false)
+  })
+
+  it('is false when quantity is above 1', () => {
+    expect(isPlaceholderOnly([{ name: 'Package', quantity: 2 }])).toBe(false)
+  })
+
+  it('is false when the item carries a drink or side mark', () => {
+    expect(isPlaceholderOnly([{ name: 'Package', quantity: 1, kind: 'DRINK' }])).toBe(false)
+    expect(isPlaceholderOnly([{ name: 'Package', quantity: 1, kind: 'SIDE' }])).toBe(false)
+  })
+
+  it('is false when there is more than one item, even if one is named Package', () => {
+    expect(
+      isPlaceholderOnly([
+        { name: 'Package', quantity: 1 },
+        { name: 'Cola', quantity: 1, kind: 'DRINK' },
+      ]),
+    ).toBe(false)
   })
 })
