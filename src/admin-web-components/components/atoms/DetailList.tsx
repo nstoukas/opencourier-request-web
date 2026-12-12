@@ -42,7 +42,9 @@ function DetailList({ items, className }: DetailListProps) {
           <dt className="text-muted-foreground">{label}</dt>
           <dd
             className={cn(
-              'min-w-0 break-words text-foreground',
+              // Row 235: `whitespace-pre-line` keeps the line breaks a note was written with (the restaurant's note is
+              // typed in a box that takes Enter); runs of spaces still fold into one, as in any other text.
+              'min-w-0 whitespace-pre-line break-words text-foreground',
               mono && 'font-mono',
               isEmpty(value) && 'text-muted-foreground'
             )}
