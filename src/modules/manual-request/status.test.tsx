@@ -115,11 +115,12 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
     expect(screen.getByRole('button', { name: '+10' })).toBeInTheDocument()
     expect(screen.getByText('Dropoff ready')).toBeInTheDocument()
 
-    // Courier details rendered through DetailList with mono for courier ID
+    // Courier details rendered through DetailList; Row 241 removes the internal courier ID from the page
     expect(screen.getByText('Courier')).toBeInTheDocument()
     expect(screen.getByText('Dimitris P.')).toBeInTheDocument()
-    const courierIdElem = screen.getByText('courier-42')
-    expect(courierIdElem).toHaveClass('font-mono')
+    expect(screen.getByText('+30 6900000000')).toBeInTheDocument()
+    expect(screen.queryByText('courier-42')).not.toBeInTheDocument()
+    expect(screen.queryByText('Courier ID')).not.toBeInTheDocument()
 
     // Cancel delivery button is enabled for non-terminal status
     const cancelBtn = screen.getByRole('button', { name: /Cancel delivery/i })
@@ -655,8 +656,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
     })
   })
 
-  describe('spec 0021 (AC-10): order code on status page', () => {
-    it('renders the order code big (# plus last 6 chars) above the status card title with the full delivery id', () => {
+  describe('spec 0021 (AC-10) & row 241: order code on status page', () => {
+    it('renders the order code big (# plus last 6 chars) without showing the full delivery id', () => {
       mockRouter.query = { deliveryId: 'cly123456789' }
       ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue({
         data: {
@@ -678,15 +679,11 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       expect(codeElement).toHaveClass('block', 'font-mono', 'text-4xl', 'font-bold')
       expect(screen.getByText(/Order code/)).toBeInTheDocument()
 
-      // The status card's title still keeps the full delivery id
-      const titleElement = screen.getByText('cly123456789')
-      expect(titleElement).toBeInTheDocument()
-
-      // Order code sits on its own line above the status card's title in the DOM
-      expect(codeElement.compareDocumentPosition(titleElement) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      // Row 241: the full internal delivery id is no longer shown under the big code
+      expect(screen.queryByText('cly123456789')).not.toBeInTheDocument()
     })
 
-    it('renders the order code for a standard delivery id prefix/suffix', () => {
+    it('renders the order code for a standard delivery id prefix/suffix without the full id', () => {
       mockRouter.query = { deliveryId: 'del-xyz-789' }
       ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue({
         data: {
@@ -703,7 +700,7 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
 
       const codeElement = screen.getByTestId('order-code')
       expect(codeElement).toHaveTextContent('#yz-789')
-      expect(screen.getByText('del-xyz-789')).toBeInTheDocument()
+      expect(screen.queryByText('del-xyz-789')).not.toBeInTheDocument()
     })
 
     it('shows nothing for order code when there is no delivery id in router query', () => {
@@ -721,9 +718,6 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       // Neither the order code badge nor the "Order code" label should be rendered
       expect(screen.queryByTestId('order-code')).not.toBeInTheDocument()
       expect(screen.queryByText(/Order code/)).not.toBeInTheDocument()
-
-      // CardTitle falls back to em dash when there is no id
-      expect(screen.getByText('—')).toBeInTheDocument()
     })
   })
 })
