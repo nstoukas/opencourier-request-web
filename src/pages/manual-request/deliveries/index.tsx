@@ -29,6 +29,8 @@ import { EditDeliveryDialog } from '../../../modules/edit/EditDeliveryDialog'
 import { OrderLegsCard } from '../../../modules/legs/OrderLegsCard'
 import { groupHistory } from '../../../modules/manual-request/utils/legs'
 import { splitChargeNote, splitOutcomeLine } from '../../../modules/legs/splitOutcome'
+import { orderCodeOf } from '../../../utils/orderCode'
+import { restaurantReferenceOf } from '../../../modules/manual-request/utils/orderWords'
 
 // Statuses where cancel is no longer possible
 const TERMINAL_STATUSES = new Set(['DROPPED_OFF', 'CANCELED', 'FAILED'])
@@ -119,18 +121,24 @@ export default function DeliveriesPage() {
               const delivery = item.delivery
               const isTerminal = TERMINAL_STATUSES.has(delivery.status)
               const isCancelingThis = cancelingId === delivery.id
+              // Row 241 (test round F6): the restaurant's own reference; a quote id the system filled in is not shown.
+              const reference = restaurantReferenceOf(delivery.orderReference, [delivery.quoteId, delivery.deliveryQuoteId])
 
               return (
                 <Card key={delivery.id}>
                   <CardHeader className="pb-2">
                     <div className="flex items-start justify-between gap-2">
-                      {/* min-w-0 lets this column shrink, so a long id wraps instead of pushing the badge out of the card on a phone. */}
+                      {/* min-w-0 lets this column shrink, so a long reference wraps instead of pushing the badge out of the card on a phone. */}
                       <div className="min-w-0 space-y-1">
-                        <CardTitle className="break-all text-sm font-mono text-muted-foreground">
-                          {delivery.id}
+                        {/* Row 241 (test round F7): the order code the rider shows (spec 0021), not the full internal id. */}
+                        <CardTitle className="text-base">
+                          <span className="sr-only">{t('orderPage.orderCode')} </span>
+                          <span className="font-mono font-bold tracking-wide" data-testid="order-code">
+                            #{orderCodeOf(delivery.id)}
+                          </span>
                         </CardTitle>
-                        {delivery.orderReference ? (
-                          <p className="text-sm font-medium">{delivery.orderReference}</p>
+                        {reference ? (
+                          <p className="break-all text-sm">{t('orders.referenceLine', { reference })}</p>
                         ) : null}
                         {/* Spec 0047 (AC-8): left at the restaurant because it didn't fit one box. */}
                         {(() => {

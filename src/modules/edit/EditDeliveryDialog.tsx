@@ -16,6 +16,9 @@ import { fetchPartnerDelivery, useUpdateManualRequestDeliveryMutation } from '..
 import { PartnerDeliveryDto } from '../manual-request/types'
 import { serverMessage } from '../../i18n/serverText'
 import { keyMessage, showMessage, textMessage, type ShownMessage } from '../../i18n/shownMessage'
+import { composeAdminNote, restaurantNoteOf } from '../manual-request/utils/orderForm'
+import { restaurantReferenceOf } from '../manual-request/utils/orderWords'
+import { orderCodeOf } from '../../utils/orderCode'
 
 // Row 165: the server's three refusals of an edit that mean the order is not what this dialog shows (row 152's two,
 // row 161's). Only these read the order again: a timeout, a validation 400 or any other failure says nothing about
@@ -67,16 +70,36 @@ export function textToSend(box: string, stored: string | null | undefined): stri
   return box
 }
 
+// Row 241 (test round F5, F6): the order reference as the restaurant knows it. A reference the system filled in (the
+// quote's id) shows as an empty box, so the restaurant can type its own.
+export function referenceShown(d: PartnerDeliveryDto): string {
+  return restaurantReferenceOf(d.orderReference, [d.quoteId, d.deliveryQuoteId])
+}
+
+// Row 241 (test round F5): the drop off note as the restaurant wrote it, without the "Floor: · Doorbell:" line the
+// stored note keeps for admin (restaurantNoteOf).
+export function dropoffNoteShown(d: PartnerDeliveryDto): string {
+  return restaurantNoteOf(d.dropoff?.dropoffNotes, d.dropoff?.dropoffFloor, d.dropoff?.dropoffDoorbell)
+}
+
+// Row 241: what the drop off note box sends. Untouched, nothing (row 178). Changed, the stored note made again the way
+// the order form makes it (composeAdminNote): this order's floor and doorbell line first, then the new note, so admin
+// keeps the line and the restaurant never has to see or retype it.
+export function dropoffNoteToSend(box: string, d: PartnerDeliveryDto): string | undefined {
+  if (textToSend(box, dropoffNoteShown(d)) === undefined) return undefined
+  return composeAdminNote(d.dropoff?.dropoffFloor ?? undefined, d.dropoff?.dropoffDoorbell ?? undefined, box)
+}
+
 export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryDialogProps) {
   const { t, i18n } = useTranslation()
   // The order as the dialog last read it: the one it opened with, or the one read again after a refusal (row 165).
   const [current, setCurrent] = useState(delivery)
-  const [orderReference, setOrderReference] = useState(delivery.orderReference ?? '')
+  const [orderReference, setOrderReference] = useState(referenceShown(delivery))
   const [pickupNotes, setPickupNotes] = useState(delivery.pickup?.pickupNotes ?? '')
   // The ready time moves only by the audited buttons on the order (spec 0023, decision 21.9), so the edit leaves it
   // out (decision 168.2: a left out time stays as stored).
   const [pickupDeadlineAt, setPickupDeadlineAt] = useState(toDatetimeLocal(delivery.pickupDeadlineAt))
-  const [dropoffNotes, setDropoffNotes] = useState(delivery.dropoff?.dropoffNotes ?? '')
+  const [dropoffNotes, setDropoffNotes] = useState(dropoffNoteShown(delivery))
   const [dropoffReadyAt, setDropoffReadyAt] = useState(toDatetimeLocal(delivery.dropoffReadyAt))
   const [dropoffDeadlineAt, setDropoffDeadlineAt] = useState(toDatetimeLocal(delivery.dropoffDeadlineAt))
   // A key or the server's words, translated where it is shown (src/i18n/shownMessage.ts).
@@ -97,10 +120,10 @@ export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryD
     setCurrent(d)
     // Every time box is refilled, so none holds a half typed time any more.
     setUnfinishedTimes({})
-    setOrderReference(d.orderReference ?? '')
+    setOrderReference(referenceShown(d))
     setPickupNotes(d.pickup?.pickupNotes ?? '')
     setPickupDeadlineAt(toDatetimeLocal(d.pickupDeadlineAt))
-    setDropoffNotes(d.dropoff?.dropoffNotes ?? '')
+    setDropoffNotes(dropoffNoteShown(d))
     setDropoffReadyAt(toDatetimeLocal(d.dropoffReadyAt))
     setDropoffDeadlineAt(toDatetimeLocal(d.dropoffDeadlineAt))
   }
@@ -119,11 +142,12 @@ export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryD
       // The drop off point is never sent (the dialog cannot move it), so an order with no point can be edited too.
       await updateDelivery({
         deliveryId: current.id,
-        orderReference: textToSend(orderReference, current.orderReference),
+        // Row 241: compared with what the box opened with, so a quote id the box never showed is not cleared.
+        orderReference: textToSend(orderReference, referenceShown(current)),
         pickupNotes: textToSend(pickupNotes, current.pickup?.pickupNotes),
         // Row 168: each time as stored unless its box was changed (an empty one stays empty: no invented deadline).
         pickupDeadlineAt: timeToSend(pickupDeadlineAt, current.pickupDeadlineAt),
-        dropoffNotes: textToSend(dropoffNotes, current.dropoff?.dropoffNotes),
+        dropoffNotes: dropoffNoteToSend(dropoffNotes, current),
         dropoffReadyAt: timeToSend(dropoffReadyAt, current.dropoffReadyAt),
         dropoffDeadlineAt: timeToSend(dropoffDeadlineAt, current.dropoffDeadlineAt),
       })
@@ -152,7 +176,8 @@ export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryD
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t('orders.editTitle')}</DialogTitle>
+          {/* Row 241: the order named by its code, the one the rider shows (spec 0021). */}
+          <DialogTitle>{t('orders.editTitle', { code: orderCodeOf(current.id) })}</DialogTitle>
         </DialogHeader>
 
         <div className="space-y-5 py-2 max-h-[70vh] overflow-y-auto pr-1">

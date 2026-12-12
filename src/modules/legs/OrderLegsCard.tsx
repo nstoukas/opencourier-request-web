@@ -7,6 +7,7 @@ import { useFormat } from '../../i18n/useFormat'
 import { ReadyControls } from '../ready/ReadyControls'
 import { CancelOrderLegsDialog } from './CancelOrderLegsDialog'
 import { LEFT_UNSPLIT_TEXT, SPLIT_CHARGE_NOTE, splitOutcomeLine } from './splitOutcome'
+import { orderCodeOf } from '../../utils/orderCode'
 
 const ENDED = new Set(['DROPPED_OFF', 'CANCELED', 'FAILED'])
 
@@ -62,7 +63,8 @@ export function OrderLegsCard({
         <ul className="space-y-2">
           {order.legs.map((leg) => (
             <li key={leg.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              <span className="font-medium">{legLabel(leg.legNumber ?? 0, order.legCount, t)}</span>
+              {/* Row 241: each leg is its own delivery with its own code, the one its rider shows (spec 0021). */}
+              <span className="font-medium">{legLabel(leg.legNumber ?? 0, order.legCount, t)} <span className="font-mono text-muted-foreground" data-testid="leg-order-code">#{orderCodeOf(leg.id)}</span></span>
               <StatusBadge status={leg.status} />
               <Link href={`/manual-request/${leg.id}/status`} className="underline">
                 {t('orderLegs.viewStatus')}

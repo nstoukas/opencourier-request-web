@@ -112,6 +112,24 @@ export function composeAdminNote(
   return room > 0 ? `${firstLine}\n${cutToCharacters(noteText, room)}` : firstLine
 }
 
+// Row 241 (test round F5): the restaurant's own note out of the admin note (dropoffNotes), the opposite of
+// composeAdminNote. The stored text starts with "Floor: 3 · Doorbell: Papadopoulou" in English for admin; the
+// restaurant sees floor and doorbell in their own rows, so it is shown (and edited) the note alone. A stored text
+// that does not start with the line this order's floor and doorbell make (an older order, or a note sent through
+// the API) is shown whole, so nothing the restaurant wrote is hidden.
+export function restaurantNoteOf(
+  stored: string | null | undefined,
+  floor: string | null | undefined,
+  doorbell: string | null | undefined,
+): string {
+  const text = stored ?? ''
+  const firstLine = composeAdminNote(floor ?? undefined, doorbell ?? undefined, '')
+  if (!firstLine) return text
+  if (text === firstLine) return ''
+  if (text.startsWith(`${firstLine}\n`)) return text.slice(firstLine.length + 1)
+  return text
+}
+
 // The first `max` characters of a text. `Array.from` splits by character (code point), the way
 // Postgres counts a VarChar, so an emoji is never cut in half (`slice` counts UTF-16 units, and half an
 // emoji arrives as a replacement character).

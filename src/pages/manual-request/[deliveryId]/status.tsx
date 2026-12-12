@@ -15,7 +15,6 @@ import {
   Card,
   CardContent,
   CardHeader,
-  CardTitle,
   DetailList,
   Separator,
   StatusBadge,
@@ -33,17 +32,18 @@ import { getManualRequestApiMode } from '../../../utils/manualRequestAuth'
 import { CustomerSaveNotice } from '../../../modules/saved-customers/components/CustomerSaveNotice'
 import { useFormat } from '../../../i18n/useFormat'
 import { orderCodeOf } from '../../../utils/orderCode'
+import {
+  deliverableActionText,
+  restaurantReferenceOf,
+  undeliverableActionText,
+  vehicleText,
+} from '../../../modules/manual-request/utils/orderWords'
+import { restaurantNoteOf } from '../../../modules/manual-request/utils/orderForm'
 import { restaurantErrorText } from '../../../utils/restaurantError'
 import { PageHeader } from '../../../modules/portal/components/PortalFrame'
 import { CancelDeliveryDialog } from '../../../modules/cancel/CancelDeliveryDialog'
 
 const TERMINAL_STATUSES = new Set(['DROPPED_OFF', 'CANCELED', 'FAILED'])
-
-// A backend action code ("MEET_AT_DOOR") with spaces. These codes are shown as they are: they are the
-// API's own values, not words the portal chose (decision 47.9).
-function formatStatus(status: string) {
-  return status.replace(/_/g, ' ')
-}
 
 function formatLocationAddress(loc: PartnerDeliveryPickupDto | PartnerDeliveryDropoffDto | null | undefined): string {
   if (!loc) return '—'
@@ -64,7 +64,8 @@ function courierLabel(d: PartnerDeliveryDto, t: TFunction): string {
   const c = d.courier
   if (!c) return t('orderPage.unassigned')
   const name = [c.firstName, c.lastName].filter(Boolean).join(' ').trim()
-  return name || c.id || t('orderPage.assigned')
+  // Row 241 (test round F8): never the rider's internal id; a rider with no name on file reads "Assigned".
+  return name || t('orderPage.assigned')
 }
 
 // An item's box size in the reader's language (the order form's words); an unknown code shows as it is.
@@ -88,6 +89,17 @@ function PartnerDeliveryDetails({
   const format = useFormat()
   const tips = data.tips ?? 0
   const orderItems = data.orderItems ?? []
+  const dropoffNote = data.dropoff
+    ? restaurantNoteOf(data.dropoff.dropoffNotes, data.dropoff.dropoffFloor, data.dropoff.dropoffDoorbell).trim()
+    : ''
+  const sellerNote = data.dropoff?.dropoffSellerNotes?.trim() ?? ''
+  // Row 241 (test round F6, F8): the restaurant's own reference, under its own label; a quote id the system filled in
+  // is not shown.
+  const reference = restaurantReferenceOf(data.orderReference, [data.quoteId, data.deliveryQuoteId])
+  // Customer notes come from a restaurant's own system through the API; only text is shown, never raw data.
+  const customerNotes = (data.customerNotes ?? []).filter(
+    (note): note is string => typeof note === 'string' && note.trim() !== '',
+  )
 
   return (
     <div className="space-y-6">
@@ -139,9 +151,9 @@ function PartnerDeliveryDetails({
             ...(data.courier?.phoneNumber
               ? [{ label: t('orderPage.phone'), value: data.courier.phoneNumber } as const]
               : []),
-            ...(data.courier?.id ? [{ label: t('orderPage.courierId'), value: data.courier.id, mono: true } as const] : []),
-            ...(data.courier?.vehicleType != null
-              ? [{ label: t('orderPage.vehicle'), value: String(data.courier.vehicleType) || '—' } as const]
+            // Row 241 (test round F5): the vehicle in words, never the backend's code ("MOTORCYCLE").
+            ...(data.courier?.vehicleType
+              ? [{ label: t('orderPage.vehicle'), value: vehicleText(data.courier.vehicleType, t) } as const]
               : []),
           ]}
         />
@@ -159,12 +171,8 @@ function PartnerDeliveryDetails({
           {data.pickup ? (
             <>
               <p className="text-sm font-medium">{data.pickup.pickupBusinessName}</p>
+              {/* Row 241 (test round F8): the address only; the map point's coordinates are for the system. */}
               <p className="text-sm text-muted-foreground">{formatLocationAddress(data.pickup)}</p>
-              {[data.pickup.latitude, data.pickup.longitude].every((x) => x != null) ? (
-                <p className="text-xs font-mono text-muted-foreground">
-                  {data.pickup.latitude!.toFixed(6)}, {data.pickup.longitude!.toFixed(6)}
-                </p>
-              ) : null}
               <Separator className="my-3" />
               <DetailList
                 items={[
@@ -186,11 +194,6 @@ function PartnerDeliveryDetails({
               {/* `||`, not `??`: an order with no business stores an empty name (row 140). */}
               <p className="text-sm font-medium">{data.dropoff.dropoffBusinessName || data.dropoff.dropoffName}</p>
               <p className="text-sm text-muted-foreground">{formatLocationAddress(data.dropoff)}</p>
-              {[data.dropoff.latitude, data.dropoff.longitude].every((x) => x != null) ? (
-                <p className="text-xs font-mono text-muted-foreground">
-                  {data.dropoff.latitude!.toFixed(6)}, {data.dropoff.longitude!.toFixed(6)}
-                </p>
-              ) : null}
               <Separator className="my-3" />
               <DetailList
                 items={[
@@ -198,8 +201,14 @@ function PartnerDeliveryDetails({
                   { label: t('orderPage.phone'), value: data.dropoff.dropoffPhoneNumber },
                   { label: t('orderPage.floor'), value: data.dropoff.dropoffFloor ?? '—' },
                   { label: t('orderPage.doorbell'), value: data.dropoff.dropoffDoorbell ?? '—' },
-                  { label: t('orderPage.notes'), value: data.dropoff.dropoffNotes ?? '—' },
-                  { label: t('orderPage.sellerNotes'), value: data.dropoff.dropoffSellerNotes ?? '—' },
+                  // Row 241 (test round F5): the note as the restaurant wrote it, without the "Floor: · Doorbell:"
+                  // line the stored note keeps for admin (floor and doorbell have their own rows above).
+                  { label: t('orderPage.notes'), value: dropoffNote || '—' },
+                  // The note as first sent (dropoffSellerNotes), which the rider also sees: shown only once an edit
+                  // made the two differ, so the restaurant sees both notes the rider has.
+                  ...(sellerNote && sellerNote !== dropoffNote
+                    ? [{ label: t('orderPage.sellerNotes'), value: sellerNote } as const]
+                    : []),
                 ]}
               />
             </>
@@ -215,15 +224,18 @@ function PartnerDeliveryDetails({
         <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t('orderPage.orderAndPricing')}</h2>
         <DetailList
           items={[
-            { label: t('orderPage.orderReference'), value: data.orderReference ?? '—' },
+            ...(reference ? [{ label: t('orderPage.orderReference'), value: reference } as const] : []),
             { label: t('orderPage.declaredOrderValue'), value: format.money(data.orderTotalValue ?? null, data.currencyCode) },
             { label: t('orderPage.totalCost'), value: format.money(data.totalCost, data.currencyCode) },
             { label: t('orderPage.fee'), value: format.money(data.fee ?? null, data.currencyCode) },
             { label: t('orderPage.tips'), value: format.money(tips, data.currencyCode) },
             { label: t('orderPage.courierCompensation'), value: format.money(data.totalCompensation ?? null, data.currencyCode) },
-            { label: t('orderPage.deliverableAction'), value: data.deliverableAction ? formatStatus(data.deliverableAction) : '—' },
-            { label: t('orderPage.undeliverableAction'), value: data.undeliverableAction ? formatStatus(data.undeliverableAction) : '—' },
-            { label: t('orderPage.undeliverableReason'), value: data.undeliverableReason ?? '—' },
+            // Row 241 (test round F5): the backend's codes ("MEET_AT_DOOR", "RETURN") in words.
+            { label: t('orderPage.deliverableAction'), value: deliverableActionText(data.deliverableAction, t) },
+            { label: t('orderPage.undeliverableAction'), value: undeliverableActionText(data.undeliverableAction, t) },
+            ...(data.undeliverableReason
+              ? [{ label: t('orderPage.undeliverableReason'), value: data.undeliverableReason } as const]
+              : []),
             { label: t('orderPage.requiresId'), value: data.requiresId ? t('orderPage.yes') : t('orderPage.no') },
           ]}
         />
@@ -253,34 +265,19 @@ function PartnerDeliveryDetails({
         ) : null}
       </section>
 
-      <Separator />
+      {/* Row 241 (test round F8): no "Identifiers" section. Quote ids, the idempotency key, external ids and the
+          external user data are the system's; the restaurant names an order by its code (above) or its reference. */}
 
-      <section className="space-y-2">
-        <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t('orderPage.identifiers')}</h2>
-        <DetailList
-          items={[
-            { label: t('orderPage.quoteId'), value: data.quoteId ?? data.deliveryQuoteId ?? '—', mono: true },
-            { label: t('orderPage.deliveryQuoteId'), value: data.deliveryQuoteId ?? '—', mono: true },
-            { label: t('orderPage.idempotencyKey'), value: data.idempotencyKey ?? '—', mono: true },
-            { label: t('orderPage.externalId'), value: data.externalId ?? '—', mono: true },
-            { label: t('orderPage.externalStoreId'), value: data.externalStoreId ?? '—', mono: true },
-          ]}
-        />
-        {data.externalUserInfo != null ? (
-          <pre className="mt-2 max-h-40 overflow-auto rounded-md border bg-muted/40 p-3 text-xs">
-            {JSON.stringify(data.externalUserInfo, null, 2)}
-          </pre>
-        ) : null}
-      </section>
-
-      {data.customerNotes && data.customerNotes.length > 0 ? (
+      {customerNotes.length > 0 ? (
         <>
           <Separator />
           <section className="space-y-2">
             <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t('orderPage.customerNotes')}</h2>
-            <pre className="max-h-40 overflow-auto rounded-md border bg-muted/40 p-3 text-xs">
-              {JSON.stringify(data.customerNotes, null, 2)}
-            </pre>
+            <ul className="space-y-1 text-sm" data-testid="customer-notes">
+              {customerNotes.map((note, i) => (
+                <li key={`${i}-${note}`}>{note}</li>
+              ))}
+            </ul>
           </section>
         </>
       ) : null}
@@ -358,8 +355,8 @@ function AdminDeliveryDetails({ data }: { data: ManualRequestDeliveryDto }) {
             { label: t('orderPage.totalCost'), value: format.money(data.totalCost, data.currencyCode) },
             { label: t('orderPage.pay'), value: format.money(data.pay, data.currencyCode) },
             { label: t('orderPage.fee'), value: format.money(data.fee, data.currencyCode) },
-            { label: t('orderPage.deliverableAction'), value: formatStatus(data.deliverableAction) },
-            { label: t('orderPage.undeliverableAction'), value: data.undeliverableAction ? formatStatus(data.undeliverableAction) : '—' },
+            { label: t('orderPage.deliverableAction'), value: deliverableActionText(data.deliverableAction, t) },
+            { label: t('orderPage.undeliverableAction'), value: undeliverableActionText(data.undeliverableAction, t) },
           ]}
         />
       </section>
@@ -434,7 +431,7 @@ export default function ManualRequestStatusPage() {
         <Card>
           <CardHeader>
             {/* Spec 0021 (AC-10): the code the rider shows when collecting, big, so staff match the bag at a
-                glance. The full id stays below it. */}
+                glance. Row 241 (test round F8): the full internal id is no longer shown under it. */}
             {deliveryId ? (
               <p className="text-sm text-muted-foreground">
                 {t('orderPage.orderCode')}{' '}
@@ -443,7 +440,6 @@ export default function ManualRequestStatusPage() {
                 </span>
               </p>
             ) : null}
-            <CardTitle className="break-all font-mono text-base text-muted-foreground">{deliveryId || '—'}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             {isLoading && !data ? <p className="text-sm text-muted-foreground">{t('orderPage.loading')}</p> : null}

@@ -16,6 +16,7 @@ import { useFormat } from '../../i18n/useFormat'
 import { serverMessage } from '../../i18n/serverText'
 import { usePolledFetch } from '../../hooks/usePolledFetch'
 import { CancelOrderLegsDialog } from './CancelOrderLegsDialog'
+import { orderCodeOf } from '../../utils/orderCode'
 
 // Row 140 review: a real business name for the new leg, else empty. Before row 140 this app copied the
 // customer's name into the business name, so a value equal to the customer's name is that copy.
@@ -102,7 +103,8 @@ export function OrderLegsSection({ deliveryId, version, onChanged, onLegs }: Pro
       <ul className="space-y-2">
         {order.legs.map((leg) => (
           <li key={leg.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-            <span className="font-medium">{legLabel(leg.legNumber ?? 0, legCount, t)}</span>
+            {/* Row 241: each leg is its own delivery with its own code, the one its rider shows (spec 0021). */}
+            <span className="font-medium">{legLabel(leg.legNumber ?? 0, legCount, t)} <span className="font-mono text-muted-foreground" data-testid="leg-order-code">#{orderCodeOf(leg.id)}</span></span>
             <span className="text-muted-foreground">{riderLine(leg, t)}</span>
             <StatusBadge status={leg.status} />
             {leg.id === deliveryId ? (
