@@ -551,6 +551,9 @@ export const el: Translations = {
     itemLabel: 'Ποιο είδος',
     needsItemOrNote: 'Για αποστολή, διαλέξτε είδος ή γράψτε σημείωση.',
     needsNoteNoItems: 'Η παραγγελία δεν έχει είδη. Για αποστολή, γράψτε σημείωση.',
+    sentListLabel: 'Αναφορές που στείλατε',
+    sentOn: 'Στάλθηκε {{time}}',
+    resolved: 'Επιλύθηκε',
   },
   chat: {
     newMessageAnnouncement: 'Νέο μήνυμα από τον συντονισμό',

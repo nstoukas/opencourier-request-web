@@ -234,6 +234,19 @@ export interface PartnerOrderLegsDto {
   missingLegNumbers: number[]
 }
 
+// Row 247: GET /deliveries/:id/product-reports, one report this restaurant sent on this order (newest first,
+// at most 50). The admin's resolution text is never sent to the restaurant (row 247 backend review).
+export interface PartnerProductReportDto {
+  id: string
+  kind: 'WRONG_ITEM' | 'MISSING_ITEM'
+  itemName: string | null
+  note: string | null
+  // When it was sent.
+  createdAt: string
+  resolved: boolean
+  resolvedAt: string | null
+}
+
 export interface PartnerPaginationDto {
   perPage: number
   totalItems: number

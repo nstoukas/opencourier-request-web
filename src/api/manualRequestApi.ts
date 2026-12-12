@@ -12,6 +12,7 @@ import {
   PartnerDeliveryPaginatedDto,
   PartnerAvailability,
   PartnerProfileDto,
+  PartnerProductReportDto,
   WaitRecord,
 } from '../modules/manual-request/types'
 import { EnumDeliveryEventType } from '../shared-types'
@@ -388,6 +389,12 @@ export async function reportDeliveryProduct(
     method: 'POST',
     body: JSON.stringify(body),
   })
+}
+
+// Row 247: the product reports this restaurant sent on this order, newest first, so the order page shows them
+// after a reload and a second report is not sent by mistake.
+export async function fetchDeliveryProductReports(deliveryId: string): Promise<PartnerProductReportDto[]> {
+  return manualRequestFetch<PartnerProductReportDto[]>(`/deliveries/${deliveryId}/product-reports`)
 }
 
 export async function fetchPartnerProfile(): Promise<PartnerProfileDto> {
