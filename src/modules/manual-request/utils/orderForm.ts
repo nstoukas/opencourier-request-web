@@ -95,6 +95,9 @@ export function riderNoteText(note: string | undefined): string {
 // left out when empty, the line left out when both are), then the note. Admin pages read floor and
 // doorbell only here until they show the new fields. Cut to the column's 255 characters by shortening
 // the note, never the floor line. Built only at sending, never written back into the form.
+// ⚠ The courier app copies this first line by hand to take it off the customer's note (opencourier-mobile,
+// `adminFloorLine` in src/utilities/jobCard.ts, row 235): a change to the wording, the " · " or the order
+// here must be made there too, in the same row, or riders read this English line as the customer's note.
 export function composeAdminNote(
   floor: string | undefined,
   doorbell: string | undefined,
