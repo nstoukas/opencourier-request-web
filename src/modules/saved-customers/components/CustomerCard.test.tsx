@@ -97,3 +97,95 @@ describe('CustomerCard pin moved by a rider (row 99, spec 0016)', () => {
     expect(screen.queryByText(/Περιφέρεια Θεσσαλίας/)).not.toBeInTheDocument()
   })
 })
+
+// Row 245: a customer never used (lastUsedAt null, added by hand on the Customers page) reads "not used
+// yet", never "used less than a minute ago" and never a 1970 distance. One an order used keeps its time.
+describe('CustomerCard last used line (row 245)', () => {
+  const customer: SavedCustomer = {
+    id: 'cust-245',
+    name: 'Nikos Neos',
+    phone: '+306912340245',
+    notes: null,
+    addressLine1: 'Iasonos 12',
+    addressLine2: null,
+    floor: null,
+    doorbell: null,
+    city: 'Volos',
+    zipCode: '38221',
+    latitude: 39.362,
+    longitude: 22.945,
+    formattedAddress: 'Iasonos 12, Volos',
+    lastUsedAt: null,
+    createdAt: '2026-12-13T11:59:30.000Z',
+    updatedAt: '2026-12-13T11:59:30.000Z',
+  }
+
+  beforeEach(() => {
+    jest.useFakeTimers()
+    jest.setSystemTime(new Date('2026-12-13T12:00:00.000Z'))
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  function renderIn(language: 'en' | 'el', shown: SavedCustomer) {
+    return render(
+      <I18nextProvider i18n={createI18n(language)}>
+        <CustomerCard customer={shown} onEdit={jest.fn()} onDelete={jest.fn()} />
+      </I18nextProvider>,
+    )
+  }
+
+  // The line that holds the street and the last use: "Iasonos 12, Volos · ...".
+  const lastUsedLine = () => screen.getByText('Iasonos 12, Volos').parentElement as HTMLElement
+
+  it('a never used customer reads "not used yet" in English, with no <time>, no "used" and no 1970', () => {
+    renderIn('en', customer)
+
+    expect(screen.getByText('not used yet')).toBeInTheDocument()
+    const line = lastUsedLine()
+    expect(line).toHaveTextContent('Iasonos 12, Volos · not used yet')
+    expect(line.querySelector('time')).toBeNull()
+    expect(line.textContent).not.toMatch(/\bused .*ago/)
+    expect(line.textContent).not.toMatch(/less than a minute|1970|56 years|Invalid/i)
+  })
+
+  it('a never used customer reads «αχρησιμοποίητος» in Greek, with no <time> and no "χρησιμοποιήθηκε"', () => {
+    renderIn('el', customer)
+
+    expect(screen.getByText('αχρησιμοποίητος')).toBeInTheDocument()
+    const line = lastUsedLine()
+    expect(line).toHaveTextContent('Iasonos 12, Volos · αχρησιμοποίητος')
+    expect(line.querySelector('time')).toBeNull()
+    expect(line.textContent).not.toMatch(/χρησιμοποιήθηκε|1970|Invalid/)
+  })
+
+  it('the Greek word is the one the retention notice uses ("αχρησιμοποίητος")', () => {
+    const el = createI18n('el')
+    expect(el.t('customers.notUsedYet')).toBe('αχρησιμοποίητος')
+    expect(el.t('customers.retentionMonths', { count: 6 })).toContain('αχρησιμοποίητος')
+  })
+
+  it('a customer an order used still reads "used 3 days ago" inside <time dateTime> in English', () => {
+    const usedAt = '2026-12-10T12:00:00.000Z'
+    renderIn('en', { ...customer, lastUsedAt: usedAt })
+
+    const time = lastUsedLine().querySelector('time')
+    expect(time).not.toBeNull()
+    expect(time).toHaveAttribute('dateTime', usedAt)
+    expect(time).toHaveTextContent(/^used 3 days ago$/)
+    expect(screen.queryByText('not used yet')).toBeNull()
+  })
+
+  it('a customer an order used still reads "χρησιμοποιήθηκε 3 ημέρες πριν" inside <time dateTime> in Greek', () => {
+    const usedAt = '2026-12-10T12:00:00.000Z'
+    renderIn('el', { ...customer, lastUsedAt: usedAt })
+
+    const time = lastUsedLine().querySelector('time')
+    expect(time).not.toBeNull()
+    expect(time).toHaveAttribute('dateTime', usedAt)
+    expect(time).toHaveTextContent(/^χρησιμοποιήθηκε 3 ημέρες πριν$/)
+    expect(screen.queryByText('αχρησιμοποίητος')).toBeNull()
+  })
+})
