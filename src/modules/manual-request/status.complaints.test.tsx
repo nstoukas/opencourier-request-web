@@ -153,4 +153,35 @@ describe('DeliveryStatusPage rider complaints (spec 0052, AC-3, AC-7)', () => {
     })
     expect(screen.getByText('Courier late to pickup')).toBeInTheDocument()
   })
+
+  // Row 267 (spec 0075, AC-7): on the order page itself, the restaurant's own decided complaint shows the
+  // finding's word in place of "Outcome", with the co-op's note under it.
+  it('shows the finding of a decided complaint in place of "Outcome", with its note', async () => {
+    const decidedComplaint: PartnerComplaint = {
+      id: 'c-decided-267',
+      deliveryId: 'del-complaints-83',
+      category: 'RUDE',
+      text: 'The rider shouted at our staff',
+      status: 'DECIDED',
+      createdAt: '2026-12-10T10:00:00Z',
+      finding: 'UPHELD',
+      outcome: 'The co-op spoke with the rider.',
+      decidedAt: '2026-12-11T10:00:00Z',
+      withdrawnReason: null,
+      withdrawnAt: null,
+    }
+    mockFetchOrderComplaints.mockResolvedValue([decidedComplaint])
+    setupDelivery('DROPPED_OFF')
+
+    render(<DeliveryStatusPage />)
+
+    await waitFor(() => {
+      expect(screen.getByTestId('order-complaint')).toBeInTheDocument()
+    })
+    const card = screen.getByTestId('order-complaint')
+    expect(card).toHaveTextContent(/Upheld · /)
+    expect(card).not.toHaveTextContent('Outcome')
+    expect(card).not.toHaveTextContent('UPHELD')
+    expect(card).toHaveTextContent('The co-op spoke with the rider.')
+  })
 })

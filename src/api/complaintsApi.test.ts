@@ -91,6 +91,46 @@ describe('complaintsApi (spec 0052, AC-3, AC-7)', () => {
 
       await expect(fetchOrderComplaints('del-unknown')).rejects.toThrow('Delivery not found')
     })
+
+    // Row 267 (spec 0075, AC-4, AC-7): the partner read carries each decision's coded finding beside its
+    // note, through the partner proxy, and this app hands it on as sent (no field is picked by hand).
+    it('hands on each complaint finding and note from the partner proxy as sent', async () => {
+      const served = [
+        { id: 'c-nf', status: 'DECIDED', finding: 'NO_FAULT', outcome: null },
+        { id: 'c-up', status: 'DECIDED', finding: 'UPHELD', outcome: 'The rider was spoken to.' },
+        { id: 'c-un', status: 'DECIDED', finding: 'UNCLEAR', outcome: 'No way to tell.' },
+        { id: 'c-old', status: 'DECIDED', finding: null, outcome: 'Decided before findings.' },
+        { id: 'c-open', status: 'OPEN', finding: null, outcome: null },
+      ].map((part) => ({
+        deliveryId: 'del-267',
+        category: 'LATE',
+        text: 'Late',
+        createdAt: '2026-12-10T10:00:00.000Z',
+        decidedAt: part.status === 'DECIDED' ? '2026-12-11T10:00:00.000Z' : null,
+        withdrawnReason: null,
+        withdrawnAt: null,
+        ...part,
+      }))
+      let capturedUrl = ''
+      global.fetch = jest.fn().mockImplementation((url) => {
+        capturedUrl = url.toString()
+        return Promise.resolve({
+          ok: true,
+          text: () => Promise.resolve(JSON.stringify({ data: served })),
+        } as Response)
+      })
+
+      const result = await fetchOrderComplaints('del-267')
+
+      expect(capturedUrl.startsWith('/api/partner-proxy/complaints?')).toBe(true)
+      expect(result.map((c) => [c.id, c.finding, c.outcome])).toEqual([
+        ['c-nf', 'NO_FAULT', null],
+        ['c-up', 'UPHELD', 'The rider was spoken to.'],
+        ['c-un', 'UNCLEAR', 'No way to tell.'],
+        ['c-old', null, 'Decided before findings.'],
+        ['c-open', null, null],
+      ])
+    })
   })
 
   describe('fileRiderComplaint', () => {
