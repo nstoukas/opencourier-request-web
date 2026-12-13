@@ -42,6 +42,8 @@ export const serverEl: ServerTranslations = {
         'Ο διαχειριστής {{admin}} απέσυρε την πρόταση προς τον διανομέα {{courierId}}: {{note}}',
       NO_COURIER_AVAILABLE:
         'Κανένας διανομέας διαθέσιμος· η παραγγελία περιμένει και θα προταθεί ξανά μόλις βρεθεί κάποιος',
+      NO_COURIER_AVAILABLE_SKIPPING:
+        'Κανένας άλλος διανομέας διαθέσιμος· δεν προτείνεται ξανά {{skipped, list}}. Θα προταθεί ξανά μόλις βρεθεί διανομέας ή περάσει αυτή η ώρα',
       OFFER_EXPIRED_AFTER: 'Η πρόταση έληξε μετά από {{seconds}} δευτ.',
       OFFER_EXPIRED_AFTER_STACK:
         'Η πρόταση έληξε μετά από {{seconds}} δευτ. (μία από δύο παραγγελίες που προτάθηκαν μαζί)',
@@ -93,6 +95,8 @@ export const serverEl: ServerTranslations = {
         'Η παραγγελία {{deliveryId}} ακυρώθηκε από το κατάστημα {{partnerId}} (ακύρωση από: $t(server.enum.cancelledBy.{{cancelledBy}}))',
       CANCELED_BY_ADMIN:
         'Ο διαχειριστής ακύρωσε την παραγγελία (ακύρωση από: $t(server.enum.cancelledBy.{{cancelledBy}}))',
+      CANCELED_BY_ADMIN_WITH_NOTE:
+        'Ο διαχειριστής ακύρωσε την παραγγελία (ακύρωση από: $t(server.enum.cancelledBy.{{cancelledBy}})): {{note}}',
       CANCELLATION_PAY:
         'Ο διανομέας {{courierId}} πληρώθηκε {{amount, money}} με τον κανόνα {{policy}} για ακύρωση από $t(server.enum.cancelledBy.{{cancelledBy}})',
       FOOD_RETURNED: 'Το φαγητό επιστράφηκε στο κατάστημα',
@@ -192,6 +196,7 @@ export const serverEl: ServerTranslations = {
       STOP_PICKUP: 'παραλαβή {{shortId}}',
       STOP_DROPOFF: 'παράδοση {{shortId}}',
       BOX: '$t(server.enum.boxSize.{{size}})',
+      SKIPPED_UNTIL: 'στον διανομέα {{courierId}} έως τις {{until, clock}}',
     },
 
     enum: {
@@ -275,6 +280,30 @@ export const serverEl: ServerTranslations = {
       SETTING_MIN: 'Η ρύθμιση {{setting}} πρέπει να είναι τουλάχιστον {{min}}.',
       SETTING_MIN_OR_OFF: 'Η ρύθμιση {{setting}} πρέπει να είναι τουλάχιστον {{min}}, ή 0 για απενεργοποίηση.',
       SETTING_MAX: 'Η ρύθμιση {{setting}} πρέπει να είναι το πολύ {{max}}.',
+      // Row 252: οι υπόλοιπες αρνήσεις της αποθήκευσης ρυθμίσεων.
+      SETTING_NOT_BOOLEAN: 'Η ρύθμιση {{setting}} πρέπει να είναι true ή false.',
+      SETTING_NOT_A_CHOICE: 'Η ρύθμιση {{setting}} πρέπει να είναι ένα από: {{choices}}.',
+      SETTING_FEE_ABOVE_CEILING:
+        'Η ρύθμιση {{setting}} μπορεί να είναι το πολύ {{ceiling}}, το ανώτατο ποσοστό του συνεταιρισμού. Αν ο συνεταιρισμός αποφάσισε υψηλότερο ποσοστό, ανεβάστε πρώτα το ανώτατο.',
+      SETTING_CEILING_BELOW_FEE:
+        'Η ρύθμιση {{setting}} δεν μπορεί να είναι κάτω από το ποσοστό που ισχύει ({{fee}}). Χαμηλώστε πρώτα το ποσοστό, ή στην ίδια αποθήκευση.',
+      SETTING_BOX_ORDER:
+        'Το $t(server.enum.boxSize.{{smaller}}) ({{smallerUnits}} μονάδες) δεν μπορεί να πιάνει περισσότερο χώρο από το $t(server.enum.boxSize.{{larger}}) ({{largerUnits}} μονάδες).',
+      SETTING_FAIRNESS_ALL_ZERO:
+        'Τα τρία βασικά βάρη δικαιοσύνης (χρόνος διαδρομής, ωριαία αμοιβή, αναμονή) δεν μπορούν να είναι όλα 0: η αντιστοίχιση δεν θα είχε τίποτα να ζυγίσει.',
+      SETTING_POLICY_VALUES: 'Η ρύθμιση {{setting}}: κάθε πολιτική αμοιβής πρέπει να είναι αριθμός από 0 έως 100.',
+      SETTING_POLICY_NOT_IN_MENU:
+        "Η πολιτική '{{policy}}' της ρύθμισης {{setting}} δεν υπάρχει στις πολιτικές αμοιβής. Επιτρέπονται: {{allowed}}.",
+      SETTING_MENU_DROPS_POLICY:
+        "Οι νέες πολιτικές αμοιβής αφήνουν έξω την '{{policy}}', που ισχύει για τη ρύθμιση {{setting}}. Επιτρέπονται: {{allowed}}. Στείλτε και τη ρύθμιση {{setting}} στην ίδια αποθήκευση.",
+      SETTING_PRESETS_NOT_LIST: 'Η ρύθμιση {{setting}} πρέπει να είναι λίστα γρήγορων απαντήσεων.',
+      SETTING_PRESETS_TOO_MANY: 'Η ρύθμιση {{setting}} μπορεί να έχει το πολύ {{max}} γρήγορες απαντήσεις.',
+      SETTING_PRESET_SHAPE:
+        'Η ρύθμιση {{setting}} πρέπει να είναι λίστα γρήγορων απαντήσεων, η καθεμία κείμενο ή { el, en }.',
+      SETTING_PRESET_EMPTY: 'Η ρύθμιση {{setting}} δεν μπορεί να έχει κενή γρήγορη απάντηση.',
+      SETTING_PRESET_TOO_LONG: 'Η ρύθμιση {{setting}}: κάθε γρήγορη απάντηση μπορεί να έχει το πολύ {{max}} χαρακτήρες.',
+      SETTING_DISPATCH_PHONE:
+        'Το τηλέφωνο συντονισμού πρέπει να είναι αριθμός τηλεφώνου: ψηφία, προαιρετικά με + στην αρχή, για παράδειγμα +30 24210 12345.',
       OFFLINE_POSITION_REFUSED: 'Είστε εκτός σύνδεσης, οπότε δεν αποθηκεύεται θέση',
       ADD_ON_NOT_AUTOMATIC:
         'Μια επιπλέον παραγγελία στον δρόμο δεν γίνεται ποτέ αποδεκτή αυτόματα. Ανοίξτε την και επιλέξτε.',
@@ -295,13 +324,18 @@ export const serverEl: ServerTranslations = {
       USUAL_PREP_MINUTES: 'Ο συνηθισμένος χρόνος προετοιμασίας είναι ακέραιος αριθμός λεπτών από 0 έως 90.',
       STACK_CHANGED:
         'Μία από τις δύο παραγγελίες άλλαξε πριν φτάσει η απάντησή σας, οπότε δεν έγινε αποδοχή. Ελέγξτε ξανά τις προτάσεις σας.',
-      FINISH_NOT_AFTER_PICKUP: 'Μόνο μια παραγγελία που έχει παραληφθεί μπορεί να σημειωθεί παραδομένη για τον διανομέα.',
+      FINISH_NOT_AFTER_PICKUP:
+        'Μόνο μια παραγγελία που έχει παραληφθεί μπορεί να σημειωθεί παραδομένη για τον διανομέα.',
       FINISH_NO_RIDER: 'Η παραγγελία δεν έχει διανομέα για να την ολοκληρώσετε.',
-      FINISH_TIME_OUT_OF_RANGE: 'Η ώρα παράδοσης πρέπει να είναι μετά το τελευταίο βήμα του διανομέα και όχι στο μέλλον.',
+      FINISH_TIME_OUT_OF_RANGE:
+        'Η ώρα παράδοσης πρέπει να είναι μετά το τελευταίο βήμα του διανομέα και όχι στο μέλλον.',
       FINISH_ALREADY_MOVED: 'Η παραγγελία έχει ήδη προχωρήσει.',
       OFFER_NOT_OPEN: 'Αυτή η πρόταση έχει ήδη λήξει ή αλλάξει.',
       FINISH_FAILED: 'Η ολοκλήρωση δεν αποθηκεύτηκε. Ελέγξτε την παραγγελία πριν δοκιμάσετε ξανά.',
-      ADMIN_REJECTED_REFUSED: 'Η απόρριψη είναι απάντηση του διανομέα. Για να μετακινήσετε την πρόταση, δώστε τη σε άλλον διανομέα.',
+      ADMIN_REJECTED_REFUSED:
+        'Η απόρριψη είναι απάντηση του διανομέα. Για να μετακινήσετε την πρόταση, δώστε τη σε άλλον διανομέα.',
+      ADMIN_REASON_ONLY_ON_CANCEL: 'Γραπτός λόγος στέλνεται μόνο με ακύρωση.',
+      ADMIN_STEP_NEEDS_RIDER: 'Αυτό το βήμα χρειάζεται διανομέα στην παραγγελία. Δώστε την πρώτα σε έναν διανομέα.',
       THIRD_DELIVERY_REFUSED:
         'Ο διανομέας έχει ήδη δύο παραγγελίες. Τρίτη δεν επιτρέπεται ποτέ· μεταφέρετε πρώτα μία από αυτές.',
       PERSONAL_DATA_WARNING:
@@ -339,6 +373,7 @@ export const serverEl: ServerTranslations = {
       LEAVE_NOT_WAITING: 'Μπορείτε να φύγετε μόνο όσο περιμένετε στο κατάστημα.',
       ROUTE_UNAVAILABLE: 'Η διαδρομή δεν μπορεί να σχεδιαστεί αυτή τη στιγμή.',
       ADDRESS_SEARCH_UNAVAILABLE: 'Η αναζήτηση δεν απαντά. Γράψτε τη διεύθυνση και βάλτε την καρφίτσα.',
+      TOWN_NAME_TOO_LONG: 'Το όνομα της πόλης μπορεί να έχει έως 60 χαρακτήρες.',
       ROAD_DISTANCES_UNAVAILABLE:
         'Οι οδικές αποστάσεις δεν είναι διαθέσιμες αυτή τη στιγμή, οπότε δεν μπορεί να υπολογιστεί τιμή. Δοκιμάστε ξανά σε ένα λεπτό.',
       REMOVAL_ORDER_CHANGED: 'Η παραγγελία άλλαξε όσο αποφασίζατε. Δείτε ξανά τη γραμμή.',
@@ -386,6 +421,7 @@ export const serverEl: ServerTranslations = {
       DISPATCH_STOPPED_ADMIN_OPEN: 'Οι διανομές έχουν σταματήσει μέχρι να ξαναρχίσουν.',
       DISPATCH_STOP_REASON_TEXT_LENGTH: 'Γράψτε την αιτία με έως 140 χαρακτήρες.',
       ADMIN_DISPLAY_NAME_LENGTH: 'Γράψτε το όνομά σας με έως 60 χαρακτήρες.',
+      ADMIN_DISPLAY_NAME_MISSING: 'Στείλτε ένα όνομα, ή ένα κενό για να το σβήσετε.',
     },
 
     notice: {
@@ -416,6 +452,7 @@ export const serverEl: ServerTranslations = {
         '{{rider}}: προτάθηκε ως μία ακόμα παραγγελία στον δρόμο, μαζί με την παραγγελία {{job}} (+{{extraKm, decimal}} χλμ., +{{extraMinutes}} λεπτά), χωρίς απάντηση',
       OFFERED_ADD_ON_NO_FIGURES:
         '{{rider}}: προτάθηκε ως μία ακόμα παραγγελία στον δρόμο, μαζί με την παραγγελία {{job}}, χωρίς απάντηση',
+      // Spec 0069 (AC-2): μια πρόταση χωρίς προθεσμία, αναπάντητη πέρα από το offerStuckMinutes του συνεταιρισμού.
       STUCK_OFFER: 'Κολλημένη πρόταση: {{rider}}, χωρίς απάντηση',
       STUCK_OFFER_PAIR: 'Κολλημένη πρόταση: {{rider}}, μαζί με την παραγγελία {{otherOrder}}, χωρίς απάντηση',
       STUCK_OFFER_ADD_ON: 'Κολλημένη πρόταση: {{rider}}, μία ακόμα παραγγελία με την παραγγελία {{job}}, χωρίς απάντηση',
