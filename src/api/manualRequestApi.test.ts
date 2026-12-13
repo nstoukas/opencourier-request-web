@@ -83,6 +83,25 @@ describe('manualRequestApi helper functions', () => {
       }
     })
 
+    // Row 246 rulings: the route's BAD_EMAIL mark must reach the sign in screen on the thrown error.
+    it('keeps the route\'s code on the thrown error (BAD_EMAIL), and sets none when the answer has none', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: jest.fn().mockResolvedValue({ message: 'Enter a valid email and password.', code: 'BAD_EMAIL' }),
+      } as any)
+      await expect(loginPartner('ana@shop..gr', 'secretpass')).rejects.toMatchObject({ status: 400, code: 'BAD_EMAIL' })
+
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: jest.fn().mockResolvedValue({ message: 'password must be longer than or equal to 8 characters' }),
+      } as any)
+      const error = await loginPartner('ana@shop.gr', 'short').catch((e) => e)
+      expect(error.status).toBe(400)
+      expect(error.code).toBeUndefined()
+    })
+
     it('falls back to default message and preserves HTTP status on failed response', async () => {
       global.fetch = jest.fn().mockResolvedValue({
         ok: false,

@@ -69,16 +69,17 @@ describe('/api/partner-auth/login API Route', () => {
     global.fetch = fetchSpy
 
     // Case 1: Empty body
+    // Row 246 rulings: the email is among what was refused, so the answer is marked BAD_EMAIL.
     const test1 = createMockReqRes({ method: 'POST', body: {} })
     await handler(test1.req, test1.res)
     expect(test1.resState.statusCode).toBe(400)
-    expect(test1.resState.jsonBody).toEqual({ message: 'Enter a valid email and password.' })
+    expect(test1.resState.jsonBody).toEqual({ message: 'Enter a valid email and password.', code: 'BAD_EMAIL' })
 
     // Case 2: Invalid email address format
     const test2 = createMockReqRes({ method: 'POST', body: { email: 'not-an-email', password: 'secret' } })
     await handler(test2.req, test2.res)
     expect(test2.resState.statusCode).toBe(400)
-    expect(test2.resState.jsonBody).toEqual({ message: 'Enter a valid email and password.' })
+    expect(test2.resState.jsonBody).toEqual({ message: 'Enter a valid email and password.', code: 'BAD_EMAIL' })
 
     // Case 3: Empty password string
     const test3 = createMockReqRes({ method: 'POST', body: { email: 'partner@example.com', password: '' } })
@@ -320,5 +321,88 @@ describe('/api/partner-auth/login API Route', () => {
 
     expect(resState.statusCode).toBe(429)
     expect(resState.headers['set-cookie']).toBeUndefined()
+  })
+
+  // Row 246 rulings: a refusal of the email's shape is marked `code: 'BAD_EMAIL'`, so the sign in page says the
+  // email looks wrong; any other refusal (a too short password) stays unmarked and keeps "don't match".
+  describe('Row 246 rulings: the route marks only a refusal of the email with BAD_EMAIL', () => {
+    it('marks its own refusal of an email the page lets through ("ana@shop..gr") and calls no backend', async () => {
+      const fetchSpy = jest.fn()
+      global.fetch = fetchSpy
+      const { req, res, resState } = createMockReqRes({ body: { email: 'ana@shop..gr', password: 'secretpass' } })
+      await handler(req, res)
+      expect(resState.statusCode).toBe(400)
+      expect(resState.jsonBody).toEqual({ message: 'Enter a valid email and password.', code: 'BAD_EMAIL' })
+      expect(fetchSpy).not.toHaveBeenCalled()
+    })
+
+    it('does not mark its own refusal when only the password was refused (good email, empty password)', async () => {
+      global.fetch = jest.fn()
+      const { req, res, resState } = createMockReqRes({ body: { email: 'ana@shop.gr', password: '' } })
+      await handler(req, res)
+      expect(resState.statusCode).toBe(400)
+      expect(resState.jsonBody).toEqual({ message: 'Enter a valid email and password.' })
+      expect(resState.jsonBody).not.toHaveProperty('code')
+    })
+
+    it('marks a backend 400 whose message names the email ("email must be an email")', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: jest.fn().mockResolvedValue({ statusCode: 400, message: ['email must be an email'], error: 'Bad Request' }),
+      } as any)
+      const { req, res, resState } = createMockReqRes({ body: { email: 'ana@shop.gr', password: 'secretpass' } })
+      await handler(req, res)
+      expect(resState.statusCode).toBe(400)
+      expect(resState.jsonBody).toEqual({ message: 'email must be an email', code: 'BAD_EMAIL' })
+      expect(resState.headers['set-cookie']).toBeUndefined()
+    })
+
+    it('marks a backend 400 that names the email among other refusals', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: jest.fn().mockResolvedValue({
+          statusCode: 400,
+          message: ['password must be longer than or equal to 8 characters', 'email must be an email'],
+          error: 'Bad Request',
+        }),
+      } as any)
+      const { req, res, resState } = createMockReqRes({ body: { email: 'ana@shop.gr', password: 'short' } })
+      await handler(req, res)
+      expect(resState.jsonBody).toEqual({
+        message: 'password must be longer than or equal to 8 characters; email must be an email',
+        code: 'BAD_EMAIL',
+      })
+    })
+
+    it('does not mark a backend 400 about a too short password', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 400,
+        json: jest.fn().mockResolvedValue({
+          statusCode: 400,
+          message: ['password must be longer than or equal to 8 characters'],
+          error: 'Bad Request',
+        }),
+      } as any)
+      const { req, res, resState } = createMockReqRes({ body: { email: 'ana@shop.gr', password: 'short' } })
+      await handler(req, res)
+      expect(resState.statusCode).toBe(400)
+      expect(resState.jsonBody).toEqual({ message: 'password must be longer than or equal to 8 characters' })
+      expect(resState.jsonBody).not.toHaveProperty('code')
+    })
+
+    it('does not mark a non-400 answer even when its message starts with "email " (a 401)', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: false,
+        status: 401,
+        json: jest.fn().mockResolvedValue({ message: 'email or password is wrong' }),
+      } as any)
+      const { req, res, resState } = createMockReqRes({ body: { email: 'ana@shop.gr', password: 'secretpass' } })
+      await handler(req, res)
+      expect(resState.statusCode).toBe(401)
+      expect(resState.jsonBody).not.toHaveProperty('code')
+    })
   })
 })

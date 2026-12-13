@@ -112,7 +112,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
 
     fireEvent.change(screen.getByLabelText(/^Name$/i), { target: { value: 'Kostas' } })
     fireEvent.change(screen.getByLabelText(/^Phone$/i), { target: { value: '6912345678' } })
-    fireEvent.change(screen.getByLabelText(/Street address or PO Box/i), { target: { value: 'Ermou 120' } })
+    fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Ermou 120' } })
     fireEvent.change(screen.getByLabelText(/^City$/i), { target: { value: 'Volos' } })
 
     // Save attempted without map pin
@@ -231,7 +231,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
     expect(screen.getByText('Pin confirmed')).toBeInTheDocument()
 
     // Change street: map disappears and Show on map button reappears
-    fireEvent.change(screen.getByLabelText(/Street address or PO Box/i), { target: { value: 'Kartali 5' } })
+    fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Kartali 5' } })
 
     expect(screen.queryByText('Pin confirmed')).not.toBeInTheDocument()
     const showOnMapBtn = await screen.findByRole('button', { name: 'Show on map' })
@@ -294,7 +294,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
 
     fireEvent.change(screen.getByLabelText(/^Name$/i), { target: { value: 'User' } })
     fireEvent.change(screen.getByLabelText(/^Phone$/i), { target: { value: '6912345678' } })
-    fireEvent.change(screen.getByLabelText(/Street address or PO Box/i), { target: { value: 'Street A' } })
+    fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Street A' } })
     fireEvent.change(screen.getByLabelText(/^City$/i), { target: { value: 'Volos' } })
 
     fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
@@ -304,7 +304,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
     })
 
     // While lookup is running, user edits street to 'Street B'
-    fireEvent.change(screen.getByLabelText(/Street address or PO Box/i), { target: { value: 'Street B' } })
+    fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Street B' } })
 
     // Lookup finishes for Street A
     act(() => {
@@ -340,7 +340,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
 
     fireEvent.change(screen.getByLabelText(/^Name$/i), { target: { value: 'Nikos' } })
     fireEvent.change(screen.getByLabelText(/^Phone$/i), { target: { value: '6912345678' } })
-    fireEvent.change(screen.getByLabelText(/Street address or PO Box/i), { target: { value: 'Nowhere' } })
+    fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Nowhere' } })
     fireEvent.change(screen.getByLabelText(/^City$/i), { target: { value: 'Volos' } })
 
     fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
@@ -604,14 +604,14 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
       fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ }))
 
-      expect(screen.getByLabelText(/Street address or PO Box/i)).toHaveValue('Κουμουνδούρου 20')
+      expect(screen.getByLabelText(/Street and number/i)).toHaveValue('Κουμουνδούρου 20')
       expect(searchInput).toHaveValue('Κουμουνδούρου 20, Βόλος')
       expect(await screen.findByText("The number isn't on the map. Check the pin.")).toBeInTheDocument()
 
       // Review ruling (Minor 5): in the dialog (compact), Clear empties only the search box; fields, pin and line stay.
       fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
       expect(searchInput).toHaveValue('')
-      expect(screen.getByLabelText(/Street address or PO Box/i)).toHaveValue('Κουμουνδούρου 20')
+      expect(screen.getByLabelText(/Street and number/i)).toHaveValue('Κουμουνδούρου 20')
       expect(screen.getByTestId('mock-pin-map-canvas')).toBeInTheDocument()
       expect(screen.getByText("The number isn't on the map. Check the pin.")).toBeInTheDocument()
 
@@ -666,7 +666,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
       expect(screen.queryByRole('button', { name: 'Show on map' })).not.toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Pin is on the entrance' })).toBeInTheDocument()
       expect(await screen.findByText("The number isn't on the map. Check the pin.")).toBeInTheDocument()
-      expect(screen.getByLabelText(/Street address or PO Box/i)).toHaveValue('Κουμουνδούρου 20')
+      expect(screen.getByLabelText(/Street and number/i)).toHaveValue('Κουμουνδούρου 20')
     })
 
     it('AC-2: moving the pin clears NUMBER_NOT_ON_MAP (but not ADDRESS_NOT_FOUND_ON_MAP), and a new numbered pick clears it', async () => {
@@ -705,7 +705,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
       expect(screen.queryByText("The number isn't on the map. Check the pin.")).not.toBeInTheDocument()
 
       // Moving the pin does NOT clear ADDRESS_NOT_FOUND_ON_MAP from Show on map
-      fireEvent.change(screen.getByLabelText(/Street address or PO Box/i), { target: { value: 'Άγνωστη 5' } })
+      fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Άγνωστη 5' } })
       ;(lookUpPinForAddress as jest.Mock).mockResolvedValueOnce({
         point: { latitude: 39.3622, longitude: 22.9425 },
         formattedAddress: null,
@@ -734,12 +734,12 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
         />,
       )
 
-      fireEvent.change(screen.getByLabelText(/Street address or PO Box/i), { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Κουμουνδούρου 20' } })
       fireEvent.change(screen.getByLabelText(/^City$/i), { target: { value: 'Βόλος' } })
       fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
 
       expect(await screen.findByText("The number isn't on the map. Check the pin.")).toBeInTheDocument()
-      expect(screen.getByLabelText(/Street address or PO Box/i)).toHaveValue('Κουμουνδούρου 20')
+      expect(screen.getByLabelText(/Street and number/i)).toHaveValue('Κουμουνδούρου 20')
     })
   })
 

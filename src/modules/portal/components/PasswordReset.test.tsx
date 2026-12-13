@@ -283,49 +283,72 @@ describe('PasswordReset component (Row 153)', () => {
       )
 
       // Step 1 in Greek
-      expect(screen.getByText('Γράψτε το email σύνδεσης. Αν ανήκει σε κατάστημα, θα σας στείλουμε κωδικό.')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Στείλτε μου κωδικό' })).toBeInTheDocument()
+      expect(screen.getByText('Γράψτε το email σύνδεσης. Αν ανήκει σε κατάστημα, θα σας στείλουμε κωδικό επαναφοράς.')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Στείλτε μου κωδικό επαναφοράς' })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Πίσω στη σύνδεση' })).toBeInTheDocument()
 
       // Client validation in Greek
       const emailInput = screen.getByLabelText(/^Email/i)
       fireEvent.change(emailInput, { target: { value: 'invalid-email' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Στείλτε μου κωδικό' }))
-      expect(screen.getByText('Γράψτε το email σύνδεσης και πατήστε Στείλτε μου κωδικό.')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Στείλτε μου κωδικό επαναφοράς' }))
+      expect(screen.getByText('Γράψτε το email σύνδεσης και πατήστε Στείλτε μου κωδικό επαναφοράς.')).toBeInTheDocument()
 
       // Submit valid email
       fireEvent.change(emailInput, { target: { value: 'chef@restaurant.gr' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Στείλτε μου κωδικό' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Στείλτε μου κωδικό επαναφοράς' }))
 
       // Step 2 in Greek
-      expect(await screen.findByText('Αν το email ανήκει σε κατάστημα, ένας εξαψήφιος κωδικός έρχεται. Ισχύει για 15 λεπτά.')).toBeInTheDocument()
-      expect(screen.getByLabelText('Κωδικός από το email')).toBeInTheDocument()
+      expect(await screen.findByText('Αν το email ανήκει σε κατάστημα, ένας εξαψήφιος κωδικός επαναφοράς έρχεται. Ισχύει για 15 λεπτά.')).toBeInTheDocument()
+      expect(screen.getByLabelText('Κωδικός επαναφοράς από το email')).toBeInTheDocument()
       expect(screen.getByLabelText('Νέος κωδικός πρόσβασης')).toBeInTheDocument()
       expect(screen.getByText('8 έως 72 χαρακτήρες.')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Ορισμός νέου κωδικού' })).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Αποστολή νέου κωδικού' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Ορισμός νέου κωδικού πρόσβασης' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Αποστολή νέου κωδικού επαναφοράς' })).toBeInTheDocument()
 
       // Code validation in Greek
-      fireEvent.change(screen.getByLabelText('Κωδικός από το email'), { target: { value: '12' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Ορισμός νέου κωδικού' }))
-      expect(screen.getByText('Ο κωδικός είναι τα 6 ψηφία από το email.')).toBeInTheDocument()
+      fireEvent.change(screen.getByLabelText('Κωδικός επαναφοράς από το email'), { target: { value: '12' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Ορισμός νέου κωδικού πρόσβασης' }))
+      expect(screen.getByText('Ο κωδικός επαναφοράς είναι τα 6 ψηφία από το email.')).toBeInTheDocument()
 
       // Password length validation in Greek
-      fireEvent.change(screen.getByLabelText('Κωδικός από το email'), { target: { value: '123456' } })
+      fireEvent.change(screen.getByLabelText('Κωδικός επαναφοράς από το email'), { target: { value: '123456' } })
       fireEvent.change(screen.getByLabelText('Νέος κωδικός πρόσβασης'), { target: { value: '123' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Ορισμός νέου κωδικού' }))
-      expect(screen.getByText('Ο νέος κωδικός πρέπει να έχει 8 έως 72 χαρακτήρες.')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Ορισμός νέου κωδικού πρόσβασης' }))
+      expect(screen.getByText('Ο νέος κωδικός πρόσβασης πρέπει να έχει 8 έως 72 χαρακτήρες.')).toBeInTheDocument()
 
       // Submit valid
       fireEvent.change(screen.getByLabelText('Νέος κωδικός πρόσβασης'), { target: { value: 'validSecret99' } })
-      fireEvent.click(screen.getByRole('button', { name: 'Ορισμός νέου κωδικού' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Ορισμός νέου κωδικού πρόσβασης' }))
 
       // Step 3 in Greek
-      expect(await screen.findByText('Ο κωδικός άλλαξε')).toBeInTheDocument()
+      expect(await screen.findByText('Ο κωδικός πρόσβασης άλλαξε')).toBeInTheDocument()
       expect(screen.getByRole('status')).toHaveTextContent(
-        'Συνδεθείτε με τον νέο σας κωδικό. Το κλειδί API σας απενεργοποιήθηκε. Ζητήστε νέο από τον συνεταιρισμό.'
+        'Συνδεθείτε με τον νέο σας κωδικό πρόσβασης. Το κλειδί API σας απενεργοποιήθηκε. Ζητήστε νέο από τον συνεταιρισμό.'
       )
       expect(screen.getByRole('button', { name: 'Σύνδεση' })).toBeInTheDocument()
+    })
+
+    // Row 246: a refused emailed code is never read as a refused password. The server's code is worded from the
+    // copied server words (serverEl.ts), which say "κωδικός επαναφοράς".
+    it('a refused code (RESET_CODE_REFUSED) reads "Ο κωδικός επαναφοράς είναι λάθος" in Greek', async () => {
+      ;(api.requestPasswordResetCode as jest.Mock).mockResolvedValue(undefined)
+      const refusal = Object.assign(new Error('The code is wrong or expired. Ask for a new one.'), {
+        statusCode: 400,
+        code: 'RESET_CODE_REFUSED',
+      })
+      ;(api.resetPartnerPassword as jest.Mock).mockRejectedValue(refusal)
+
+      render(
+        <I18nextProvider i18n={i18nEl}>
+          <PasswordReset initialEmail="chef@restaurant.gr" onBack={onBackMock} />
+        </I18nextProvider>,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Στείλτε μου κωδικό επαναφοράς' }))
+      fireEvent.change(await screen.findByLabelText('Κωδικός επαναφοράς από το email'), { target: { value: '123456' } })
+      fireEvent.change(screen.getByLabelText('Νέος κωδικός πρόσβασης'), { target: { value: 'validSecret99' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Ορισμός νέου κωδικού πρόσβασης' }))
+
+      expect(await screen.findByText('Ο κωδικός επαναφοράς είναι λάθος ή έχει λήξει. Ζητήστε νέο.')).toBeInTheDocument()
     })
   })
 })

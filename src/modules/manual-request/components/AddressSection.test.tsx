@@ -440,7 +440,7 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
     it('does not render "Floor and doorbell" (moved to CustomerDialog in spec 0016), renders Street, City and Zip', () => {
       render(<AddressSectionWrapper compact={true} />)
       expect(screen.queryByLabelText(/Floor and doorbell/i)).not.toBeInTheDocument()
-      expect(screen.getByLabelText(/Street address or PO Box/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/Street and number/i)).toBeInTheDocument()
       expect(screen.getByLabelText(/^City$/i)).toBeInTheDocument()
       expect(screen.getByLabelText(/ZIP \/ Postal code/i)).toBeInTheDocument()
     })
@@ -859,6 +859,45 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
         pinKey: addressPinKey({ streetAddress: ['25ης Μαρτίου'], city: 'Βόλος', zipCode: '38221' }),
         numberFromTyping: false,
       })
+    })
+  })
+
+  // Row 246: the street label said "Street address or PO Box" (left from the US original); a rider cannot
+  // deliver food to a PO box. Both the saved customer form (compact) and the order form's typed fallback
+  // say "Street and number", in English and in Greek.
+  describe('Row 246: the street label is "Street and number", never a PO box', () => {
+    function renderIn(language: 'en' | 'el', compact: boolean) {
+      return render(
+        <I18nextProvider i18n={createI18n(language)}>
+          <AddressSectionWrapper compact={compact} />
+        </I18nextProvider>,
+      )
+    }
+
+    it('saved customer form (compact) labels the street "Street and number" in English, with no PO box anywhere', () => {
+      const { container } = renderIn('en', true)
+      expect(screen.getByLabelText('Street and number')).toBeInTheDocument()
+      expect(container.textContent).not.toMatch(/PO Box/i)
+      expect(screen.queryByLabelText(/PO Box/i)).not.toBeInTheDocument()
+    })
+
+    it('saved customer form (compact) labels the street "Οδός και αριθμός" in Greek, with no θυρίδα anywhere', () => {
+      const { container } = renderIn('el', true)
+      expect(screen.getByLabelText('Οδός και αριθμός')).toBeInTheDocument()
+      expect(container.textContent).not.toMatch(/θυρίδα/i)
+    })
+
+    it('order form typed fallback labels the street "Street and number" in English and "Οδός και αριθμός" in Greek', () => {
+      const en = renderIn('en', false)
+      fireEvent.click(screen.getByRole('button', { name: "Can't find it? Type it" }))
+      expect(screen.getByLabelText('Street and number')).toBeInTheDocument()
+      expect(en.container.textContent).not.toMatch(/PO Box/i)
+      en.unmount()
+
+      const el = renderIn('el', false)
+      fireEvent.click(screen.getByRole('button', { name: 'Δεν τη βρίσκετε; Πληκτρολογήστε την' }))
+      expect(screen.getByLabelText('Οδός και αριθμός')).toBeInTheDocument()
+      expect(el.container.textContent).not.toMatch(/θυρίδα/i)
     })
   })
 })

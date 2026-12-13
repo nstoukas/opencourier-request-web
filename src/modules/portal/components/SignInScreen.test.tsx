@@ -90,6 +90,26 @@ describe('signInErrorMessage() helper', () => {
   })
 })
 
+describe('signInErrorMessage() helper, row 246 rulings', () => {
+  const tEn = createI18n('en').t
+  const tEl = createI18n('el').t
+
+  it('maps a 400 marked BAD_EMAIL to the bad email line, in English and Greek', () => {
+    const error = Object.assign(new Error('Enter a valid email and password.'), { status: 400, code: 'BAD_EMAIL' })
+    const key = signInErrorMessage(error)
+    expect(key).toBe('signIn.badEmail')
+    expect(tEn(key)).toBe("That doesn't look like an email address. Check it and try again.")
+    expect(tEl(key)).toBe('Αυτό δεν μοιάζει με email. Ελέγξτε το και δοκιμάστε ξανά.')
+  })
+
+  it('keeps "don\'t match" for a 400 with no code or another code (a too short password is never a restaurant\'s)', () => {
+    expect(signInErrorMessage(Object.assign(new Error('x'), { status: 400 }))).toBe('signIn.wrongCredentials')
+    expect(signInErrorMessage(Object.assign(new Error('x'), { status: 400, code: 'BAD_REQUEST' }))).toBe(
+      'signIn.wrongCredentials',
+    )
+  })
+})
+
 describe('SignInScreen component', () => {
   const onSignedInMock = jest.fn()
 
@@ -509,7 +529,7 @@ describe('SignInScreen component', () => {
       expect(restoredPasswordInput).toHaveValue('')
     })
 
-    it('renders "Ξεχάσατε τον κωδικό;" in Greek', () => {
+    it('renders "Ξεχάσατε τον κωδικό πρόσβασης;" in Greek (row 246: the password is never a bare κωδικός)', () => {
       const i18n = createI18n('el')
       render(
         <I18nextProvider i18n={i18n}>
@@ -517,7 +537,157 @@ describe('SignInScreen component', () => {
         </I18nextProvider>,
       )
 
-      expect(screen.getByRole('button', { name: 'Ξεχάσατε τον κωδικό;' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Ξεχάσατε τον κωδικό πρόσβασης;' })).toBeInTheDocument()
+    })
+  })
+
+  // Row 246: a malformed email said "That email and password don't match", which sends the restaurant to the
+  // password. The page now says the email looks wrong, before sending, in both languages.
+  describe('Row 246: a malformed email is said as one, before sending', () => {
+    const badEmailEn = "That doesn't look like an email address. Check it and try again."
+    const badEmailEl = 'Αυτό δεν μοιάζει με email. Ελέγξτε το και δοκιμάστε ξανά.'
+
+    function renderIn(language: 'en' | 'el') {
+      return render(
+        <I18nextProvider i18n={createI18n(language)}>
+          <SignInScreen onSignedIn={onSignedInMock} />
+        </I18nextProvider>,
+      )
+    }
+
+    it('"ana@shop" shows the bad email line in English, never "don\'t match", and sends nothing', async () => {
+      renderIn('en')
+      fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: 'ana@shop' } })
+      fireEvent.change(screen.getByLabelText(/^Password/i), { target: { value: 'secretpass' } })
+      fireEvent.click(screen.getByRole('button', { name: /^Sign In$/i }))
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent(badEmailEn)
+      expect(alert.textContent).not.toMatch(/don't match/)
+      expect(api.loginPartner).not.toHaveBeenCalled()
+      expect(onSignedInMock).not.toHaveBeenCalled()
+    })
+
+    it('"nikos@" shows the bad email line in Greek and sends nothing', async () => {
+      renderIn('el')
+      fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: 'nikos@' } })
+      fireEvent.change(screen.getByLabelText('Κωδικός πρόσβασης'), { target: { value: 'secretpass' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Σύνδεση' }))
+
+      const alert = await screen.findByRole('alert')
+      expect(alert).toHaveTextContent(badEmailEl)
+      expect(alert.textContent).not.toMatch(/δεν ταιριάζουν/)
+      expect(api.loginPartner).not.toHaveBeenCalled()
+    })
+
+    // A type="email" input already strips surrounding spaces from its value (browsers and JSDOM alike), so
+    // this pins what the restaurant sees, not the .trim() call itself.
+    it('surrounding spaces: "  ana@shop  " is refused, "  ana@shop.gr  " is sent as ana@shop.gr', async () => {
+      ;(api.loginPartner as jest.Mock).mockResolvedValue({ email: 'ana@shop.gr', language: null })
+      renderIn('en')
+      const emailInput = screen.getByLabelText(/^Email/i)
+      fireEvent.change(emailInput, { target: { value: '  ana@shop  ' } })
+      fireEvent.change(screen.getByLabelText(/^Password/i), { target: { value: 'secretpass' } })
+      fireEvent.click(screen.getByRole('button', { name: /^Sign In$/i }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(badEmailEn)
+      expect(api.loginPartner).not.toHaveBeenCalled()
+
+      fireEvent.change(emailInput, { target: { value: '  ana@shop.gr  ' } })
+      fireEvent.click(screen.getByRole('button', { name: /^Sign In$/i }))
+      await waitFor(() => expect(api.loginPartner).toHaveBeenCalledWith('ana@shop.gr', 'secretpass'))
+      await waitFor(() => expect(onSignedInMock).toHaveBeenCalledTimes(1))
+    })
+
+    it('empty fields come first: a malformed email with no password still says the fields are missing', async () => {
+      renderIn('en')
+      fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: 'ana@shop' } })
+      fireEvent.click(screen.getByRole('button', { name: /^Sign In$/i }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('Enter your email and password, then press Sign In.')
+      expect(screen.queryByText(badEmailEn)).not.toBeInTheDocument()
+      expect(api.loginPartner).not.toHaveBeenCalled()
+    })
+
+    // Review Minor, ruled: an email the page lets through but the sign in route refuses (zod's .email() is
+    // stricter than the page's pattern) comes back as a 400 marked BAD_EMAIL, and reads as the bad email line.
+    it('a 400 marked BAD_EMAIL from the route ("ana@shop..gr") shows the bad email line in English and Greek', async () => {
+      const refusal = Object.assign(new Error('Enter a valid email and password.'), { status: 400, code: 'BAD_EMAIL' })
+      ;(api.loginPartner as jest.Mock).mockRejectedValue(refusal)
+
+      const en = renderIn('en')
+      fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: 'ana@shop..gr' } })
+      fireEvent.change(screen.getByLabelText(/^Password/i), { target: { value: 'secretpass' } })
+      fireEvent.click(screen.getByRole('button', { name: /^Sign In$/i }))
+      const alertEn = await screen.findByRole('alert')
+      expect(alertEn).toHaveTextContent(badEmailEn)
+      expect(alertEn.textContent).not.toMatch(/don't match/)
+      expect(api.loginPartner).toHaveBeenCalledWith('ana@shop..gr', 'secretpass')
+      en.unmount()
+
+      renderIn('el')
+      fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: 'ana@shop..gr' } })
+      fireEvent.change(screen.getByLabelText('Κωδικός πρόσβασης'), { target: { value: 'secretpass' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Σύνδεση' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(badEmailEl)
+    })
+
+    it('a 400 with no code (a password the backend refuses as too short) still reads "don\'t match"', async () => {
+      const refusal = Object.assign(new Error('password must be longer than or equal to 8 characters'), { status: 400 })
+      ;(api.loginPartner as jest.Mock).mockRejectedValue(refusal)
+      renderIn('en')
+      fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: 'ana@shop.gr' } })
+      fireEvent.change(screen.getByLabelText(/^Password/i), { target: { value: 'short' } })
+      fireEvent.click(screen.getByRole('button', { name: /^Sign In$/i }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        "That email and password don't match. Check for typos and try again.",
+      )
+      expect(screen.queryByText(badEmailEn)).not.toBeInTheDocument()
+    })
+  })
+
+  // Row 246: in Greek "Κωδικός" meant both the password and the emailed code. The sign in card always says
+  // "κωδικός πρόσβασης" for the password; English already said "password" and is unchanged.
+  describe('Row 246: the Greek sign in card says "κωδικός πρόσβασης" for the password', () => {
+    it('labels the password field "Κωδικός πρόσβασης" in Greek and "Password" in English', () => {
+      const el = render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <SignInScreen onSignedIn={onSignedInMock} />
+        </I18nextProvider>,
+      )
+      expect(screen.getByLabelText('Κωδικός πρόσβασης')).toHaveAttribute('type', 'password')
+      expect(
+        screen.getByText('Συνδεθείτε με το email και τον κωδικό πρόσβασης που έδωσε ο συνεταιρισμός στο κατάστημά σας.'),
+      ).toBeInTheDocument()
+      el.unmount()
+
+      render(
+        <I18nextProvider i18n={createI18n('en')}>
+          <SignInScreen onSignedIn={onSignedInMock} />
+        </I18nextProvider>,
+      )
+      expect(screen.getByLabelText('Password')).toHaveAttribute('type', 'password')
+    })
+
+    it('says the missing fields and the wrong credentials with "κωδικό πρόσβασης" / "κωδικός πρόσβασης" in Greek', async () => {
+      const error = Object.assign(new Error('Invalid credentials'), { status: 401 })
+      ;(api.loginPartner as jest.Mock).mockRejectedValue(error)
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <SignInScreen onSignedIn={onSignedInMock} />
+        </I18nextProvider>,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'Σύνδεση' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Συμπληρώστε το email και τον κωδικό πρόσβασης και πατήστε Σύνδεση.',
+      )
+
+      fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: 'ana@shop.gr' } })
+      fireEvent.change(screen.getByLabelText('Κωδικός πρόσβασης'), { target: { value: 'wrongpass' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Σύνδεση' }))
+      await waitFor(() =>
+        expect(screen.getByRole('alert')).toHaveTextContent(
+          'Το email και ο κωδικός πρόσβασης δεν ταιριάζουν. Ελέγξτε για λάθη και δοκιμάστε ξανά.',
+        ),
+      )
     })
   })
 })
