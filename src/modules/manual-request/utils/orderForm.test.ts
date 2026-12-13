@@ -426,3 +426,42 @@ describe('orderForm pure utilities (spec 0006 & 0016)', () => {
     })
   })
 })
+
+// Row 235 ruling: the courier app rebuilds composeAdminNote's first line by hand (`adminFloorLine` in
+// opencourier-mobile's src/utilities/jobCard.ts) to take it off the customer's note. These are the exact
+// strings that copy expects, shared word for word with the courier app's jobCard tests: if one changes here,
+// the mobile copy and its tests must change in the same row, or riders read this English line as the
+// customer's note again.
+describe('composeAdminNote: the shapes the courier app reads (row 235)', () => {
+  const ADMIN_LINE = 'Floor: 3 · Doorbell: Papadopoulou'
+  const ADMIN_LINE_AND_NOTE = 'Floor: 3 · Doorbell: Papadopoulou\nRing twice'
+  const FLOOR_ONLY_LINE_AND_NOTE = 'Floor: 3\nRing twice'
+  const DOORBELL_ONLY_LINE_AND_NOTE = 'Doorbell: Papadopoulou\nRing twice'
+
+  it('shape 1, the floor line alone: "Floor: 3 · Doorbell: Papadopoulou", nothing after it', () => {
+    expect(composeAdminNote('3', 'Papadopoulou', '')).toBe(ADMIN_LINE)
+  })
+
+  it('shape 2, the floor line, one line break, then the restaurant note (as riderNoteText sends it)', () => {
+    const stored = composeAdminNote('3', 'Papadopoulou', 'Ring twice')
+    expect(stored).toBe(ADMIN_LINE_AND_NOTE)
+    // The split the courier app makes: the first line, then exactly the note the rider sees as the restaurant's.
+    const [line, ...rest] = stored.split('\n')
+    expect(line).toBe(ADMIN_LINE)
+    expect(rest.join('\n')).toBe(riderNoteText('Ring twice'))
+  })
+
+  it('each part alone keeps its own words, floor before doorbell, joined by " · " only when both are there', () => {
+    expect(composeAdminNote('3', '', 'Ring twice')).toBe(FLOOR_ONLY_LINE_AND_NOTE)
+    expect(composeAdminNote('', 'Papadopoulou', 'Ring twice')).toBe(DOORBELL_ONLY_LINE_AND_NOTE)
+  })
+
+  it('a note cut to fit behind the line is still the start of the note the rider sees (the courier app compares by prefix)', () => {
+    const note = `Ring twice ${'and wait by the blue door '.repeat(12)}`.trim()
+    const stored = composeAdminNote('3', 'Papadopoulou', note)
+    expect(stored.startsWith(`${ADMIN_LINE}\n`)).toBe(true)
+    const rest = stored.slice(ADMIN_LINE.length + 1).trim()
+    expect(rest.length).toBeLessThan(riderNoteText(note).length)
+    expect(riderNoteText(note).startsWith(rest)).toBe(true)
+  })
+})
