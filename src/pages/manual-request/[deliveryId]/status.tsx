@@ -44,6 +44,12 @@ import { PageHeader } from '../../../modules/portal/components/PortalFrame'
 import { CancelDeliveryDialog } from '../../../modules/cancel/CancelDeliveryDialog'
 import { CancelOutcome } from '../../../modules/cancel/CancelOutcome'
 import { isPlaceholderOnly } from '../../../modules/manual-request/utils/orderItems'
+import {
+  dropoffTimeLine,
+  estimateShown,
+  pickupProven,
+  pickupTimeLine,
+} from '../../../modules/manual-request/utils/orderTimes'
 
 const TERMINAL_STATUSES = new Set(['DROPPED_OFF', 'CANCELED', 'FAILED'])
 
@@ -110,6 +116,11 @@ function PartnerDeliveryDetails({
   const customerNotes = (data.customerNotes ?? []).filter(
     (note): note is string => typeof note === 'string' && note.trim() !== '',
   )
+  // Row 242 (test round F7): each time named for what it holds now. The ready time is ReadyControls' line; the
+  // pickup moment shows once the rider is known to have the food; the drop off time reads "Delivered" once
+  // delivered; the estimate (kept current by the backend) shows while the order is still on its way.
+  const pickedUp = pickupProven(data.status, data.cancelledFromStatus)
+  const dropoffLine = dropoffTimeLine(data.status, data.dropoffReadyAt)
 
   return (
     <div className="space-y-6">
@@ -139,10 +150,15 @@ function PartnerDeliveryDetails({
           </p>
         )}
         <DetailList
+          // `...(cond ? [item] : [])` adds the line only when the condition holds, and nothing otherwise.
           items={[
+            ...(pickedUp ? [{ label: t('orderPage.pickedUp'), value: format.dateTime(data.pickupReadyAt) }] : []),
+            ...(estimateShown(data.status)
+              ? [{ label: t('orderPage.dropoffEta'), value: format.dateTime(data.dropoffEta) }]
+              : []),
+            // A template string as the key: `dropoffLine.labelKey` is one of the keys the language files have.
+            { label: t(`orderPage.${dropoffLine.labelKey}`), value: format.dateTime(dropoffLine.value) },
             { label: t('orderPage.pickupDeadline'), value: format.dateTime(data.pickupDeadlineAt) },
-            { label: t('orderPage.dropoffReady'), value: format.dateTime(data.dropoffReadyAt) },
-            { label: t('orderPage.dropoffEta'), value: format.dateTime(data.dropoffEta) },
             { label: t('orderPage.dropoffDeadline'), value: format.dateTime(data.dropoffDeadlineAt) },
           ]}
         />
@@ -300,6 +316,10 @@ function PartnerDeliveryDetails({
 function AdminDeliveryDetails({ data }: { data: ManualRequestDeliveryDto }) {
   const { t } = useTranslation()
   const format = useFormat()
+  // Row 242: the same names as the restaurant's view. This answer has no cancel status, so only the status proves
+  // a pickup; otherwise the neutral "Pickup time".
+  const pickupLine = pickupTimeLine(data.pickupReadyAt, pickupProven(data.status))
+  const dropoffLine = dropoffTimeLine(data.status, data.dropoffReadyAt)
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -333,7 +353,7 @@ function AdminDeliveryDetails({ data }: { data: ManualRequestDeliveryDto }) {
             { label: t('orderPage.business'), value: data.pickupBusinessName },
             { label: t('orderPage.phone'), value: data.pickupPhoneNumber },
             { label: t('orderPage.notes'), value: data.pickupNotes ?? '—' },
-            { label: t('orderPage.ready'), value: format.dateTime(data.pickupReadyAt) },
+            { label: t(`orderPage.${pickupLine.labelKey}`), value: format.dateTime(pickupLine.value) },
             { label: t('orderPage.deadline'), value: format.dateTime(data.pickupDeadlineAt) },
           ]}
         />
@@ -350,8 +370,10 @@ function AdminDeliveryDetails({ data }: { data: ManualRequestDeliveryDto }) {
             { label: t('orderPage.business'), value: data.dropoffBusinessName || '—' },
             { label: t('orderPage.phone'), value: data.dropoffPhoneNumber },
             { label: t('orderPage.notes'), value: data.dropoffNotes ?? '—' },
-            { label: t('orderPage.ready'), value: format.dateTime(data.dropoffReadyAt) },
-            { label: t('orderPage.eta'), value: format.dateTime(data.dropoffEta) },
+            { label: t(`orderPage.${dropoffLine.labelKey}`), value: format.dateTime(dropoffLine.value) },
+            ...(estimateShown(data.status)
+              ? [{ label: t('orderPage.dropoffEta'), value: format.dateTime(data.dropoffEta) }]
+              : []),
             { label: t('orderPage.deadline'), value: format.dateTime(data.dropoffDeadlineAt) },
           ]}
         />

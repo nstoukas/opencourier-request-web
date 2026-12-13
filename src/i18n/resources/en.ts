@@ -326,8 +326,11 @@ export const en = {
   // The order page: one delivery's status and details.
   orderPage: {
     pickupDeadline: 'Pickup deadline',
-    dropoffReady: 'Dropoff ready',
-    dropoffEta: 'Dropoff ETA',
+    dropoffEta: 'Estimated delivery',
+    pickedUp: 'Picked up',
+    pickupTime: 'Pickup time',
+    dropoffAsked: 'Drop off time asked',
+    delivered: 'Delivered',
     dropoffDeadline: 'Dropoff deadline',
     name: 'Name',
     phone: 'Phone',
@@ -368,9 +371,7 @@ export const en = {
     partnerId: 'Partner ID',
     locationId: 'Location ID',
     business: 'Business',
-    ready: 'Ready',
     deadline: 'Deadline',
-    eta: 'ETA',
     currency: 'Currency',
     pay: 'Pay',
     unassigned: 'Unassigned',

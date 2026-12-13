@@ -114,7 +114,7 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
     expect(screen.queryByText('Pickup ready')).not.toBeInTheDocument()
     expect(screen.getByText('Ready at 13:20')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '+10' })).toBeInTheDocument()
-    expect(screen.getByText('Dropoff ready')).toBeInTheDocument()
+    expect(screen.getByText('Drop off time asked')).toBeInTheDocument()
 
     // Courier details rendered through DetailList; Row 241 removes the internal courier ID from the page
     expect(screen.getByText('Courier')).toBeInTheDocument()
