@@ -11,6 +11,9 @@ import { createI18n } from '../../i18n/createI18n'
 // stored for admin is two lines ("Floor: 3 · Doorbell: Papadopoulou", then the note); before the fix the page
 // drew them run together on one line. JSDOM draws no CSS, so these tests pin that each note reaches its value
 // cell with the line break intact, under the right label in both languages, in a cell that keeps line breaks.
+// Row 241 (merged before this row) shows the restaurant its note without the admin's "Floor: · Doorbell:" line
+// (floor and doorbell have their own rows), and the note as first sent only once an edit changed it, under
+// "Note as first sent". So the restaurant's view is pinned with a two line note an edit changed.
 
 const mockRouter = { query: { deliveryId: 'del-notes-235' } as Record<string, any> }
 jest.mock('next/router', () => ({ useRouter: () => mockRouter }))
@@ -45,6 +48,8 @@ jest.mock('../complaints/RiderComplaintSection', () => ({ RiderComplaintSection:
 const ADMIN_LINE = 'Floor: 3 · Doorbell: Papadopoulou'
 const ADMIN_LINE_AND_NOTE = `${ADMIN_LINE}\nRing twice`
 const SELLER_NOTE = 'Ring twice\nBlue door, second bell'
+// The restaurant's note after an Edit changed it, two lines, stored behind the admin line.
+const EDITED_NOTE = 'Ring three times\nSide gate'
 
 const i18nEn = createI18n('en')
 const i18nEl = createI18n('el')
@@ -97,16 +102,16 @@ describe('order page: notes keep their line breaks (row 235)', () => {
   })
 
   it.each([
-    ['en', i18nEn, 'Notes', 'Seller notes'],
-    ['el', i18nEl, 'Σημειώσεις', 'Σημειώσεις καταστήματος'],
+    ['en', i18nEn, 'Notes', 'Note as first sent', 'Floor', 'Doorbell'],
+    ['el', i18nEl, 'Σημειώσεις', 'Σημείωση όπως στάλθηκε αρχικά', 'Όροφος', 'Κουδούνι'],
   ])(
-    '(%s) the stored note and the restaurant note each keep their line break, under their own label',
-    (_lang, i18n, notesLabel, sellerNotesLabel) => {
-      ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue(partnerOrder(ADMIN_LINE_AND_NOTE))
+    '(%s) the edited note and the note as first sent each keep their line break, under their own label',
+    (_lang, i18n, notesLabel, sellerNotesLabel, floorLabel, doorbellLabel) => {
+      ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue(partnerOrder(`${ADMIN_LINE}\n${EDITED_NOTE}`))
 
       const { container } = renderIn(i18n)
 
-      const notes = valueCell(container, 'Floor: 3 · Doorbell: Papadopoulou\nRing twice')
+      const notes = valueCell(container, 'Ring three times\nSide gate')
       expect(notes.previousElementSibling?.textContent).toBe(notesLabel)
       expect(notes).toHaveClass('whitespace-pre-line')
 
@@ -114,20 +119,32 @@ describe('order page: notes keep their line breaks (row 235)', () => {
       expect(sellerNotes.previousElementSibling?.textContent).toBe(sellerNotesLabel)
       expect(sellerNotes).toHaveClass('whitespace-pre-line')
 
-      // Never the two lines run together, the way the page drew them before.
-      expect(container.textContent).not.toContain('PapadopoulouRing twice')
-      expect(container.textContent).not.toContain('Papadopoulou Ring twice')
+      // The admin line's floor and doorbell are not lost: each has its own row (row 241).
+      expect(valueCell(container, '3').previousElementSibling?.textContent).toBe(floorLabel)
+      expect(valueCell(container, 'Papadopoulou').previousElementSibling?.textContent).toBe(doorbellLabel)
+
+      // Never the two lines of either note run together, the way the page drew them before.
+      expect(container.textContent).not.toContain('Ring three timesSide gate')
+      expect(container.textContent).not.toContain('Ring three times Side gate')
+      expect(container.textContent).not.toContain('Ring twiceBlue door')
+      expect(container.textContent).not.toContain('Ring twice Blue door')
     }
   )
 
-  it('the floor line alone (an order with no note) shows as one line, under Notes', () => {
+  it('the floor line alone (an order with no note) shows no note under Notes, floor and doorbell in their own rows', () => {
     ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue(partnerOrder(ADMIN_LINE))
 
     const { container } = renderIn(i18nEn)
 
-    const notes = valueCell(container, 'Floor: 3 · Doorbell: Papadopoulou')
-    expect(notes.previousElementSibling?.textContent).toBe('Notes')
-    expect(notes).toHaveClass('whitespace-pre-line')
+    // Row 241: the stored text is only the admin line, so the restaurant has written no note.
+    const dropoffNotes = Array.from(container.querySelectorAll('dd')).filter(
+      (dd) => dd.previousElementSibling?.textContent === 'Notes',
+    )
+    // The pickup's Notes first, then the drop off's.
+    expect(dropoffNotes[dropoffNotes.length - 1]?.textContent).toBe('—')
+    expect(valueCell(container, '3').previousElementSibling?.textContent).toBe('Floor')
+    expect(valueCell(container, 'Papadopoulou').previousElementSibling?.textContent).toBe('Doorbell')
+    expect(container.textContent).not.toContain('Floor: 3')
   })
 
   it.each([

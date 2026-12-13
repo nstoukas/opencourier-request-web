@@ -778,7 +778,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
       ).toBeInTheDocument()
       // Saved customer dialog has no "Can't find it? Type it" path; its compact typed fields stay visible.
       expect(screen.queryByRole('button', { name: "Can't find it? Type it" })).not.toBeInTheDocument()
-      expect(screen.getByLabelText(/Street address or PO Box/i)).toBeInTheDocument()
+      expect(screen.getByLabelText(/Street and number/i)).toBeInTheDocument()
 
       const calledUrl = fetchMock.mock.calls[0][0] as string
       const parsed = new URL(calledUrl, 'http://localhost:3090')
@@ -822,7 +822,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
         />,
       )
 
-      fireEvent.change(screen.getByLabelText(/Street address or PO Box/i), { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Κουμουνδούρου 20' } })
       fireEvent.change(screen.getByLabelText(/^City$/i), { target: { value: 'Βόλος' } })
 
       // 503, 502, timeout, 400 all show the unavailable line and keep no map open.

@@ -53,7 +53,13 @@ describe('AddressSection pick keeps a number equal to the street name\'s last wo
     ['the order form', false],
     ['the saved customer dialog', true],
   ])('in %s, picking "Πάροδος 3" at number 3 saves the street line "Πάροδος 3 3"', async (_where, compact) => {
-    global.fetch = jest.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve([parodosResult]) })
+    // Spec 0073 (row 240): the search goes through the partner proxy to the co-op's own address service, which
+    // answers in the backend's envelope, read as text by the request helper.
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: () => Promise.resolve(JSON.stringify({ error: false, result: [parodosResult] })),
+    })
     const box: { form?: UseFormReturn<any> } = {}
     render(<Wrapper compact={compact} onForm={(m) => {
       box.form = m

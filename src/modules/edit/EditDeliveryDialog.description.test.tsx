@@ -75,9 +75,10 @@ describe('EditDeliveryDialog has no description on purpose (row 250)', () => {
       .filter((text) => /Description|aria-describedby|DialogTitle/.test(text))
   }
 
+  // Row 241 named the dialog by the order code (orders.editTitle): the last 6 characters of 'del-250' are 'el-250'.
   it.each<[Language, string]>([
-    ['en', 'Edit Delivery'],
-    ['el', 'Επεξεργασία διανομής'],
+    ['en', 'Edit order #el-250'],
+    ['el', 'Αλλαγή παραγγελίας #el-250'],
   ])('opens in %s with no Radix description warning and no dangling aria-describedby', (language, title) => {
     const i18n = createI18n(language)
     render(

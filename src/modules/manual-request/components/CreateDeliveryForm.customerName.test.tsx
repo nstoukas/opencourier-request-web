@@ -6,7 +6,7 @@
 // Exercises the real manualRequestFetch and mutations against a mocked partner proxy, as the app calls it.
 import React from 'react'
 import '@testing-library/jest-dom'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { CreateDeliveryForm } from './CreateDeliveryForm'
 import { createI18n } from '../../../i18n/createI18n'
@@ -309,7 +309,11 @@ describe('CreateDeliveryForm: the customer name keeps to 100 characters (row 249
       })
       renderForm('en')
 
-      expect(screen.getByText('Your restaurant name in the profile is over 100 characters.')).toBeInTheDocument()
+      // Said twice on purpose: in the pickup block at the top of the form (row 249's ruling: said first, the form
+      // has no box for the name), and again by the price bar beside the greyed Get price (row 248).
+      const sentence = 'Your restaurant name in the profile is over 100 characters.'
+      expect(within(screen.getByTestId('pickup-readonly')).getByText(sentence)).toBeInTheDocument()
+      expect(screen.getByTestId('price-bar-blocked')).toHaveTextContent(sentence)
       expect(screen.getByRole('button', { name: 'Get price' })).toBeDisabled()
       expect(callsTo('/delivery-quotes')).toHaveLength(0)
     })
@@ -322,9 +326,10 @@ describe('CreateDeliveryForm: the customer name keeps to 100 characters (row 249
       })
       renderForm('el')
 
-      expect(
-        screen.getByText('Το όνομα του καταστήματος στο προφίλ ξεπερνά τους 100 χαρακτήρες.'),
-      ).toBeInTheDocument()
+      // In the pickup block, and again by the price bar beside the greyed button (row 248).
+      const sentence = 'Το όνομα του καταστήματος στο προφίλ ξεπερνά τους 100 χαρακτήρες.'
+      expect(within(screen.getByTestId('pickup-readonly')).getByText(sentence)).toBeInTheDocument()
+      expect(screen.getByTestId('price-bar-blocked')).toHaveTextContent(sentence)
       expect(screen.getByRole('button', { name: 'Λήψη τιμής' })).toBeDisabled()
     })
 
