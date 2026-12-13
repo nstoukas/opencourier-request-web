@@ -3,7 +3,14 @@ import '@testing-library/jest-dom'
 import { render, act, screen } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../../../i18n/createI18n'
+import { LIMITS_END_EVENT, LIMITS_START_EVENT } from '../../map/CoopTileLayer'
 import { PinMapCanvas } from './PinMapCanvas'
+
+const mapEventListeners = new Map<string, Set<() => void>>()
+
+function emitMapEvent(event: string): void {
+  mapEventListeners.get(event)?.forEach((handler) => handler())
+}
 
 const mockMap = {
   getCenter: jest.fn(),
@@ -13,8 +20,14 @@ const mockMap = {
   setView: jest.fn((latLng: [number, number]) => {
     mockMap.getCenter.mockReturnValue({ lat: latLng[0], lng: latLng[1] })
   }),
-  on: jest.fn(),
-  off: jest.fn(),
+  on: jest.fn((event: string, handler: () => void) => {
+    const handlers = mapEventListeners.get(event) ?? new Set()
+    handlers.add(handler)
+    mapEventListeners.set(event, handlers)
+  }),
+  off: jest.fn((event: string, handler: () => void) => {
+    mapEventListeners.get(event)?.delete(handler)
+  }),
 }
 
 // The co-op's map layer has its own tests; here it is a stub (the plugin's dependencies are ES modules that
@@ -22,7 +35,9 @@ const mockMap = {
 jest.mock('protomaps-leaflet', () => ({ leafletLayer: jest.fn() }))
 jest.mock('../../map/CoopTileLayer', () => ({
   ...jest.requireActual('../../map/CoopTileLayer'),
-  CoopTileLayer: () => <div data-testid="mock-coop-tile-layer" />,
+  CoopTileLayer: ({ holdInsideArea }: { holdInsideArea: boolean }) => (
+    <div data-testid="mock-coop-tile-layer" data-hold-inside-area={String(holdInsideArea)} />
+  ),
 }))
 
 let capturedMoveend: (() => void) | null = null
@@ -52,9 +67,14 @@ describe('PinMapCanvas (/src/modules/manual-request/components/PinMapCanvas.tsx)
 
   beforeEach(() => {
     jest.clearAllMocks()
+    mapEventListeners.clear()
     capturedMoveend = null
     mockMap.getZoom.mockReturnValue(17)
     mockMap.getCenter.mockReturnValue({ lat: initialCenter.latitude, lng: initialCenter.longitude })
+    // Restore default setView implementation after tests that override it for edge clamping.
+    mockMap.setView.mockImplementation((latLng: [number, number]) => {
+      mockMap.getCenter.mockReturnValue({ lat: latLng[0], lng: latLng[1] })
+    })
   })
 
   it('spec 0016 & review fix: moveend that ends at the center it set itself is NOT reported', () => {
@@ -144,5 +164,92 @@ describe('PinMapCanvas (/src/modules/manual-request/components/PinMapCanvas.tsx)
     zoomControl = screen.getByTestId('mock-zoom-control')
     expect(zoomControl).toHaveAttribute('data-zoom-in', 'Zoom in')
     expect(zoomControl).toHaveAttribute('data-zoom-out', 'Zoom out')
+  })
+
+  it('spec 0077 AC-4: mounts CoopTileLayer with holdInsideArea enabled', () => {
+    render(<PinMapCanvas center={initialCenter} zoom={17} onUserMove={jest.fn()} />)
+
+    expect(screen.getByTestId('mock-coop-tile-layer')).toHaveAttribute('data-hold-inside-area', 'true')
+  })
+
+  it('spec 0077 AC-4: bounds arriving after mount (moveend between limits events) never calls onUserMove, while a following user move still does', () => {
+    const onUserMove = jest.fn()
+
+    const { unmount } = render(
+      <PinMapCanvas center={initialCenter} zoom={17} onUserMove={onUserMove} />,
+    )
+
+    // CoopTileLayer snaps the view inside its limits bracket: not a restaurant drag.
+    act(() => {
+      emitMapEvent(LIMITS_START_EVENT)
+      mockMap.getCenter.mockReturnValue({ lat: 39.35, lng: 22.91 })
+      capturedMoveend!()
+      emitMapEvent(LIMITS_END_EVENT)
+    })
+
+    expect(onUserMove).not.toHaveBeenCalled()
+
+    // Another moveend at the snapped centre after limits finish is also ignored.
+    act(() => {
+      capturedMoveend!()
+    })
+    expect(onUserMove).not.toHaveBeenCalled()
+
+    // A real user drag afterwards is still reported normally.
+    mockMap.getCenter.mockReturnValue({ lat: 39.366, lng: 22.946 })
+    act(() => {
+      capturedMoveend!()
+    })
+
+    expect(onUserMove).toHaveBeenCalledTimes(1)
+    expect(onUserMove).toHaveBeenCalledWith({ latitude: 39.366, longitude: 22.946 })
+
+    // Unmounting removes the limits listeners so no stale handlers linger on the map.
+    unmount()
+    expect(mockMap.off).toHaveBeenCalledWith(LIMITS_START_EVENT, expect.any(Function))
+    expect(mockMap.off).toHaveBeenCalledWith(LIMITS_END_EVENT, expect.any(Function))
+  })
+
+  it('spec 0077 AC-4: a new center prop clamped by the map to the area edge is not reported as a user move', () => {
+    const onUserMove = jest.fn()
+    const clampedEdge = { lat: 39.51, lng: 23.12 }
+
+    // Simulate Leaflet clamping setView to the area's edge and firing moveend synchronously
+    // (which Leaflet does when animate is false).
+    mockMap.setView.mockImplementation(() => {
+      mockMap.getCenter.mockReturnValue(clampedEdge)
+      capturedMoveend!()
+    })
+
+    const { rerender } = render(
+      <PinMapCanvas center={initialCenter} zoom={17} onUserMove={onUserMove} />,
+    )
+
+    // Move center prop to a point outside the Volos area box.
+    rerender(
+      <PinMapCanvas
+        center={{ latitude: 40.5, longitude: 24.0 }}
+        zoom={17}
+        onUserMove={onUserMove}
+      />,
+    )
+
+    expect(mockMap.setView).toHaveBeenCalledWith([40.5, 24.0], 17, { animate: false })
+    expect(onUserMove).not.toHaveBeenCalled()
+
+    // A follow-up moveend at the clamped edge still does not count as a user move.
+    act(() => {
+      capturedMoveend!()
+    })
+    expect(onUserMove).not.toHaveBeenCalled()
+
+    // Moving away from the clamped edge by dragging is still reported.
+    mockMap.getCenter.mockReturnValue({ lat: 39.48, lng: 23.08 })
+    act(() => {
+      capturedMoveend!()
+    })
+
+    expect(onUserMove).toHaveBeenCalledTimes(1)
+    expect(onUserMove).toHaveBeenCalledWith({ latitude: 39.48, longitude: 23.08 })
   })
 })
