@@ -189,6 +189,22 @@ function asParams(value: unknown): ServerParams {
   return typeof value === 'object' && value !== null ? (value as ServerParams) : {}
 }
 
+// Row 263: a dispatch stop's sentence carries the admin's own words as `reasonText` when they wrote some
+// ("road closed at the port"). No template has a place for them: the backend puts them after its English
+// sentence, so the portal does the same after the sentence in the reader's language. They are the admin's
+// words, shown as written and never translated. A sentence without them is left as it is.
+function withReasonText(text: string, params: ServerParams): string {
+  const reasonText = typeof params.reasonText === 'string' ? params.reasonText.trim() : ''
+  return reasonText ? `${text} ${reasonText}` : text
+}
+
+// A coded sentence in the reader's language, with the stop's written reason after it (row 263), or null if
+// rendering throws (see safeRender).
+function renderCoded(i18n: I18n, key: string, params: ServerParams): string | null {
+  const text = safeRender(i18n, key, params)
+  return text === null ? null : withReasonText(text, params)
+}
+
 /**
  * A sentence the server sends as a code with values beside its English (a dispatch stop's
  * `messageCode`, a restaurant's `notAcceptingCode`): the text of `server.<group>.<code>` in the
@@ -202,7 +218,8 @@ export function codedSentenceText(
   english: string,
 ): string {
   const key = `server.${group}.${code}`
-  return code && hasServerText(i18n, key) ? (safeRender(i18n, key, asParams(params)) ?? english) : english
+  // The server's English already ends with the written reason (row 263), so only a rendered sentence gains it.
+  return code && hasServerText(i18n, key) ? (renderCoded(i18n, key, asParams(params)) ?? english) : english
 }
 
 // ── Refusals (AC-6) ──────────────────────────────────────────────────────────────────────────
@@ -232,7 +249,8 @@ export function serverMessage(error: ServerError | null | undefined, i18n: I18n)
   if (error.code === NO_ANSWER_CODE) return undefined
   if (typeof error.code === 'string' && hasServerText(i18n, `server.error.${error.code}`)) {
     // A throw while rendering shows the server's English instead (or, with none, the caller's sentence).
-    return safeRender(i18n, `server.error.${error.code}`, asParams(error.params)) ?? message
+    // A refusal during a dispatch stop shows the stop's written reason after its sentence (row 263).
+    return renderCoded(i18n, `server.error.${error.code}`, asParams(error.params)) ?? message
   }
   return message
 }

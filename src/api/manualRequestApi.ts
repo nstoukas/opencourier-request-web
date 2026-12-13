@@ -663,6 +663,9 @@ export function useGetManualRequestDeliveryQuery(
 // `server.notice`) and `messageParams` are the same sentence by code (spec 0054), for the reader's language.
 export type DispatchStopView = {
   reason: 'HEAT' | 'STORM' | 'OTHER'
+  // Row 263: the admin's own words for the stop, or null. Also in `messageParams.reasonText`, which is what
+  // the banner reads (serverText.ts puts them after the sentence). Optional: an older backend leaves it out.
+  reasonText?: string | null
   startsAt: string
   endsAt: string | null
   message: string
