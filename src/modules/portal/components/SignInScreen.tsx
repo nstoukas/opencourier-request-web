@@ -35,6 +35,12 @@ export function signInErrorMessage(error: unknown): string {
   // `unknown` means "could be anything": a thrown value is not always an Error, so we check
   // before reading `.status` from it.
   const status = typeof error === 'object' && error !== null ? (error as SignInError).status : undefined
+  const code = typeof error === 'object' && error !== null ? (error as SignInError).code : undefined
+  // Row 246 rulings: the route refused the email's shape (one the page's own check let through), so say that.
+  // 'BAD_EMAIL' is BAD_EMAIL_CODE in src/pages/api/partner-auth/login.ts; the page cannot import server code.
+  if (status === 400 && code === 'BAD_EMAIL') {
+    return 'signIn.badEmail'
+  }
   if (status === 400 || status === 401 || status === 403 || status === 404) {
     return 'signIn.wrongCredentials'
   }

@@ -471,7 +471,8 @@ export function usePartnerProfileQuery() {
 // A failed sign in keeps the HTTP status beside the message, so the sign in screen can pick
 // plain words for the restaurant ("That email and password don't match") instead of showing
 // the server's own text or a code.
-export type SignInError = Error & { status?: number }
+// `code` is set only when the sign in route refused the email's shape ('BAD_EMAIL', row 246 rulings).
+export type SignInError = Error & { status?: number; code?: string }
 
 // Spec 0054 (AC-2): saves the language on the signed in restaurant user's account, so the next sign in and
 // the backend's mails use it. The backend answers 400 for anything but 'el' or 'en'.
@@ -497,6 +498,7 @@ export async function loginPartner(
     // `as SignInError` tells TypeScript this Error may carry a status; we set it on the next line.
     const error = new Error(body?.message ?? 'Sign in failed.') as SignInError
     error.status = response.status
+    if (typeof body?.code === 'string') error.code = body.code
     throw error
   }
   return { email: body?.email ?? null, language: body?.language === 'el' || body?.language === 'en' ? body.language : null }

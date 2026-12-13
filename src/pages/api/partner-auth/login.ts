@@ -14,6 +14,17 @@ const loginSchema = z.object({
   password: z.string().min(1),
 })
 
+// Row 246 rulings: a refusal of the email's shape carries this code, so the sign in page says the email looks wrong
+// instead of "email and password do not match". Only the email: a password the backend refuses as too short (its
+// MinLength(8)) can never be a restaurant's password, so "do not match" stays the right words for it.
+const BAD_EMAIL_CODE = 'BAD_EMAIL'
+
+// class-validator starts each refusal with the field's name ("email must be an email"), so an upstream 400 that
+// names the email is one about the email's shape.
+function namesTheEmail(message: string): boolean {
+  return message.split('; ').some((part) => part.startsWith('email '))
+}
+
 // Next.js API route running exclusively on the Node server to handle partner authentication.
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
@@ -23,7 +34,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const parseResult = loginSchema.safeParse(req.body)
   if (!parseResult.success) {
-    return res.status(400).json({ message: 'Enter a valid email and password.' })
+    // `issues` lists what zod refused, each with the `path` of its field.
+    const emailRefused = parseResult.error.issues.some((issue) => issue.path[0] === 'email')
+    return res
+      .status(400)
+      .json({ message: 'Enter a valid email and password.', ...(emailRefused ? { code: BAD_EMAIL_CODE } : {}) })
   }
 
   const { email, password } = parseResult.data
@@ -46,7 +61,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!upstreamRes.ok) {
       const rawMessage = body?.result?.[0]?.message ?? body?.message ?? 'Sign in failed.'
       const message = Array.isArray(rawMessage) ? rawMessage.join('; ') : String(rawMessage)
-      return res.status(upstreamRes.status).json({ message })
+      const badEmail = upstreamRes.status === 400 && namesTheEmail(message)
+      return res.status(upstreamRes.status).json({ message, ...(badEmail ? { code: BAD_EMAIL_CODE } : {}) })
     }
 
     const payload = unwrapBackendResult<{
