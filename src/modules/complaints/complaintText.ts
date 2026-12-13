@@ -17,6 +17,12 @@ export const COMPLAINT_TEXT = {
   statusOpen: 'complaints.statusOpen',
   statusDecided: 'complaints.statusDecided',
   statusWithdrawn: 'complaints.statusWithdrawn',
+  // Spec 0075 (row 267): a decision's finding, by the backend's code.
+  finding: {
+    NO_FAULT: 'complaints.findingNoFault',
+    UPHELD: 'complaints.findingUpheld',
+    UNCLEAR: 'complaints.findingUnclear',
+  } as Record<string, string>,
   category: {
     LATE: 'complaints.categoryLate',
     RUDE: 'complaints.categoryRude',
@@ -24,6 +30,11 @@ export const COMPLAINT_TEXT = {
     OTHER: 'complaints.categoryOther',
   } as Record<string, string>,
 } as const
+
+// Spec 0075: the translation key of a decided complaint's heading: its finding's word, else "Outcome"
+// (a decision made before findings, or a finding the page does not know, from a newer server).
+export const complaintDecisionHeading = (finding: string | null): string =>
+  (finding ? COMPLAINT_TEXT.finding[finding] : undefined) ?? COMPLAINT_TEXT.statusDecided
 
 // The translation key of a category's label. A category the page does not know (a newer server) reads
 // "Something else", never a raw code.

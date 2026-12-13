@@ -574,6 +574,10 @@ export const en = {
     statusOpen: 'With the co-op. A person decides after hearing the rider.',
     statusDecided: 'Outcome',
     statusWithdrawn: 'Withdrawn by the co-op',
+    // A decision's finding (spec 0075), shown in place of "Outcome".
+    findingNoFault: 'No fault',
+    findingUpheld: 'Upheld',
+    findingUnclear: 'Unclear',
     categoryLate: 'Late',
     categoryRude: 'Rude',
     categoryFoodDamaged: 'Food damaged',

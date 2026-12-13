@@ -9,6 +9,9 @@ export const RIDER_COMPLAINT_CATEGORIES = ['LATE', 'RUDE', 'FOOD_DAMAGED', 'OTHE
 // `typeof X[number]` is "any one value of the list above", so the type follows the list.
 export type RiderComplaintCategory = (typeof RIDER_COMPLAINT_CATEGORIES)[number]
 
+// Spec 0075 (row 267): a decision's coded finding, worded by this app in the reader's language.
+export type ComplaintFinding = 'NO_FAULT' | 'UPHELD' | 'UNCLEAR'
+
 // What the restaurant sees of its own complaint (the backend's ComplaintPartnerDto). Never the rider's
 // reply and never who decided; the status reads OPEN until a decision, whether or not the rider replied.
 export type PartnerComplaint = {
@@ -18,6 +21,9 @@ export type PartnerComplaint = {
   text: string
   status: 'OPEN' | 'DECIDED' | 'WITHDRAWN'
   createdAt: string
+  // Spec 0075: null on a decision made before it (its text is in outcome), and before a decision.
+  finding: ComplaintFinding | null
+  // The co-op's note on the decision (always there when upheld), or an old decision's whole text.
   outcome: string | null
   decidedAt: string | null
   withdrawnReason: string | null

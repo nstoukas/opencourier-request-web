@@ -137,6 +137,7 @@ describe('DeliveryStatusPage rider complaints (spec 0052, AC-3, AC-7)', () => {
       text: 'Courier late to pickup',
       status: 'OPEN',
       createdAt: '2026-11-22T02:00:00Z',
+      finding: null,
       outcome: null,
       decidedAt: null,
       withdrawnReason: null,

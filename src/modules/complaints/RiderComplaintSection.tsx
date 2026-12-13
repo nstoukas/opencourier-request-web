@@ -10,7 +10,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useFormat } from '../../i18n/useFormat'
 import { restaurantErrorText } from '../../utils/restaurantError'
-import { COMPLAINT_TEXT, complaintCategoryLabel } from './complaintText'
+import { COMPLAINT_TEXT, complaintCategoryLabel, complaintDecisionHeading } from './complaintText'
 import { ChoicePills } from '../manual-request/components/ChoicePills'
 
 // The backend keeps a complaint to 1000 characters.
@@ -24,7 +24,7 @@ type Props = {
   status: string
 }
 
-// One complaint the restaurant filed, with its outcome once there is one (AC-7). Never the rider's
+// One complaint the restaurant filed, with its finding and note once decided (AC-7, spec 0075). Never the rider's
 // reply and never who decided: the server does not send them.
 function ComplaintLine({ complaint }: { complaint: PartnerComplaint }) {
   const { t } = useTranslation()
@@ -45,7 +45,8 @@ function ComplaintLine({ complaint }: { complaint: PartnerComplaint }) {
       {complaint.status === 'DECIDED' ? (
         <div className="border-l-2 pl-3">
           <p className="text-sm font-medium">
-            {t(COMPLAINT_TEXT.statusDecided)}
+            {/* Spec 0075: the finding's word in place of "Outcome", with the note under it when there is one. */}
+            {t(complaintDecisionHeading(complaint.finding))}
             <span className="font-normal text-muted-foreground"> · {format.dateTime(complaint.decidedAt)}</span>
           </p>
           {complaint.outcome ? <p className="whitespace-pre-wrap text-sm">{complaint.outcome}</p> : null}
