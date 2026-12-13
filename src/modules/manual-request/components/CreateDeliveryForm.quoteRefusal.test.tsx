@@ -289,6 +289,61 @@ describe('CreateDeliveryForm Get price quote refusals in Greek and English (row 
     expect(screen.queryByText(rawEnglish)).not.toBeInTheDocument()
   })
 
+  // Row 263: a quote refused during a dispatch stop shows the admin's written reason after the stop sentence,
+  // joined with a colon (review ruling), in the reader's language. The 503 body is the backend's refusalBody:
+  // the code, its values (reasonText among them) and the English that already ends with the words.
+  const stopWords = 'Road closed at the port'
+  const stopRefusal = {
+    error: true,
+    result: [
+      {
+        statusCode: 503,
+        code: 'DISPATCH_STOPPED_RESTAURANT_OPEN',
+        message: `Delivery is stopped until dispatch restarts (other reasons): ${stopWords}`,
+        params: { reason: 'OTHER', reasonText: stopWords },
+      },
+    ],
+  }
+
+  it('shows a dispatch stop refusal with its written reason in English (row 263)', async () => {
+    global.fetch = jest.fn().mockResolvedValue(mockQuote503Response(stopRefusal))
+
+    render(
+      <I18nextProvider i18n={createI18n('en')}>
+        <CreateDeliveryForm />
+      </I18nextProvider>,
+    )
+
+    await fillAndClickGetPrice('en')
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/partner-proxy/delivery-quotes',
+      expect.objectContaining({ method: 'POST' }),
+    )
+    expect(
+      await screen.findByText(`Delivery is stopped until dispatch restarts (other reasons): ${stopWords}`),
+    ).toBeInTheDocument()
+  })
+
+  it('shows a dispatch stop refusal with its written reason, untranslated, in Greek (row 263)', async () => {
+    global.fetch = jest.fn().mockResolvedValue(mockQuote503Response(stopRefusal))
+
+    render(
+      <I18nextProvider i18n={createI18n('el')}>
+        <CreateDeliveryForm />
+      </I18nextProvider>,
+    )
+
+    await fillAndClickGetPrice('el')
+
+    expect(
+      await screen.findByText(`Οι διανομές έχουν σταματήσει μέχρι να ξαναρχίσουν (άλλοι λόγοι): ${stopWords}`),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByText(`Delivery is stopped until dispatch restarts (other reasons): ${stopWords}`),
+    ).not.toBeInTheDocument()
+  })
+
   it('falls back to the server message when a 503 carries an unknown refusal code', async () => {
     const newerBackendEnglish = 'Service temporarily limited to scheduled orders.'
     global.fetch = jest.fn().mockResolvedValue(
