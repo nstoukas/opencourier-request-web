@@ -160,6 +160,8 @@ export function CoopTileLayer({ holdInsideArea }: CoopTileLayerProps) {
 
   if (state.kind !== 'unavailable') return null
   // A one line note in the bottom left corner (AC-5); the map's markers and pins render as usual around it.
+  // `z-[1000]` is Leaflet's own scale, not the design system's: its panes and controls reach 1000, and the
+  // note must sit above the tiles like a control does.
   return (
     <p
       role="status"
