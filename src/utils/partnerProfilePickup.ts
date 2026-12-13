@@ -2,6 +2,7 @@ import {
   buildManualRequestFormattedAddress,
   PartnerProfileDto,
 } from '../modules/manual-request/types'
+import { CUSTOMER_NAME_MAX } from '../modules/manual-request/utils/orderForm'
 
 export interface PartnerPickupFormValues {
   pickupName: string
@@ -66,6 +67,12 @@ export function checkPartnerPickupUsable(profile: PartnerProfileDto | undefined)
 
   if (!profile.name || !profile.name.trim()) {
     return { usable: false, reason: 'pickup.missingName' }
+  }
+
+  // Row 249 rulings: the profile's name is sent as the pickup contact and business name, which the backend refuses
+  // over 100 characters (PICKUP_NAME_LENGTH). Said here first, since the form has no box for either name.
+  if (profile.name.trim().length > CUSTOMER_NAME_MAX) {
+    return { usable: false, reason: 'pickup.nameTooLong' }
   }
 
   if (!profile.phoneNumber || profile.phoneNumber.trim().length < 7) {

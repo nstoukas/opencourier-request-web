@@ -208,6 +208,7 @@ export const en = {
   pickup: {
     profileUnavailable: 'Profile data is unavailable.',
     missingName: 'Your restaurant profile is missing a name.',
+    nameTooLong: 'Your restaurant name in the profile is over 100 characters.',
     missingPhone: 'Your restaurant profile is missing a valid phone number.',
     missingAddress: 'Your restaurant does not have a pickup address on file.',
     missingStreet: 'Your restaurant pickup address is missing a street.',
