@@ -30,7 +30,8 @@ type ListState =
 
 /**
  * The restaurant's saved customers (spec 0005, AC-2): search, add, edit and delete, most recently
- * used first, 20 at a time. Only this restaurant's customers ever come back from the backend.
+ * used first (one never used counts from the day it was added, row 245), 20 at a time. Only this
+ * restaurant's customers ever come back from the backend.
  */
 export function CustomersPage() {
   const { t } = useTranslation()
@@ -113,7 +114,8 @@ export function CustomersPage() {
 
   const handleSaved = (saved: SavedCustomer) => {
     if (editing === 'add') {
-      // The new customer is the most recently used: load the first page again, with the same search.
+      // A new customer sorts by the moment it was added, so it is first: load the first page again,
+      // with the same search.
       setReloadCount((count) => count + 1)
       toast({ title: t('customers.saved'), description: saved.name })
     } else {
