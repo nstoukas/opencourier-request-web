@@ -147,3 +147,31 @@ describe('partnerProfilePickup utils', () => {
     expect(mapPartnerProfileToPickupValues(missingStreet)?.pickupAddress.streetAddress).toEqual([''])
   })
 })
+
+// Row 249 rulings: the profile's name is sent as the pickup contact and business name, which the backend refuses over
+// 100 characters (PICKUP_NAME_LENGTH, PICKUP_BUSINESS_NAME_LENGTH); the form says so first.
+describe('checkPartnerPickupUsable: the profile name keeps to 100 characters (row 249)', () => {
+  const tEl = createI18n('el').t
+
+  it('refuses a profile name of 101 characters with pickup.nameTooLong, worded in English and Greek', () => {
+    const check = checkPartnerPickupUsable({ ...fixtureProfile, name: 'N'.repeat(101) })
+    expect(check).toEqual({ usable: false, reason: 'pickup.nameTooLong' })
+    expect(t(check.reason!)).toBe('Your restaurant name in the profile is over 100 characters.')
+    expect(tEl(check.reason!)).toBe('Το όνομα του καταστήματος στο προφίλ ξεπερνά τους 100 χαρακτήρες.')
+  })
+
+  it('accepts a profile name of exactly 100 characters', () => {
+    expect(checkPartnerPickupUsable({ ...fixtureProfile, name: 'N'.repeat(100) })).toEqual({ usable: true, reason: null })
+  })
+
+  it('counts the name after the trim, as the form sends it', () => {
+    expect(checkPartnerPickupUsable({ ...fixtureProfile, name: `   ${'N'.repeat(100)}   ` })).toEqual({
+      usable: true,
+      reason: null,
+    })
+  })
+
+  it('still says a missing name first, not the length', () => {
+    expect(checkPartnerPickupUsable({ ...fixtureProfile, name: '   ' }).reason).toBe('pickup.missingName')
+  })
+})
