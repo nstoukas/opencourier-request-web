@@ -44,3 +44,6 @@ plan.md
 
 # ESLint cache (yarn lint --cache)
 .eslintcache
+
+# The co-op's map tiles (spec 0077): ./devup.sh tiles-data copies them here.
+/public/tiles/

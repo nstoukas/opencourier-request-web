@@ -621,6 +621,10 @@ export const en = {
     fromDispatch: 'Dispatch · {{stamp}}',
     read: 'read',
   },
+  // The co-op's own map (spec 0077, AC-5): shown on a map whose area file did not load.
+  map: {
+    backgroundUnavailable: 'Map background unavailable',
+  },
 }
 
 // `typeof en` is the type of the object above: the same keys, each a string.

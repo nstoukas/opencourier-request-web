@@ -580,4 +580,8 @@ export const el: Translations = {
     fromDispatch: 'Συντονισμός · {{stamp}}',
     read: 'διαβάστηκε',
   },
+  // The co-op's own map (spec 0077, AC-5): shown on a map whose area file did not load.
+  map: {
+    backgroundUnavailable: 'Ο χάρτης δεν είναι διαθέσιμος',
+  },
 }

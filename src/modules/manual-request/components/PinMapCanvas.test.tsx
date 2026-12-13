@@ -8,8 +8,22 @@ import { PinMapCanvas } from './PinMapCanvas'
 const mockMap = {
   getCenter: jest.fn(),
   getZoom: jest.fn().mockReturnValue(17),
-  setView: jest.fn(),
+  // Like Leaflet's: setView moves the map, so getCenter answers the new centre afterwards (row 271 reads the
+  // centre after placing, to catch a placement clamped at the area's edge).
+  setView: jest.fn((latLng: [number, number]) => {
+    mockMap.getCenter.mockReturnValue({ lat: latLng[0], lng: latLng[1] })
+  }),
+  on: jest.fn(),
+  off: jest.fn(),
 }
+
+// The co-op's map layer has its own tests; here it is a stub (the plugin's dependencies are ES modules that
+// next/jest does not transform), keeping its real event names.
+jest.mock('protomaps-leaflet', () => ({ leafletLayer: jest.fn() }))
+jest.mock('../../map/CoopTileLayer', () => ({
+  ...jest.requireActual('../../map/CoopTileLayer'),
+  CoopTileLayer: () => <div data-testid="mock-coop-tile-layer" />,
+}))
 
 let capturedMoveend: (() => void) | null = null
 
@@ -17,7 +31,6 @@ jest.mock('react-leaflet', () => ({
   MapContainer: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="mock-map-container">{children}</div>
   ),
-  TileLayer: () => <div data-testid="mock-tile-layer" />,
   ZoomControl: (props: any) => (
     <div
       data-testid="mock-zoom-control"
@@ -41,6 +54,7 @@ describe('PinMapCanvas (/src/modules/manual-request/components/PinMapCanvas.tsx)
     jest.clearAllMocks()
     capturedMoveend = null
     mockMap.getZoom.mockReturnValue(17)
+    mockMap.getCenter.mockReturnValue({ lat: initialCenter.latitude, lng: initialCenter.longitude })
   })
 
   it('spec 0016 & review fix: moveend that ends at the center it set itself is NOT reported', () => {

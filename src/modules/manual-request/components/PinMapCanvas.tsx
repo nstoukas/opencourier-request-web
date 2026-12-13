@@ -3,10 +3,11 @@
 // ESM only and next/jest does not transform it).
 'use client'
 
-import React, { useEffect, useRef } from 'react'
+import React, { useCallback, useEffect, useRef } from 'react'
 import 'leaflet/dist/leaflet.css'
 import { useTranslation } from 'react-i18next'
-import { MapContainer, TileLayer, useMap, useMapEvents, ZoomControl } from 'react-leaflet'
+import { MapContainer, useMap, useMapEvents, ZoomControl } from 'react-leaflet'
+import { CoopTileLayer, LIMITS_END_EVENT, LIMITS_START_EVENT } from '../../map/CoopTileLayer'
 import type { GeoPoint } from '../utils/orderForm'
 
 export interface PinMapCanvasProps {
@@ -28,28 +29,63 @@ function samePlace(a: GeoPoint, b: GeoPoint): boolean {
 // which keeps the centre: both end where `placed` is, so neither is reported, and the map placing itself
 // never clears the restaurant's confirmation. Any other move (a drag, the arrow keys, a shift drag box
 // zoom) ends somewhere else and is reported, so the point always follows what the pin shows.
+// Two moves are the map's own and are never reported (spec 0077, AC-4): the co-op map's limits snapping the
+// view (between LIMITS_START_EVENT and LIMITS_END_EVENT), and a placement clamped to the edge of the area.
+// Each leaves the restaurant's point as it was; the new centre only becomes `placed`.
 function CenterFollower({ center, onUserMove }: Omit<PinMapCanvasProps, 'zoom'>) {
   const map = useMap()
   const placed = useRef<GeoPoint>(center)
+  // True while the map moves itself (the limits, or a placement below), so that move is not the restaurant's.
+  const ownMove = useRef(false)
+
+  // useCallback = the same function between renders while `map` is the same, so the effects below can list it.
+  const centreNow = useCallback((): GeoPoint => {
+    const { lat, lng } = map.getCenter()
+    return { latitude: lat, longitude: lng }
+  }, [map])
 
   // useMapEvents = react-leaflet's hook that subscribes this component to the map's events.
   useMapEvents({
     moveend: () => {
-      const { lat, lng } = map.getCenter()
-      const now = { latitude: lat, longitude: lng }
+      const now = centreNow()
       if (samePlace(now, placed.current)) return
       placed.current = now
-      onUserMove(now)
+      if (!ownMove.current) onUserMove(now)
     },
   })
 
+  // The limits' own events are not in react-leaflet's typed event list, so they are subscribed by hand.
+  useEffect(() => {
+    const onStart = () => {
+      ownMove.current = true
+    }
+    const onEnd = () => {
+      ownMove.current = false
+      placed.current = centreNow()
+    }
+    map.on(LIMITS_START_EVENT, onStart)
+    map.on(LIMITS_END_EVENT, onEnd)
+    return () => {
+      map.off(LIMITS_START_EVENT, onStart)
+      map.off(LIMITS_END_EVENT, onEnd)
+    }
+  }, [map, centreNow])
+
   // Compared with the last centre set here, not the live one, so a form render during a drag never
-  // snaps the map back.
+  // snaps the map back. A point outside the area lands at its edge: that edge becomes `placed`, so it is
+  // not taken for a move.
   useEffect(() => {
     if (samePlace(center, placed.current)) return
     placed.current = center
-    map.setView([center.latitude, center.longitude], map.getZoom(), { animate: false })
-  }, [center, map])
+    // Without animation Leaflet fires `moveend` inside setView, so the flag must cover the call itself.
+    ownMove.current = true
+    try {
+      map.setView([center.latitude, center.longitude], map.getZoom(), { animate: false })
+    } finally {
+      ownMove.current = false
+    }
+    placed.current = centreNow()
+  }, [center, map, centreNow])
 
   return null
 }
@@ -83,11 +119,8 @@ export function PinMapCanvas({ center, zoom, onUserMove }: PinMapCanvasProps) {
           zoomInTitle={t('pin.zoomIn')}
           zoomOutTitle={t('pin.zoomOut')}
         />
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-          maxZoom={19}
-        />
+        {/* The co-op's own map of its area, held inside it (spec 0077). */}
+        <CoopTileLayer holdInsideArea />
         <CenterFollower center={center} onUserMove={onUserMove} />
       </MapContainer>
       {/* The pin stays at the centre; the map moves under it. Its tip marks the point. */}
