@@ -28,7 +28,7 @@ export function mapPartnerProfileToPickupValues(profile: PartnerProfileDto): Par
   }
 
   const { street, houseNumber, city, state, zipCode, countryCode, latitude, longitude, formattedAddress } = profile.pickupAddress
-  // Row 250: the number once, even when the stored street already ends with it ("Ερμού 120" and 120).
+  // The street and its number, the number never dropped (operator ruling run9.61); this line is sent with every order.
   const streetCombined = streetAndNumber(street ?? '', houseNumber ?? null)
   const upperCountryCode = (countryCode ?? '').toUpperCase()
   const finalCity = city ?? ''

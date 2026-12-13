@@ -62,7 +62,7 @@ function formatLocationAddress(loc: PartnerDeliveryPickupDto | PartnerDeliveryDr
   // number, the postcode before the town, a region if any, and the country only when it is not Greece.
   const streetLine =
     loc.addressLine1?.trim() ||
-    // Row 250: the number once, even when the stored street already ends with it.
+    // The street and its number, the number never dropped (operator ruling run9.61).
     streetAndNumber(loc.street ?? '', loc.houseNumber ?? null)
   const postcodeTown = [loc.zipCode, loc.city].filter(Boolean).join(' ')
   const country = loc.countryCode && loc.countryCode.toUpperCase() !== 'GR' ? loc.countryCode : null

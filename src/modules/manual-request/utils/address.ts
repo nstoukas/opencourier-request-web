@@ -50,23 +50,21 @@ export function typedHouseNumber(text: string): string | null {
 // The street line: the street name, then the number (Greek order, "Ιάσονος 12"). No street name, no line.
 // It builds the street line that is saved (the pick in AddressSection) and the search results' lines, so it always
 // keeps the number: a street whose name ends in a number ("Οδός 3" at number 3) must not lose it (row 250 review).
-// The number once rule below is for showing a stored address, never for writing one.
+// The stored-address helper below follows the same rule (run9.61): the number is never dropped.
 export function streetWithNumber(road: string, number: string | null): string {
   const street = road.trim()
   if (!street) return ''
   return [street, (number ?? '').trim()].filter(Boolean).join(' ')
 }
 
-// Row 250: a stored street and its number, the number only once. Some stored addresses keep it in the street too
-// ("Ερμού 120" with the number "120"), which read "Ερμού 120 120"; when the street already ends with the number, the
-// street is the line. Only the last word counts, so a street named after a date keeps its number ("25 Μαρτίου" and 25
-// give "25 Μαρτίου 25"). With no street, the number alone, as these lines have always shown it. Display only (the
-// order page and the pickup line); writing an address goes through `streetWithNumber` above.
+// A stored street and its number: the street, then the number, always. With no street, the number alone, as these
+// lines have always shown it. Used by the order page and the pickup line, which is also SENT on every quote and order.
+// Operator ruling (13 Dec, run9.61): losing a house number must never happen; showing it twice is better. Some stored
+// addresses keep the number in the street too ("Ερμού 120" with 120 reads "Ερμού 120 120"), but no rule can tell that
+// apart from a street whose name ends in its own number ("Πάροδος 3" at number 3), so the number is never dropped.
 export function streetAndNumber(street: string, number: string | null): string {
   const name = street.trim()
   const houseNumber = (number ?? '').trim()
-  const lastWord = name.split(/[\s,]+/).pop()
-  if (houseNumber && lastWord?.toLowerCase() === houseNumber.toLowerCase()) return name
   return [name, houseNumber].filter(Boolean).join(' ')
 }
 
