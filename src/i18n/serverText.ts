@@ -195,7 +195,8 @@ function asParams(value: unknown): ServerParams {
 // words, shown as written and never translated. A sentence without them is left as it is.
 function withReasonText(text: string, params: ServerParams): string {
   const reasonText = typeof params.reasonText === 'string' ? params.reasonText.trim() : ''
-  return reasonText ? `${text} ${reasonText}` : text
+  // Row 263 ruling: joined with a colon, the sentence's closing full stop dropped, as the backend's English does.
+  return reasonText ? `${text.replace(/\.\s*$/, '')}: ${reasonText}` : text
 }
 
 // A coded sentence in the reader's language, with the stop's written reason after it (row 263), or null if
