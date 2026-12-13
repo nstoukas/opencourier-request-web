@@ -48,15 +48,20 @@ export function typedHouseNumber(text: string): string | null {
 }
 
 // The street line: the street name, then the number (Greek order, "Ιάσονος 12"). No street name, no line.
+// It builds the street line that is saved (the pick in AddressSection) and the search results' lines, so it always
+// keeps the number: a street whose name ends in a number ("Οδός 3" at number 3) must not lose it (row 250 review).
+// The number once rule below is for showing a stored address, never for writing one.
 export function streetWithNumber(road: string, number: string | null): string {
-  if (!road.trim()) return ''
-  return streetAndNumber(road, number)
+  const street = road.trim()
+  if (!street) return ''
+  return [street, (number ?? '').trim()].filter(Boolean).join(' ')
 }
 
 // Row 250: a stored street and its number, the number only once. Some stored addresses keep it in the street too
 // ("Ερμού 120" with the number "120"), which read "Ερμού 120 120"; when the street already ends with the number, the
 // street is the line. Only the last word counts, so a street named after a date keeps its number ("25 Μαρτίου" and 25
-// give "25 Μαρτίου 25"). With no street, the number alone, as these lines have always shown it.
+// give "25 Μαρτίου 25"). With no street, the number alone, as these lines have always shown it. Display only (the
+// order page and the pickup line); writing an address goes through `streetWithNumber` above.
 export function streetAndNumber(street: string, number: string | null): string {
   const name = street.trim()
   const houseNumber = (number ?? '').trim()
