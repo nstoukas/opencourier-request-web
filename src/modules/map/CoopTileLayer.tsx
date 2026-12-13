@@ -13,7 +13,7 @@ import { AREA_TILES_URL, CoopArea, loadCoopArea } from './coopArea'
 import { COOP_MAP_ATTRIBUTION } from './mapAttribution'
 
 // The deepest zoom a person can reach. Past the file's own data zoom (15) the layer draws that data larger.
-export const MAP_MAX_ZOOM = 19
+const MAP_MAX_ZOOM = 19
 
 // Leaflet events fired around applying the limits. A map that reports the user's own moves (the pin maps)
 // listens to them, so a move the limits caused is never taken for the restaurant's drag (AC-4).
