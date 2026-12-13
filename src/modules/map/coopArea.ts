@@ -29,7 +29,8 @@ export function parseCoopArea(json: unknown): CoopArea | null {
   if (typeof json !== 'object' || json === null) return null
   const { bounds, maxZoom } = json as { bounds?: unknown; maxZoom?: unknown }
   if (!Array.isArray(bounds) || bounds.length !== 4 || !bounds.every(isFiniteNumber)) return null
-  const [west, south, east, north] = bounds as number[]
+  // Four numbers, checked just above, so the tuple type is safe here.
+  const [west, south, east, north] = bounds as [number, number, number, number]
   if (west >= east || south >= north) return null
   if (!isFiniteNumber(maxZoom) || !Number.isInteger(maxZoom) || maxZoom < 0) return null
   return { bounds: [west, south, east, north], maxZoom }

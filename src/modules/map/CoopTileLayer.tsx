@@ -110,7 +110,8 @@ export function CoopTileLayer({ holdInsideArea }: CoopTileLayerProps) {
   // One shared read of area.json per page; a map that unmounts meanwhile ignores the answer.
   useEffect(() => {
     let live = true
-    loadCoopArea().then((area) => {
+    // `void`: the read never rejects (it answers null on any failure), so there is nothing to catch here.
+    void loadCoopArea().then((area) => {
       if (live) setState(area ? { kind: 'ready', area } : { kind: 'unavailable' })
     })
     return () => {
@@ -120,7 +121,9 @@ export function CoopTileLayer({ holdInsideArea }: CoopTileLayerProps) {
 
   // The attribution control shows only while a layer is on the map.
   useEffect(() => {
-    const control = map.attributionControl?.getContainer()
+    // Leaflet's types say every map has one, but a map made with `attributionControl: false` has none.
+    const attribution = map.attributionControl as L.Control.Attribution | undefined
+    const control = attribution?.getContainer()
     if (!control) return
     control.style.display = state.kind === 'ready' ? '' : 'none'
   }, [map, state.kind])
