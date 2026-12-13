@@ -5,8 +5,9 @@ import DeliveryStatusPage from '../../pages/manual-request/[deliveryId]/status'
 import { useGetManualRequestDeliveryQuery, useCancelManualRequestDeliveryMutation } from '../../api/manualRequestApi'
 import { getManualRequestApiMode } from '../../utils/manualRequestAuth'
 
-// Row 250: the order page read "Ermou 120 120" for a stored street that already held its number. The page's
-// address lines say the number once (only when there is no full address text or address line to show instead).
+// Operator ruling run9.61 (13 Dec, row 250): "Losing the number should never happen, better to show it twice." The
+// order page's address lines (when there is no full address text or address line to show instead) always keep the
+// house number, even when the stored street already ends with it.
 
 const mockRouter = { query: { deliveryId: 'del-row-250' } as Record<string, any> }
 jest.mock('next/router', () => ({ useRouter: () => mockRouter }))
@@ -52,33 +53,41 @@ function renderWith(pickup: Record<string, unknown>, dropoff: Record<string, unk
   return render(<DeliveryStatusPage />)
 }
 
-describe('order page address lines, the number once (row 250)', () => {
+describe('order page address lines, the number never dropped (ruling run9.61)', () => {
   beforeEach(() => {
     jest.resetAllMocks()
     ;(useCancelManualRequestDeliveryMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }])
     ;(getManualRequestApiMode as jest.Mock).mockReturnValue('partner')
   })
 
-  it('shows "Ermou 120, 38221 Volos" for a pickup stored as street "Ermou 120" and number "120", never "Ermou 120 120"', () => {
-    const { container } = renderWith(
+  it('keeps the number of a street whose name ends in it: pickup "Πάροδος 3" at 3 and drop off "Ermou 120" at 120', () => {
+    renderWith(
+      { street: 'Πάροδος 3', houseNumber: '3', zipCode: '38221', city: 'Βόλος', countryCode: 'GR' },
       { street: 'Ermou 120', houseNumber: '120', zipCode: '38221', city: 'Volos', countryCode: 'GR' },
-      { street: 'Ιάσονος', houseNumber: '12', zipCode: '38221', city: 'Βόλος', countryCode: 'GR' },
     )
 
-    expect(screen.getByText('Ermou 120, 38221 Volos')).toBeInTheDocument()
-    expect(container.textContent).not.toMatch(/120 120/)
-    // A street that does not already end with its number still gets it.
-    expect(screen.getByText('Ιάσονος 12, 38221 Βόλος')).toBeInTheDocument()
+    expect(screen.getByText('Πάροδος 3 3, 38221 Βόλος')).toBeInTheDocument()
+    expect(screen.getByText('Ermou 120 120, 38221 Volos')).toBeInTheDocument()
   })
 
-  it('says the number once on the drop off line too, and keeps a date street\'s number on the pickup line', () => {
+  it('keeps it on the pickup line for a stored repeat, and on the drop off line whatever the case', () => {
     renderWith(
-      { street: '25 Μαρτίου', houseNumber: '25', zipCode: '38221', city: 'Βόλος', countryCode: 'GR' },
+      { street: 'Ermou 120', houseNumber: '120', zipCode: '38221', city: 'Volos', countryCode: 'GR' },
       { street: 'Ερμού 12Α', houseNumber: '12α', zipCode: '38221', city: 'Βόλος', countryCode: 'GR' },
     )
 
+    expect(screen.getByText('Ermou 120 120, 38221 Volos')).toBeInTheDocument()
+    expect(screen.getByText('Ερμού 12Α 12α, 38221 Βόλος')).toBeInTheDocument()
+  })
+
+  it('still joins a plain street and its number, and keeps a date street\'s number', () => {
+    renderWith(
+      { street: '25 Μαρτίου', houseNumber: '25', zipCode: '38221', city: 'Βόλος', countryCode: 'GR' },
+      { street: 'Ιάσονος', houseNumber: '12', zipCode: '38221', city: 'Βόλος', countryCode: 'GR' },
+    )
+
     expect(screen.getByText('25 Μαρτίου 25, 38221 Βόλος')).toBeInTheDocument()
-    expect(screen.getByText('Ερμού 12Α, 38221 Βόλος')).toBeInTheDocument()
+    expect(screen.getByText('Ιάσονος 12, 38221 Βόλος')).toBeInTheDocument()
   })
 
   it('still prefers the stored address line and the full address text when there is one', () => {
