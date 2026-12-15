@@ -28,13 +28,9 @@ export function buildManualRequestFormattedAddress(
 ): string {
   const street = (a.streetAddress?.[0] ?? '').trim()
   const house = (a.houseNumber ?? '').trim()
-  let line1 = ''
-  if (street) {
-    line1 =
-      house && street.startsWith(`${house} `) ? street : [house, street].filter(Boolean).join(' ').trim()
-  } else {
-    line1 = house
-  }
+  // Row 280: the number is always kept. "25 Μαρτίου" at number 25 starts with its own number, so leaving out a number the
+  // street seems to hold lost a real one. A repeat ("12 12 Iasonos") is fine, a missing number is not.
+  const line1 = [house, street].filter(Boolean).join(' ')
   // Not in the Greek order the order page shows (decision 47.8): this text is SENT and stored as the
   // delivery's and the saved customer's formattedAddress, which geocoding, riders, admin and the customer
   // search read, so it stays exactly as before row 47 (row 47 review, ruling 6).
