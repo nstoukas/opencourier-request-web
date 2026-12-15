@@ -35,3 +35,23 @@ describe('Row 249: the name length refusals are worded in Greek and English', ()
     expect(serverMessage(error, i18nEl)).toBe(words.el)
   })
 })
+
+// Row 281: the same for the two note length refusals. Both drop off notes share one sentence.
+describe('Row 281: the note length refusals are worded in Greek and English', () => {
+  it.each([
+    [
+      'PICKUP_NOTE_LENGTH',
+      'Write the pickup note in 255 characters or fewer.',
+      'Γράψτε τη σημείωση παραλαβής σε έως 255 χαρακτήρες.',
+    ],
+    [
+      'DROPOFF_NOTE_LENGTH',
+      'Write the drop off note in 255 characters or fewer.',
+      'Γράψτε τη σημείωση παράδοσης σε έως 255 χαρακτήρες.',
+    ],
+  ])('words %s in both languages, never the raw English in Greek', (code, english, greek) => {
+    const error: ServerError = { statusCode: 400, code, message: 'raw backend English' }
+    expect(serverMessage(error, createI18n('en'))).toBe(english)
+    expect(serverMessage(error, createI18n('el'))).toBe(greek)
+  })
+})

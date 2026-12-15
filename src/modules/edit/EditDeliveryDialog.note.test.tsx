@@ -332,4 +332,76 @@ describe('EditDeliveryDialog plain words, order code, reference, and dropoff not
       expect(noteBox).toHaveAttribute('maxLength', String(adminNoteRoom('5', 'Kostas')))
     })
   })
+
+  // Row 281: the pickup note had no limit in the box, so a long one was typed in full and then failed on the server.
+  describe('Row 281: the pickup note stops at 255 characters, with the same counter as the drop off note', () => {
+    const renderDialog = (language: 'en' | 'el', delivery = makeDelivery()) =>
+      render(
+        <I18nextProvider i18n={createI18n(language)}>
+          <EditDeliveryDialog delivery={delivery} onClose={onClose} onSaved={onSaved} />
+        </I18nextProvider>,
+      )
+    const pickupBox = () => document.querySelector('#edit-pickup-notes') as HTMLTextAreaElement
+    const dropoffBox = () => document.querySelector('#edit-dropoff-notes') as HTMLTextAreaElement
+    // Looked for beside its own box only, so one note's counter is never taken for the other's.
+    const counterOf = (box: HTMLTextAreaElement) =>
+      Array.from(box.parentElement?.querySelectorAll('p') ?? []).find(p => /^\d+ \/ \d+$/.test(p.textContent ?? ''))
+
+    it('the box holds at most 255 characters and counts from 204 (80% of 255)', () => {
+      renderDialog('en')
+      // The browser enforces maxLength while typing. jsdom's change event does not, so the attribute is what we check.
+      expect(pickupBox()).toHaveAttribute('maxLength', '255')
+      expect(counterOf(pickupBox())).toBeUndefined()
+
+      fireEvent.change(pickupBox(), { target: { value: 'a'.repeat(203) } })
+      expect(counterOf(pickupBox())).toBeUndefined()
+
+      fireEvent.change(pickupBox(), { target: { value: 'a'.repeat(204) } })
+      expect(counterOf(pickupBox())).toHaveTextContent('204 / 255')
+
+      fireEvent.change(pickupBox(), { target: { value: 'a'.repeat(255) } })
+      expect(counterOf(pickupBox())).toHaveTextContent('255 / 255')
+    })
+
+    it('the counter looks the same as the drop off one when both notes have the same room', () => {
+      // No floor or doorbell, so the drop off note has all 255 characters too.
+      const dropoff = makeDropoff({ dropoffFloor: null, dropoffDoorbell: null, dropoffNotes: 'b'.repeat(230) })
+      renderDialog('en', makeDelivery({ pickup: makePickup({ pickupNotes: 'a'.repeat(230) }), dropoff }))
+
+      expect(counterOf(pickupBox())).toHaveTextContent('230 / 255')
+      expect(counterOf(pickupBox())?.outerHTML).toBe(counterOf(dropoffBox())?.outerHTML)
+    })
+
+    it('a pickup note of exactly 255 characters is sent whole', async () => {
+      // The last character differs, so a note cut by even one character is seen.
+      const note = `${'α'.repeat(254)}Ω`
+      renderDialog('en')
+
+      fireEvent.change(pickupBox(), { target: { value: note } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+      await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1))
+      expect(mockUpdateDelivery.mock.calls[0][0].pickupNotes).toBe(note)
+    })
+
+    // A longer note can still reach the server, for example from an old open tab. The refusal is then read in Greek,
+    // and the typed note stays in the box so the restaurant can shorten it.
+    it.each([
+      ['PICKUP_NOTE_LENGTH', 'Γράψτε τη σημείωση παραλαβής σε έως 255 χαρακτήρες.', pickupBox],
+      ['DROPOFF_NOTE_LENGTH', 'Γράψτε τη σημείωση παράδοσης σε έως 255 χαρακτήρες.', dropoffBox],
+    ])('shows the refusal %s in Greek and keeps what was typed', async (code, sentence, box) => {
+      mockUpdateDelivery.mockRejectedValueOnce({ statusCode: 400, code, message: 'raw backend English' })
+      renderDialog('el')
+
+      fireEvent.change(box(), { target: { value: 'Καινούρια σημείωση' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Αποθήκευση αλλαγών' }))
+
+      expect(await screen.findByText(sentence)).toBeInTheDocument()
+      expect(screen.queryByText('raw backend English')).not.toBeInTheDocument()
+      expect(box().value).toBe('Καινούρια σημείωση')
+      // The order is not read again: that would put the stored note back over the typed one.
+      expect(mockFetchPartnerDelivery).not.toHaveBeenCalled()
+      expect(onSaved).not.toHaveBeenCalled()
+    })
+  })
 })
