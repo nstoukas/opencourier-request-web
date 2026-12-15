@@ -13,7 +13,3 @@ export enum EnumDeliveryEventType {
   ON_THE_WAY = 'ON_THE_WAY',
   FAILED = 'FAILED',
 }
-
-export enum NotificationEventType {
-  DELIVERY_STATUS_UPDATED = 'DELIVERY_STATUS_UPDATED',
-}
