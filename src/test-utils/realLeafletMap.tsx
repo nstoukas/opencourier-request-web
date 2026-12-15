@@ -7,7 +7,7 @@ import { act } from '@testing-library/react'
 import L from 'leaflet'
 
 // area.json as the dev instance serves it: [west, south, east, north].
-export const DEV_AREA = { bounds: [22.804, 39.248, 23.089, 39.494], maxZoom: 15 }
+const DEV_AREA = { bounds: [22.804, 39.248, 23.089, 39.494], maxZoom: 15 }
 
 // jsdom lays nothing out, so every element measures 0 x 0. Leaflet reads its size from these two properties.
 let mapSize = { width: 0, height: 0 }
@@ -136,6 +136,8 @@ export const reactLeafletStandIn = {
 }
 
 // What `jest.mock('protomaps-leaflet', ...)` returns: an empty layer Leaflet can really add and remove.
+// Used by name inside `jest.mock`, which Fallow cannot follow.
+// fallow-ignore-next-line unused-export
 export const protomapsStandIn = {
   leafletLayer: () => Object.assign(L.layerGroup(), { labelRules: [] }),
 }
