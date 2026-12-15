@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+Scope row 281 (a note that is too long is refused in words, from row 266's fixer) was built on the branch `fix/note-length-in-words` and merged in on 15 December, with the backend half, which refuses a note over 255 characters with `PICKUP_NOTE_LENGTH` or `DROPOFF_NOTE_LENGTH`. The Edit dialog's pickup note box had no limit; it now stops at 255 characters with the counter the drop off note uses, and both refusals are copied in English and Greek (`e7d858b`, tests `52b5fe3`).
+
 Scope row 280 (a full address never loses its house number, found in row 279) was built on the branch `fix/full-address-keeps-number` and merged in on 15 December. The full address line left the number out for a street that starts with it ("25 Μαρτίου" at number 25). No form could reach this today, since the number is sent inside the street; the line now keeps it whatever is sent (`6cd3e96`, tests `a0f9cca`).
 
 Scope row 274 (remove the unused dependencies, from the Fallow run) was built on the branch `chore/remove-unused-packages` and merged in on 15 December. `lodash` and its types, which nothing used, are gone (`f370d0b`).
