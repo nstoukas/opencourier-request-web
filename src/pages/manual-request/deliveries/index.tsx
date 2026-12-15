@@ -31,6 +31,7 @@ import { OrderLegsCard } from '../../../modules/legs/OrderLegsCard'
 import { groupHistory } from '../../../modules/manual-request/utils/legs'
 import { splitChargeNote, splitOutcomeLine } from '../../../modules/legs/splitOutcome'
 import { orderCodeOf } from '../../../utils/orderCode'
+import { customerLine } from '../../../modules/manual-request/utils/customerErased'
 import { restaurantReferenceOf } from '../../../modules/manual-request/utils/orderWords'
 
 // Statuses where cancel is no longer possible
@@ -176,13 +177,17 @@ export default function DeliveriesPage() {
                           </p>
                         </div>
                       ) : null}
-                      {delivery.dropoff ? (
+                      {/* The list's answer carries no drop off today, so an erased order says so even without one
+                          (spec 0078, AC-5). */}
+                      {delivery.dropoff || delivery.customerErasedAt ? (
                         <div>
                           <p className="font-medium text-xs text-muted-foreground uppercase tracking-wide mb-0.5">{t('orderPage.dropoff')}</p>
-                          <p>{delivery.dropoff.dropoffName}</p>
-                          <p className="text-muted-foreground">
-                            {delivery.dropoff.formattedAddress ?? delivery.dropoff.city ?? '—'}
-                          </p>
+                          <p>{customerLine(delivery, t)}</p>
+                          {delivery.dropoff ? (
+                            <p className="text-muted-foreground">
+                              {delivery.dropoff.formattedAddress ?? delivery.dropoff.city ?? '—'}
+                            </p>
+                          ) : null}
                         </div>
                       ) : null}
                     </div>

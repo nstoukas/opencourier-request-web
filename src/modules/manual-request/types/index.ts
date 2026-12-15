@@ -215,6 +215,9 @@ export interface PartnerDeliveryDto {
   // Row 243 (spec 0015, AC-6): what this restaurant was charged for the cancel, the amount in cents. Null when it was
   // not charged; absent from an older server.
   partnerCharge?: PartnerDeliveryChargeDto | null
+  // Spec 0078 (AC-5): when the customer's details were erased from this order; null while they are held, absent from an
+  // older server. Once set, the customer's fields are empty and only the town of the address is left.
+  customerErasedAt?: string | null
 }
 
 // Row 243: the backend's `DeliveryPartnerChargeDto`. `reason` is CANCELLATION today (the backend reads only that).
@@ -301,6 +304,8 @@ export interface ManualRequestDeliveryDto {
   pickupLocationId: string
   pickupReadyAt: string | null
   pickupDeadlineAt: string | null
+  // Spec 0078 (AC-5): as on the restaurant's answer above.
+  customerErasedAt?: string | null
   dropoffName: string
   dropoffPhoneNumber: string
   dropoffBusinessName: string | null

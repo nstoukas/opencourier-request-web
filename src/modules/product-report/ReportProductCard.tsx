@@ -21,6 +21,9 @@ const firstChoice = (orderItems: Props['orderItems']) =>
 type Props = {
   deliveryId: string
   orderItems: PartnerDeliveryOrderItemDto[]
+  // Spec 0078 (AC-5): false once the customer's details are erased, the items with them: the reports already sent still
+  // show, and no new one is offered.
+  canReport?: boolean
 }
 
 // Row 247: the reports this restaurant already sent on this order, so a reload still shows one was sent.
@@ -58,7 +61,7 @@ function SentReports({ reports }: { reports: PartnerProductReportDto[] }) {
 
 // Spec 0032 (AC-9): a delivered order's "Report a product". The server decides whether it may be
 // reported, so a refusal shows its own sentence.
-export function ReportProductCard({ deliveryId, orderItems }: Props) {
+export function ReportProductCard({ deliveryId, orderItems, canReport = true }: Props) {
   const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const [kind, setKind] = useState<Kind>('WRONG_ITEM')
@@ -94,6 +97,8 @@ export function ReportProductCard({ deliveryId, orderItems }: Props) {
   }, [loadReports])
 
   const list = reports.length > 0 ? <SentReports reports={reports} /> : null
+
+  if (!canReport) return list
 
   if (!open) {
     return (

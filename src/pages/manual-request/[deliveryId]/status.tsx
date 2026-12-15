@@ -39,6 +39,7 @@ import {
   undeliverableActionText,
   vehicleText,
 } from '../../../modules/manual-request/utils/orderWords'
+import { customerLine } from '../../../modules/manual-request/utils/customerErased'
 import { noteChangedSinceSent, restaurantNoteOf } from '../../../modules/manual-request/utils/orderForm'
 import { restaurantErrorText } from '../../../utils/restaurantError'
 import { PageHeader } from '../../../modules/portal/components/PortalFrame'
@@ -99,6 +100,9 @@ function PartnerDeliveryDetails({
   const format = useFormat()
   const tips = data.tips ?? 0
   const orderItems = data.orderItems ?? []
+  // Spec 0078 (AC-5): the customer's details were erased: one line says so instead of a dash for each field, which would
+  // read as "none was given". `!!` turns the date (or null) into true or false.
+  const erased = !!data.customerErasedAt
   // Row 243 (test round F9): an order sent with no items carries the API's English placeholder; it reads as "No items
   // listed" in the reader's language, keeping the size.
   const noItemsListed = isPlaceholderOnly(orderItems)
@@ -167,7 +171,9 @@ function PartnerDeliveryDetails({
       </section>
 
       {/* Spec 0032: once it is delivered, the restaurant can report a wrong or missing product. */}
-      {data.status === 'DROPPED_OFF' ? <ReportProductCard deliveryId={data.id} orderItems={orderItems} /> : null}
+      {data.status === 'DROPPED_OFF' ? (
+        <ReportProductCard deliveryId={data.id} orderItems={orderItems} canReport={!erased} />
+      ) : null}
 
       <Separator />
 
@@ -206,7 +212,8 @@ function PartnerDeliveryDetails({
                 items={[
                   { label: t('orderPage.contactName'), value: data.pickup.pickupName },
                   { label: t('orderPage.phone'), value: data.pickup.pickupPhoneNumber },
-                  { label: t('orderPage.notes'), value: data.pickup.pickupNotes ?? '—' },
+                  // The pickup note is erased too: it can name the customer.
+                  { label: t('orderPage.notes'), value: erased ? t('orderPage.customerErased') : data.pickup.pickupNotes ?? '—' },
                 ]}
               />
             </>
@@ -217,7 +224,13 @@ function PartnerDeliveryDetails({
 
         <section className="space-y-2">
           <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t('orderPage.dropoff')}</h2>
-          {data.dropoff ? (
+          {data.dropoff && erased ? (
+            <>
+              <p className="text-sm font-medium">{customerLine(data, t)}</p>
+              {/* Only the town is left of the address. */}
+              <p className="text-sm text-muted-foreground">{formatLocationAddress(data.dropoff)}</p>
+            </>
+          ) : data.dropoff ? (
             <>
               {/* `||`, not `??`: an order with no business stores an empty name (row 140). */}
               <p className="text-sm font-medium">{data.dropoff.dropoffBusinessName || data.dropoff.dropoffName}</p>
@@ -368,10 +381,14 @@ function AdminDeliveryDetails({ data }: { data: ManualRequestDeliveryDto }) {
         <DetailList
           items={[
             { label: t('orderPage.locationId'), value: data.dropoffLocationId, mono: true },
-            { label: t('orderPage.name'), value: data.dropoffName },
-            { label: t('orderPage.business'), value: data.dropoffBusinessName || '—' },
-            { label: t('orderPage.phone'), value: data.dropoffPhoneNumber },
-            { label: t('orderPage.notes'), value: data.dropoffNotes ?? '—' },
+            ...(data.customerErasedAt
+              ? [{ label: t('orderPage.name'), value: t('orderPage.customerErased') }]
+              : [
+                  { label: t('orderPage.name'), value: data.dropoffName },
+                  { label: t('orderPage.business'), value: data.dropoffBusinessName || '—' },
+                  { label: t('orderPage.phone'), value: data.dropoffPhoneNumber },
+                  { label: t('orderPage.notes'), value: data.dropoffNotes ?? '—' },
+                ]),
             { label: t(`orderPage.${dropoffLine.labelKey}`), value: format.dateTime(dropoffLine.value) },
             ...(estimateShown(data.status)
               ? [{ label: t('orderPage.dropoffEta'), value: format.dateTime(data.dropoffEta) }]

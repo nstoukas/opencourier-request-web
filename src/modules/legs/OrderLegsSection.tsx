@@ -91,6 +91,8 @@ export function OrderLegsSection({ deliveryId, version, onChanged, onLegs }: Pro
   // Row 10 review: an order whose sent legs were all cancelled or failed is over; a missing leg is not sent
   // after it. A delivered leg still counts as live: the customer is waiting for the rest.
   const orderEnded = order.legs.every((leg) => leg.status === 'CANCELED' || leg.status === 'FAILED')
+  // Spec 0078 (AC-5): a leg is sent again with the customer's name, phone and address, and here they are erased.
+  const customerErased = order.legs.some((leg) => leg.customerErasedAt)
   const refresh = () => {
     void refetch()
     onChanged()
@@ -129,15 +131,21 @@ export function OrderLegsSection({ deliveryId, version, onChanged, onLegs }: Pro
           })}
         </p>
       ) : null}
-      {(orderEnded ? [] : order.missingLegNumbers).map((legNumber) => (
-        <MissingLeg
-          key={legNumber}
-          legNumber={legNumber}
-          legCount={legCount}
-          source={order.legs[0]}
-          onSent={refresh}
-        />
-      ))}
+      {(orderEnded ? [] : order.missingLegNumbers).map((legNumber) =>
+        customerErased ? (
+          <p key={legNumber} className="text-sm text-muted-foreground">
+            {t('orderLegs.neverSent', { leg: legLabel(legNumber, legCount, t) })}
+          </p>
+        ) : (
+          <MissingLeg
+            key={legNumber}
+            legNumber={legNumber}
+            legCount={legCount}
+            source={order.legs[0]}
+            onSent={refresh}
+          />
+        ),
+      )}
 
       {toCancel.length > 0 ? (
         <Button variant="destructive" onClick={() => setCancelOpen(true)}>

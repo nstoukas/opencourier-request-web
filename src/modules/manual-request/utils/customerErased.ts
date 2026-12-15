@@ -1,0 +1,10 @@
+import type { TFunction } from 'i18next'
+import type { PartnerDeliveryDto } from '../types'
+
+// Spec 0078 (AC-5): who an order is for, in one line: the customer's name, or "Customer details erased" once the co-op's
+// period has passed (the name is then an empty text). `Pick` takes only the two fields this reads. An older server does
+// not send `customerErasedAt`, and then the name shows as before.
+export function customerLine(order: Pick<PartnerDeliveryDto, 'customerErasedAt' | 'dropoff'>, t: TFunction): string {
+  if (order.customerErasedAt) return t('orderPage.customerErased')
+  return order.dropoff?.dropoffName ?? ''
+}

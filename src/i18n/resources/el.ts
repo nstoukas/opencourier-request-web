@@ -304,6 +304,8 @@ export const el: Translations = {
     cancelling: 'Ακύρωση',
   },
   orderPage: {
+    // Spec 0078 (AC-5): in place of the customer's details, once the co-op's period has passed.
+    customerErased: 'Τα στοιχεία του πελάτη διαγράφηκαν',
     pickupDeadline: 'Προθεσμία παραλαβής',
     dropoffEta: 'Εκτιμώμενη ώρα παράδοσης',
     pickedUp: 'Παραλήφθηκε',

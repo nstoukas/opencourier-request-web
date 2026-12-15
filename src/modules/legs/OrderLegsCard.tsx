@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { Button, Card, CardContent, CardHeader, CardTitle, Separator, StatusBadge } from '../../admin-web-components'
 import { HistoryItem, absentLegNumbers, legLabel, legsToCancel } from '../manual-request/utils/legs'
+import { customerLine } from '../manual-request/utils/customerErased'
 import { useFormat } from '../../i18n/useFormat'
 import { ReadyControls } from '../ready/ReadyControls'
 import { CancelOrderLegsDialog } from './CancelOrderLegsDialog'
@@ -54,9 +55,11 @@ export function OrderLegsCard({
             </p>
           </>
         ) : null}
+        {/* Spec 0078 (AC-5): the list's answer carries no drop off today, so erased legs say so even without one. */}
+        {first.customerErasedAt && !first.dropoff ? <p className="text-sm">{customerLine(first, t)}</p> : null}
         {first.dropoff ? (
           <p className="text-sm">
-            {first.dropoff.dropoffName} · <span className="text-muted-foreground">{first.dropoff.formattedAddress ?? first.dropoff.city ?? '—'}</span>
+            {customerLine(first, t)} · <span className="text-muted-foreground">{first.dropoff.formattedAddress ?? first.dropoff.city ?? '—'}</span>
           </p>
         ) : null}
       </CardHeader>
