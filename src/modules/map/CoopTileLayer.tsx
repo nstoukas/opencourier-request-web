@@ -58,33 +58,38 @@ export function appFontInLabelRules(rules: unknown[]): void {
 }
 
 // Applies the area's limits with the map's own methods (AC-4); the MapContainer's props are read only at mount.
-// - The least zoom is the one where the view still fits inside the area, recomputed on every resize, and skipped
-//   while the map has no size (a map in a closed dialog).
-// - The zoom only changes when it is below that least zoom, and never with an animation.
-// - `holdInsideArea` keeps panning inside the area (the pin maps, the region map). The dispatch and SOS maps pass
-//   false, so a rider outside the area stays on screen, over the plain background (value 3).
+// - The most zoom is the same on every map. Nothing is done while the map has no size (a closed dialog).
+// - `holdInsideArea` sets a least zoom, the one where the view still fits inside the area, recomputed on every
+//   resize; the zoom only changes when it is below it, never with an animation. It also keeps panning inside
+//   the area (request-web's pin map, adminweb's region map).
+// - The maps that show where something really is pass false: the dispatch and SOS maps, where a rider may be
+//   outside the area, or an SOS trail longer than it, and the dispatcher must be able to frame them (value 3);
+//   and the pickup map, whose whole use is to show a pin in the wrong place. They are never zoomed in or moved.
 function applyLimits(map: L.Map, bounds: L.LatLngBounds, holdInsideArea: boolean): void {
   const size = map.getSize()
   if (size.x === 0 || size.y === 0) return
+  map.setMaxZoom(MAP_MAX_ZOOM)
+  if (!holdInsideArea) return
   map.fire(LIMITS_START_EVENT)
   try {
+    // getBoundsZoom never answers below the map's current least zoom, so the last one is cleared first:
+    // otherwise a map that got smaller would keep the larger map's limit.
+    map.options.minZoom = 0
     const leastZoom = map.getBoundsZoom(bounds, true)
     if (map.getZoom() < leastZoom) map.setZoom(leastZoom, { animate: false })
     map.setMinZoom(leastZoom)
-    map.setMaxZoom(MAP_MAX_ZOOM)
-    if (holdInsideArea) {
-      // Full viscosity: a drag stops at the edge instead of springing back.
-      map.options.maxBoundsViscosity = 1
-      map.panInsideBounds(bounds, { animate: false })
-      map.setMaxBounds(bounds)
-    }
+    // Full viscosity: a drag stops at the edge instead of springing back.
+    map.options.maxBoundsViscosity = 1
+    map.panInsideBounds(bounds, { animate: false })
+    map.setMaxBounds(bounds)
   } finally {
     map.fire(LIMITS_END_EVENT)
   }
 }
 
 interface CoopTileLayerProps {
-  // true: panning stays inside the area. false: only for maps that must show riders anywhere (dispatch, SOS).
+  // true: panning stays inside the area. false: the maps that must show a rider or a pin
+  // wherever it is (dispatch, SOS, pickup).
   holdInsideArea: boolean
 }
 

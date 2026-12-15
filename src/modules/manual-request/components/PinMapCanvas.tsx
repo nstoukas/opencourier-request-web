@@ -4,6 +4,7 @@
 'use client'
 
 import React, { useCallback, useEffect, useRef } from 'react'
+import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useTranslation } from 'react-i18next'
 import { MapContainer, useMap, useMapEvents, ZoomControl } from 'react-leaflet'
@@ -24,9 +25,32 @@ function samePlace(a: GeoPoint, b: GeoPoint): boolean {
   return Math.abs(a.latitude - b.latitude) < SAME_PLACE && Math.abs(a.longitude - b.longitude) < SAME_PLACE
 }
 
+// Stops zooming out where the view, centred on the pin, would cross the area's edge. Past that point Leaflet
+// shifts the centre back inside the area, and here the centre is the customer's pin: zooming out and in again
+// would move the pin, by up to about 2 km in Volos, and drop its confirmation. Called after every move, since
+// the nearer the pin is to the edge the sooner zooming out has to stop. Does nothing until the co-op's map has
+// set its bounds.
+function keepPinOnZoomOut(map: L.Map): void {
+  const bounds = map.options.maxBounds
+  // `instanceof` also tells TypeScript which of the two types Leaflet allows here this is (setMaxBounds always
+  // stores real bounds).
+  if (!(bounds instanceof L.LatLngBounds)) return
+  const half = map.getSize().divideBy(2)
+  if (half.x === 0 || half.y === 0) return
+  // The view now on screen is inside the area, so the search never needs to go past the current zoom.
+  let least = 0
+  while (least < map.getZoom()) {
+    const pin = map.project(map.getCenter(), least)
+    const view = L.latLngBounds(map.unproject(pin.subtract(half), least), map.unproject(pin.add(half), least))
+    if (bounds.contains(view)) break
+    least += 1
+  }
+  map.setMinZoom(least)
+}
+
 // Follows the `center` prop and reports the restaurant's moves. `placed` is the last centre this
 // component put the map on (the prop). Leaflet fires `moveend` for that setView too, and for a zoom,
-// which keeps the centre: both end where `placed` is, so neither is reported, and the map placing itself
+// which keeps the centre (keepPinOnZoomOut sees to it near the area's edge): both end where `placed` is, so neither is reported, and the map placing itself
 // never clears the restaurant's confirmation. Any other move (a drag, the arrow keys, a shift drag box
 // zoom) ends somewhere else and is reported, so the point always follows what the pin shows.
 // Two moves are the map's own and are never reported (spec 0077, AC-4): the co-op map's limits snapping the
@@ -47,6 +71,7 @@ function CenterFollower({ center, onUserMove }: Omit<PinMapCanvasProps, 'zoom'>)
   // useMapEvents = react-leaflet's hook that subscribes this component to the map's events.
   useMapEvents({
     moveend: () => {
+      keepPinOnZoomOut(map)
       const now = centreNow()
       if (samePlace(now, placed.current)) return
       placed.current = now
@@ -62,6 +87,8 @@ function CenterFollower({ center, onUserMove }: Omit<PinMapCanvasProps, 'zoom'>)
     const onEnd = () => {
       ownMove.current = false
       placed.current = centreNow()
+      // The limits just set the area's own least zoom; the pin's is the same or closer in.
+      keepPinOnZoomOut(map)
     }
     map.on(LIMITS_START_EVENT, onStart)
     map.on(LIMITS_END_EVENT, onEnd)
