@@ -16,6 +16,7 @@ import { checkPartnerPickupUsable } from '../../../utils/partnerProfilePickup'
 import { onPartnerUnauthorized } from '../../../api/partnerSessionEvents'
 import { NO_ANSWER_CODE } from '../../../i18n/serverText'
 import { createI18n } from '../../../i18n/createI18n'
+import { VOLOS_CENTRE } from '../utils/orderForm'
 
 // Mock PinMapCanvas so react-leaflet ESM is not imported under jsdom.
 jest.mock('./PinMapCanvas', () => ({
@@ -119,6 +120,18 @@ function errorResponse(status: number, body: unknown) {
   }
 }
 
+// The address service down: what the backend answers (spec 0073, AC-2).
+function serviceDown() {
+  return errorResponse(503, {
+    error: true,
+    result: [{ message: "Search isn't answering.", code: 'ADDRESS_SEARCH_UNAVAILABLE', statusCode: 503 }],
+  })
+}
+
+const UNAVAILABLE_LINE = "Search isn't answering. Type the address and place the pin."
+const MOVE_FIRST_LINE = "The map shows your restaurant. Move it to the customer's entrance first."
+const PICKUP_CENTRE = JSON.stringify({ latitude: 39.3628, longitude: 22.9435 })
+
 describe('CreateDeliveryForm — own address service via backend (spec 0073, AC-1 & AC-3)', () => {
   const mockCreateQuote = jest.fn()
   const mockConfirmDelivery = jest.fn()
@@ -195,7 +208,7 @@ describe('CreateDeliveryForm — own address service via backend (spec 0073, AC-
   })
 
   describe('Show on map in the order form', () => {
-    it('AC-1 & AC-3: calls /api/partner-proxy/address-search with limit=1 and maps 503, 502, timeout, 400, 429, and 401', async () => {
+    it('AC-1 & AC-3: calls /api/partner-proxy/address-search with limit=1 and opens the map at the restaurant on 503, 502, timeout and 400, and no map on 429 and 401 (row 283)', async () => {
       const abortErr = new Error('The operation was aborted')
       abortErr.name = 'AbortError'
 
@@ -219,14 +232,22 @@ describe('CreateDeliveryForm — own address service via backend (spec 0073, AC-
       fireEvent.click(screen.getByRole('button', { name: "Can't find it? Type it" }))
       fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Κουμουνδούρου & 20' } })
 
+      // No answer, in each of its four shapes: the map opens at the restaurant, with the line.
       for (let i = 0; i < 4; i += 1) {
         fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
         await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(i + 1))
-        await waitFor(() => expect(screen.getByRole('button', { name: 'Show on map' })).toBeEnabled())
-        expect(await screen.findByRole('alert')).toHaveTextContent(
-          "Search isn't answering. Type the address and place the pin.",
-        )
+        expect(await screen.findByTestId('mock-pin-map-canvas')).toHaveAttribute('data-center', PICKUP_CENTRE)
+        expect(screen.getByTestId('pin-map')).toHaveTextContent(UNAVAILABLE_LINE)
+
+        // That point is the restaurant's own door: it can't be confirmed before the map is moved.
+        fireEvent.click(screen.getByRole('button', { name: 'Pin is on the entrance' }))
+        expect(screen.getByTestId('pin-map')).toHaveTextContent(MOVE_FIRST_LINE)
+        expect(screen.queryByText('Pin confirmed')).not.toBeInTheDocument()
+
+        // Another street: the map goes, and the line with it, so the next answer is seen on its own.
+        fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: `Ιάσονος ${i + 1}` } })
         expect(screen.queryByTestId('mock-pin-map-canvas')).not.toBeInTheDocument()
+        expect(screen.queryByText(UNAVAILABLE_LINE)).not.toBeInTheDocument()
       }
 
       // Verify proxy route, encoded query, and limit=1 (never an outside host).
@@ -243,6 +264,7 @@ describe('CreateDeliveryForm — own address service via backend (spec 0073, AC-
       await waitFor(() =>
         expect(screen.getByRole('alert')).toHaveTextContent('Too many requests. Wait a minute and try again.'),
       )
+      expect(screen.queryByTestId('mock-pin-map-canvas')).not.toBeInTheDocument()
 
       // 401 -> nothing shown in the pin area, session check notified
       const listener = jest.fn()
@@ -251,12 +273,115 @@ describe('CreateDeliveryForm — own address service via backend (spec 0073, AC-
         fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
         await waitFor(() => expect(listener).toHaveBeenCalledTimes(1))
         await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+        // The lookup has ended (the button is back), and still no map.
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Show on map' })).toBeEnabled())
+        expect(screen.queryByTestId('mock-pin-map-canvas')).not.toBeInTheDocument()
       } finally {
         unsubscribe()
       }
     })
 
-    it('AC-3: Show on map shows the Greek unavailable line when the portal is in Greek', async () => {
+    it('row 283: with the service down, a typed address is priced once the pin is moved and confirmed, and not before', async () => {
+      const fetchMock = jest.fn().mockResolvedValue(serviceDown())
+      global.fetch = fetchMock
+
+      render(<CreateDeliveryForm />)
+
+      fireEvent.change(screen.getByLabelText(/Customer name/i), { target: { value: 'Kostas' } })
+      fireEvent.change(screen.getByLabelText(/Phone/i), { target: { value: '6912345678' } })
+      fireEvent.click(screen.getByRole('button', { name: "Can't find it? Type it" }))
+      fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.click(screen.getByRole('radio', { name: 'Now' }))
+      fireEvent.click(screen.getByRole('radio', { name: 'Small' }))
+      fireEvent.change(screen.getByLabelText(/Order total/i), { target: { value: '15' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
+      const canvas = await screen.findByTestId('mock-pin-map-canvas')
+
+      // The unmoved pin is refused, and no price is asked for on it.
+      fireEvent.click(screen.getByRole('button', { name: 'Pin is on the entrance' }))
+      expect(screen.getByTestId('pin-map')).toHaveTextContent(MOVE_FIRST_LINE)
+      fireEvent.click(screen.getByRole('button', { name: 'Get price' }))
+      expect(await screen.findByText('Confirm the pin on the map')).toBeInTheDocument()
+      expect(mockCreateQuote).not.toHaveBeenCalled()
+
+      // Moved to the customer's entrance: it can be confirmed, and the price is for that point.
+      fireEvent.click(canvas)
+      fireEvent.click(screen.getByRole('button', { name: 'Pin is on the entrance' }))
+      expect(await screen.findByText('Pin confirmed')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Get price' }))
+
+      expect(await screen.findByRole('button', { name: 'Send order' })).toBeInTheDocument()
+      expect(mockCreateQuote).toHaveBeenCalledTimes(1)
+      const quoteInput = mockCreateQuote.mock.calls[0][0]
+      expect(quoteInput).toMatchObject({ dropoffLatitude: 39.365, dropoffLongitude: 22.948 })
+      expect(quoteInput.dropoffAddress.streetAddress[0]).toBe('Κουμουνδούρου 20')
+      // The one lookup was Show on map's: pricing needs nothing more from the service.
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+
+    it('row 283: with the service down and no pickup point, the map opens at Volos centre', async () => {
+      ;(usePartnerProfileQuery as jest.Mock).mockReturnValue({
+        data: {
+          ...fixtureProfile,
+          pickupAddress: { ...fixtureProfile.pickupAddress!, latitude: 0, longitude: 0 },
+        },
+        isLoading: false,
+        error: undefined,
+      })
+      global.fetch = jest.fn().mockResolvedValue(serviceDown())
+
+      render(<CreateDeliveryForm />)
+
+      fireEvent.click(screen.getByRole('button', { name: "Can't find it? Type it" }))
+      fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.change(screen.getByLabelText(/Town/i), { target: { value: 'Βόλος' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
+
+      expect(await screen.findByTestId('mock-pin-map-canvas')).toHaveAttribute(
+        'data-center',
+        JSON.stringify(VOLOS_CENTRE),
+      )
+      expect(screen.getByTestId('pin-map')).toHaveTextContent(UNAVAILABLE_LINE)
+      fireEvent.click(screen.getByRole('button', { name: 'Pin is on the entrance' }))
+      expect(screen.queryByText('Pin confirmed')).not.toBeInTheDocument()
+    })
+
+    it('row 283: a found address after a failed lookup can be confirmed without moving the map', async () => {
+      global.fetch = jest
+        .fn()
+        .mockResolvedValueOnce(serviceDown())
+        .mockResolvedValueOnce(
+          okEnvelope([
+            {
+              place_id: 7,
+              lat: '39.3612',
+              lon: '22.9448',
+              display_name: 'Ιάσονος 45, Βόλος',
+              address: { road: 'Ιάσονος', house_number: '45', city: 'Βόλος' },
+            },
+          ]),
+        )
+
+      render(<CreateDeliveryForm />)
+
+      fireEvent.click(screen.getByRole('button', { name: "Can't find it? Type it" }))
+      fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
+      await screen.findByTestId('mock-pin-map-canvas')
+
+      // The service is back for the next address.
+      fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Ιάσονος 45' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
+      expect(await screen.findByTestId('mock-pin-map-canvas')).toHaveAttribute(
+        'data-center',
+        JSON.stringify({ latitude: 39.3612, longitude: 22.9448 }),
+      )
+      expect(screen.queryByText(UNAVAILABLE_LINE)).not.toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: 'Pin is on the entrance' }))
+      expect(await screen.findByText('Pin confirmed')).toBeInTheDocument()
+    })
+
+    it('AC-3: Show on map shows the Greek unavailable line, with the map, when the portal is in Greek', async () => {
       global.fetch = jest.fn().mockResolvedValue(
         errorResponse(503, {
           error: true,
@@ -275,8 +400,14 @@ describe('CreateDeliveryForm — own address service via backend (spec 0073, AC-
       fireEvent.change(screen.getByLabelText(/Οδός και αριθμός/i), { target: { value: 'Κουμουνδούρου 20' } })
       fireEvent.click(screen.getByRole('button', { name: 'Εμφάνιση στον χάρτη' }))
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(
+      expect(await screen.findByTestId('pin-map')).toHaveTextContent(
         'Η αναζήτηση δεν απαντά. Γράψτε τη διεύθυνση και βάλτε την καρφίτσα.',
+      )
+      expect(await screen.findByTestId('mock-pin-map-canvas')).toHaveAttribute('data-center', PICKUP_CENTRE)
+      // The refusal of the unmoved pin is in Greek too.
+      fireEvent.click(screen.getByRole('button', { name: elI18n.t('pin.confirm') }))
+      expect(screen.getByTestId('pin-map')).toHaveTextContent(
+        'Ο χάρτης δείχνει το κατάστημά σας. Μετακινήστε τον πρώτα στην είσοδο του πελάτη.',
       )
     })
   })

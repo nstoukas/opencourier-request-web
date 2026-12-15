@@ -787,7 +787,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
       expect(parsed.searchParams.get('limit')).toBe('10')
     })
 
-    it('AC-1 & AC-3: Show on map calls lookUpPinForAddress with 2 args (no near), requests limit=1, and maps 503/502/timeout/400, 429, and 401', async () => {
+    it('AC-1 & AC-3: Show on map calls lookUpPinForAddress with 2 args (no near), requests limit=1, opens the map at Volos centre on 503/502/timeout/400, and no map on 429 and 401 (row 283)', async () => {
       // Delegate to the real lookUpPinForAddress so the dialog exercises the full proxy fetch + failure mapping.
       ;(lookUpPinForAddress as jest.Mock).mockImplementation((...args) => actualGeocode.lookUpPinForAddress(...args))
 
@@ -825,14 +825,25 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
       fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Κουμουνδούρου 20' } })
       fireEvent.change(screen.getByLabelText(/^City$/i), { target: { value: 'Βόλος' } })
 
-      // 503, 502, timeout, 400 all show the unavailable line and keep no map open.
+      // 503, 502, timeout, 400 all show the unavailable line and open the map at Volos centre.
       for (let i = 0; i < 4; i += 1) {
         fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
         await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(i + 1))
-        await waitFor(() => expect(screen.getByRole('button', { name: 'Show on map' })).toBeEnabled())
-        expect(await screen.findByRole('alert')).toHaveTextContent(
+        expect(await screen.findByTestId('mock-pin-map-canvas')).toHaveAttribute(
+          'data-center',
+          JSON.stringify(VOLOS_CENTRE),
+        )
+        expect(screen.getByTestId('pin-map')).toHaveTextContent(
           "Search isn't answering. Type the address and place the pin.",
         )
+
+        // The town's centre is nobody's door: refused until the map is moved.
+        fireEvent.click(screen.getByRole('button', { name: 'Pin is on the entrance' }))
+        expect(screen.getByTestId('pin-map')).toHaveTextContent(t(MOVE_FALLBACK_FIRST))
+        expect(screen.queryByText('Pin confirmed')).not.toBeInTheDocument()
+
+        // Another street: the map goes, so the next answer is seen on its own.
+        fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: `Ιάσονος ${i + 1}` } })
         expect(screen.queryByTestId('mock-pin-map-canvas')).not.toBeInTheDocument()
       }
 
@@ -848,6 +859,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
       await waitFor(() =>
         expect(screen.getByRole('alert')).toHaveTextContent('Too many requests. Wait a minute and try again.'),
       )
+      expect(screen.queryByTestId('mock-pin-map-canvas')).not.toBeInTheDocument()
 
       // 401 shows no alert in the pin area and notifies session check.
       const listener = jest.fn()
@@ -856,9 +868,51 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
         fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
         await waitFor(() => expect(listener).toHaveBeenCalledTimes(1))
         await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+        // The lookup has ended (the button is back), and still no map.
+        await waitFor(() => expect(screen.getByRole('button', { name: 'Show on map' })).toBeEnabled())
+        expect(screen.queryByTestId('mock-pin-map-canvas')).not.toBeInTheDocument()
       } finally {
         unsubscribe()
       }
+    })
+
+    it('row 283: with the service down, a new customer is saved once the pin is moved and confirmed, and not before', async () => {
+      ;(lookUpPinForAddress as jest.Mock).mockImplementation((...args) => actualGeocode.lookUpPinForAddress(...args))
+      ;(addSavedCustomer as jest.Mock).mockResolvedValue({ ...existingCustomer, id: 'cust-283' })
+      global.fetch = jest.fn().mockResolvedValue(
+        errorAddressSearch(503, {
+          error: true,
+          result: [{ message: "Search isn't answering.", code: 'ADDRESS_SEARCH_UNAVAILABLE', statusCode: 503 }],
+        }),
+      )
+
+      render(
+        <CustomerDialog customer={null} onClose={onCloseMock} onSaved={onSavedMock} onGone={onGoneMock} />,
+      )
+
+      fireEvent.change(screen.getByLabelText(/^Name$/i), { target: { value: 'Kostas' } })
+      fireEvent.change(screen.getByLabelText(/^Phone$/i), { target: { value: '6912345678' } })
+      fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.change(screen.getByLabelText(/^City$/i), { target: { value: 'Βόλος' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
+      const canvas = await screen.findByTestId('mock-pin-map-canvas')
+
+      // Unmoved: the pin is refused, and so is Save.
+      fireEvent.click(screen.getByRole('button', { name: 'Pin is on the entrance' }))
+      fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
+      expect(await screen.findByText(t(CONFIRM_PIN_MESSAGE))).toBeInTheDocument()
+      expect(addSavedCustomer).not.toHaveBeenCalled()
+
+      // Moved and confirmed: saved with the moved point and the street as typed.
+      fireEvent.click(canvas)
+      fireEvent.click(screen.getByRole('button', { name: 'Pin is on the entrance' }))
+      expect(await screen.findByText('Pin confirmed')).toBeInTheDocument()
+      fireEvent.click(screen.getByRole('button', { name: /^Save$/i }))
+
+      await waitFor(() => expect(onSavedMock).toHaveBeenCalledTimes(1))
+      expect(addSavedCustomer).toHaveBeenCalledWith(
+        expect.objectContaining({ addressLine1: 'Κουμουνδούρου 20', latitude: 39.365, longitude: 22.945 }),
+      )
     })
   })
 })

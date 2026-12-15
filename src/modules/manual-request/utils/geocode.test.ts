@@ -13,6 +13,7 @@ import {
   hasValidCoordinates,
   searchAddresses,
   geocodeCoordinatesFromAddress,
+  isFallbackPointMessage,
   lookUpPinForAddress,
   addressSearchFailureKey,
   pickupLookupFailureKey,
@@ -404,7 +405,7 @@ describe('geocode utils', () => {
       expect(t(ADDRESS_NOT_FOUND_ON_MAP)).toBe("Address not found. Move the map to the customer's entrance.")
     })
 
-    it('AC-3: returns address.searchUnavailable on 503 ADDRESS_SEARCH_UNAVAILABLE, proxy 502, request timeout, 400, and network error', async () => {
+    it('row 283: gives the fallback point with the unavailable line on 503 ADDRESS_SEARCH_UNAVAILABLE, proxy 502, request timeout, 400, and network error', async () => {
       const abortErr = new Error('The operation was aborted')
       abortErr.name = 'AbortError'
 
@@ -453,7 +454,11 @@ describe('geocode utils', () => {
       for (const scenario of failureResponses) {
         scenario.mock()
         const result = await lookUpPinForAddress(address, fallbackPoint)
-        expect(result).toEqual({ error: ADDRESS_SEARCH_UNAVAILABLE })
+        // The label is compared too, so a failure names the answer that broke the rule.
+        expect({ label: scenario.label, result }).toEqual({
+          label: scenario.label,
+          result: { point: fallbackPoint, formattedAddress: null, message: ADDRESS_SEARCH_UNAVAILABLE },
+        })
       }
     })
 
@@ -479,6 +484,14 @@ describe('geocode utils', () => {
       } finally {
         unsubscribe()
       }
+    })
+
+    it('row 283: only the two sentences that come with the fallback point count as "not the customer\'s door yet"', () => {
+      expect(isFallbackPointMessage(ADDRESS_NOT_FOUND_ON_MAP)).toBe(true)
+      expect(isFallbackPointMessage(ADDRESS_SEARCH_UNAVAILABLE)).toBe(true)
+      // A found address, with or without its number on the map, can be confirmed where it is.
+      expect(isFallbackPointMessage(null)).toBe(false)
+      expect(isFallbackPointMessage(NUMBER_NOT_ON_MAP)).toBe(false)
     })
   })
 
