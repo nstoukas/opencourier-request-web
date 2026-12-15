@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { Button, Card, CardContent, CardHeader, CardTitle, Separator, StatusBadge } from '../../admin-web-components'
 import { HistoryItem, absentLegNumbers, legLabel, legsToCancel } from '../manual-request/utils/legs'
+import type { PartnerDeliveryDto } from '../manual-request/types'
 import { customerLine } from '../manual-request/utils/customerErased'
 import { useFormat } from '../../i18n/useFormat'
 import { ReadyControls } from '../ready/ReadyControls'
@@ -12,6 +13,19 @@ import { LEFT_UNSPLIT_TEXT, SPLIT_CHARGE_NOTE, splitOutcomeLine } from './splitO
 import { orderCodeOf } from '../../utils/orderCode'
 
 const ENDED = new Set(['DROPPED_OFF', 'CANCELED', 'FAILED'])
+
+// Who the order is for and where, the same on every leg. Spec 0078 (AC-5): the list's answer carries no drop off today,
+// so an order whose customer was erased says so even without one.
+function LegsCustomer({ leg }: { leg: PartnerDeliveryDto }) {
+  const { t } = useTranslation()
+  const { dropoff } = leg
+  if (!dropoff) return leg.customerErasedAt ? <p className="text-sm">{customerLine(leg, t)}</p> : null
+  return (
+    <p className="text-sm">
+      {customerLine(leg, t)} · <span className="text-muted-foreground">{dropoff.formattedAddress ?? dropoff.city ?? '—'}</span>
+    </p>
+  )
+}
 
 /**
  * Spec 0046 (AC-6): one order sent as legs, as one card in the order history. Each leg with its status and a
@@ -55,13 +69,7 @@ export function OrderLegsCard({
             </p>
           </>
         ) : null}
-        {/* Spec 0078 (AC-5): the list's answer carries no drop off today, so erased legs say so even without one. */}
-        {first.customerErasedAt && !first.dropoff ? <p className="text-sm">{customerLine(first, t)}</p> : null}
-        {first.dropoff ? (
-          <p className="text-sm">
-            {customerLine(first, t)} · <span className="text-muted-foreground">{first.dropoff.formattedAddress ?? first.dropoff.city ?? '—'}</span>
-          </p>
-        ) : null}
+        <LegsCustomer leg={first} />
       </CardHeader>
       <CardContent className="space-y-3">
         <ul className="space-y-2">
