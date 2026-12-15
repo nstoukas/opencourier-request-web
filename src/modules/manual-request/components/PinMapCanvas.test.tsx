@@ -135,7 +135,7 @@ describe('PinMapCanvas (/src/modules/manual-request/components/PinMapCanvas.tsx)
     rerender(<PinMapCanvas center={newCenter} zoom={17} onUserMove={onUserMove} />)
 
     expect(mockMap.setView).toHaveBeenCalledTimes(1)
-    expect(mockMap.setView).toHaveBeenCalledWith([39.37, 22.95], 17, { animate: false })
+    expect(mockMap.setView).toHaveBeenCalledWith([39.37, 22.95], 17, { animate: false, reset: true })
 
     // Rerender with the SAME coordinates in a new object reference: setView should NOT be called again
     rerender(
@@ -191,8 +191,12 @@ describe('PinMapCanvas (/src/modules/manual-request/components/PinMapCanvas.tsx)
     })
 
     expect(onUserMove).not.toHaveBeenCalled()
+    // The limits slid the centre off the pin, so the map is put back on it, exactly and without animation.
+    expect(mockMap.setView).toHaveBeenCalledTimes(1)
+    expect(mockMap.setView).toHaveBeenCalledWith([39.3622, 22.9425], 17, { animate: false, reset: true })
+    expect(mockMap.getCenter()).toEqual({ lat: 39.3622, lng: 22.9425 })
 
-    // Another moveend at the snapped centre after limits finish is also ignored.
+    // Another moveend on the pin after limits finish (Leaflet's own, 200 ms after a resize) is also ignored.
     act(() => {
       capturedMoveend!()
     })
@@ -237,7 +241,7 @@ describe('PinMapCanvas (/src/modules/manual-request/components/PinMapCanvas.tsx)
       />,
     )
 
-    expect(mockMap.setView).toHaveBeenCalledWith([40.5, 24.0], 17, { animate: false })
+    expect(mockMap.setView).toHaveBeenCalledWith([40.5, 24.0], 17, { animate: false, reset: true })
     expect(onUserMove).not.toHaveBeenCalled()
 
     // A follow-up moveend at the clamped edge still does not count as a user move.

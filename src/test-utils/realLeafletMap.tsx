@@ -20,12 +20,22 @@ export function stubMapSize(width: number, height: number): void {
   window.scrollTo = () => undefined
 }
 
-// Gives the map a new size and tells Leaflet, as the browser's window resize does.
+// Gives the map a new size and tells Leaflet the way its own window resize handler does: `resize` fires at once
+// and `moveend` 200 ms later (the order matters: the area's limits are applied on `resize`). The clock is faked
+// only for this call, so the late `moveend` has fired when it returns.
 export function resizeMap(map: L.Map, width: number, height: number): void {
   mapSize = { width, height }
-  act(() => {
-    map.invalidateSize()
-  })
+  jest.useFakeTimers()
+  try {
+    act(() => {
+      map.invalidateSize({ debounceMoveend: true })
+    })
+    act(() => {
+      jest.advanceTimersByTime(200)
+    })
+  } finally {
+    jest.useRealTimers()
+  }
 }
 
 // Holds area.json back until the returned function is called, so a test decides what happens first: the area

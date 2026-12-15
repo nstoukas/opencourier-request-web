@@ -186,7 +186,8 @@ describe.each([WIDE, NARROW])('PinMapCanvas on a real Leaflet map, $name ($width
 
   it('after the window is resized the pin keeps its limit, not the wider one of the area', async () => {
     const pin = { latitude: 39.36, longitude: 23.07 }
-    const { map } = await renderWithArea(pin, jest.fn())
+    const onUserMove = jest.fn()
+    const { map } = await renderWithArea(pin, onUserMove)
     const before = map.getMinZoom()
     expect(before).toBeGreaterThan(size.areaLeastZoom)
 
@@ -194,13 +195,139 @@ describe.each([WIDE, NARROW])('PinMapCanvas on a real Leaflet map, $name ($width
     resizeMap(map, size.width, size.height)
 
     expect(map.getMinZoom()).toBe(before)
-    // Leaflet rounds to a whole pixel on a resize (under a metre here), so the centre is compared with
-    // where the resize left it.
-    const { lat, lng } = map.getCenter()
-    expect(Math.abs(lng - pin.longitude)).toBeLessThan(2e-5)
+    expectCentre(map, pin)
     act(() => {
       map.setZoom(size.areaLeastZoom)
     })
-    expectCentre(map, { latitude: lat, longitude: lng })
+    expectCentre(map, pin)
+    expect(onUserMove).not.toHaveBeenCalled()
+  })
+
+  it('an address picked near the edge while zoomed all the way out: the pin is on it exactly, and nothing is reported', async () => {
+    const onUserMove = jest.fn()
+    const { map, rerender } = await renderWithArea(MIDDLE, onUserMove)
+    zoomAllTheWayOut(map, MIDDLE)
+    expect(map.getZoom()).toBe(size.areaLeastZoom)
+    const picked = { latitude: 39.36, longitude: 23.077 }
+
+    rerender(<PinMapCanvas center={picked} zoom={17} onUserMove={onUserMove} />)
+
+    expectCentre(map, picked)
+    // Zoomed in just as far as the view around that address needs to stay inside the area.
+    expect(map.getZoom()).toBeGreaterThan(size.areaLeastZoom)
+    expect(map.getZoom()).toBe(map.getMinZoom())
+    expect(onUserMove).not.toHaveBeenCalled()
+  })
+
+  it('an address picked in the middle while zoomed all the way out does not zoom the map in', async () => {
+    const onUserMove = jest.fn()
+    const { map, rerender } = await renderWithArea(MIDDLE, onUserMove)
+    zoomAllTheWayOut(map, MIDDLE)
+    const picked = { latitude: 39.365, longitude: 22.947 }
+
+    rerender(<PinMapCanvas center={picked} zoom={17} onUserMove={onUserMove} />)
+
+    expectCentre(map, picked)
+    expect(map.getZoom()).toBe(size.areaLeastZoom)
+    expect(onUserMove).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['zoomed in', false],
+    ['zoomed all the way out', true],
+  ])('a point outside the area, %s, still lands at the edge and is not reported', async (_label, zoomedOut) => {
+    const onUserMove = jest.fn()
+    const { map, rerender } = await renderWithArea(MIDDLE, onUserMove)
+    if (zoomedOut) zoomAllTheWayOut(map, MIDDLE)
+
+    // Athens, south east of the area.
+    rerender(<PinMapCanvas center={{ latitude: 37.98, longitude: 23.73 }} zoom={17} onUserMove={onUserMove} />)
+
+    // The view touches the area's east and south edges and goes no further (a pixel of rounding allowed).
+    const onePixel = 360 / (256 * 2 ** map.getZoom())
+    expect(Math.abs(map.getBounds().getEast() - 23.089)).toBeLessThan(2 * onePixel)
+    expect(Math.abs(map.getBounds().getSouth() - 39.248)).toBeLessThan(2 * onePixel)
+    expect(onUserMove).not.toHaveBeenCalled()
+
+    // And a zoom from there is no move either.
+    act(() => {
+      map.zoomIn(1)
+    })
+    expect(onUserMove).not.toHaveBeenCalled()
+  })
+
+  it('a point already outside the area when the area arrives lands at the edge; that, a zoom and a resize are not reported', async () => {
+    const onUserMove = jest.fn()
+    const { map } = await renderWithArea({ latitude: 37.98, longitude: 23.73 }, onUserMove)
+    expect(map.getCenter().lng).toBeLessThan(23.089)
+    expect(map.getCenter().lat).toBeGreaterThan(39.248)
+
+    act(() => {
+      map.zoomIn(1)
+    })
+    resizeMap(map, size.width + 100, size.height)
+
+    expect(onUserMove).not.toHaveBeenCalled()
+  })
+})
+
+// A phone turned on its side, or a window made wider, while the map is zoomed out: the wider view would cross the
+// area's edge, and Leaflet used to slide the pin 1.9 km west and report it as the restaurant's move.
+describe('PinMapCanvas on a real Leaflet map when its size changes', () => {
+  const originalFetch = global.fetch
+
+  beforeEach(() => {
+    resetCoopAreaForTests()
+    stubMapSize(NARROW.width, NARROW.height)
+  })
+
+  afterEach(() => {
+    global.fetch = originalFetch
+  })
+
+  async function renderNarrow(pin: { latitude: number; longitude: number }, onUserMove: jest.Mock) {
+    const areaArrives = holdAreaBack()
+    render(<PinMapCanvas center={pin} zoom={17} onUserMove={onUserMove} />)
+    await areaArrives()
+    const map = realMap()
+    expect(map.options.maxBounds).toBeTruthy()
+    return map
+  }
+
+  it('356 to 734 px wide near the edge, zoomed all the way out: the map zooms in from 12 to 13 and the pin stays exactly; back to 356 too', async () => {
+    const onUserMove = jest.fn()
+    const map = await renderNarrow(NEAR_EDGE, onUserMove)
+    zoomAllTheWayOut(map, NEAR_EDGE)
+    expect(map.getZoom()).toBe(12)
+
+    resizeMap(map, WIDE.width, WIDE.height)
+    expectCentre(map, NEAR_EDGE)
+    expect(map.getZoom()).toBe(13)
+    expect(onUserMove).not.toHaveBeenCalled()
+
+    resizeMap(map, NARROW.width, NARROW.height)
+    expectCentre(map, NEAR_EDGE)
+    // Not zoomed out again by itself, but the person can.
+    expect(map.getZoom()).toBe(13)
+    zoomAllTheWayOut(map, NEAR_EDGE)
+    expect(map.getZoom()).toBe(12)
+    expect(onUserMove).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['near the edge, zoomed all the way out', NEAR_EDGE, true],
+    ['in town, at street zoom', { latitude: 39.36123, longitude: 22.94137 }, false],
+  ])('growing and shrinking over and over never drifts the pin: %s', async (_label, pin, zoomedOut) => {
+    const onUserMove = jest.fn()
+    const map = await renderNarrow(pin, onUserMove)
+    if (zoomedOut) zoomAllTheWayOut(map, pin)
+
+    // Odd sizes too: they are what leaves half a pixel over.
+    for (const width of [734, 356, 501, 357, 1023, 356, 735, 356, 734, 356]) {
+      resizeMap(map, width, 220)
+      expectCentre(map, pin)
+    }
+
+    expect(onUserMove).not.toHaveBeenCalled()
   })
 })
