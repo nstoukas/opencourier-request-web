@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+Scope row 280 (a full address never loses its house number, found in row 279) was built on the branch `fix/full-address-keeps-number` and merged in on 15 December. The full address line left the number out for a street that starts with it ("25 Μαρτίου" at number 25). No form could reach this today, since the number is sent inside the street; the line now keeps it whatever is sent (`6cd3e96`, tests `a0f9cca`).
+
 Scope row 274 (remove the unused dependencies, from the Fallow run) was built on the branch `chore/remove-unused-packages` and merged in on 15 December. `lodash` and its types, which nothing used, are gone (`f370d0b`).
 
 Scope row 275 (delete the storefront leftovers and unused components, from the Fallow run) was built on the branch `chore/delete-storefront-leftovers` and merged in on 15 December. 26 files no page reached are gone, mostly copies of adminweb's components, with the 14 packages only they used (`8cb540d`, `b1b77db`, `86311bf`). The script every page loads first drops from 321 kB to 206 kB. The suite is unchanged at 2134 passing tests.
