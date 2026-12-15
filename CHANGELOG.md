@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+Scope row 274 (remove the unused dependencies, from the Fallow run) was built on the branch `chore/remove-unused-packages` and merged in on 15 December. `lodash` and its types, which nothing used, are gone (`f370d0b`).
+
 Scope row 275 (delete the storefront leftovers and unused components, from the Fallow run) was built on the branch `chore/delete-storefront-leftovers` and merged in on 15 December. 26 files no page reached are gone, mostly copies of adminweb's components, with the 14 packages only they used (`8cb540d`, `b1b77db`, `86311bf`). The script every page loads first drops from 321 kB to 206 kB. The suite is unchanged at 2134 passing tests.
 
 Scope row 278 (the web apps install from scratch on Node 20, found in row 273) was built on the branch `fix/install-on-node-20` and merged in on 15 December. `@testing-library/jest-dom` 6.10.0 asks for Node 22 or newer, so `yarn install` refused on Node 20, the version this project uses. It is now `~6.9.1`, the last release that accepts Node 20 (`2eb3d6c`); it is used by tests only.
