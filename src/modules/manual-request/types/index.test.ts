@@ -31,14 +31,41 @@ describe('buildManualRequestFormattedAddress (standard stored address order, dec
     ).toBe('12 Iasonos, Volos, Thessaly, 38221 CY')
   })
 
-  it('does not repeat the house number when the street already starts with it', () => {
+  it('keeps the house number even when the street text already holds it', () => {
     expect(
       buildManualRequestFormattedAddress({
         houseNumber: '12',
         streetAddress: ['12 Iasonos'],
         city: 'Volos',
       }),
-    ).toBe('12 Iasonos, Volos')
+    ).toBe('12 12 Iasonos, Volos')
+  })
+
+  // Row 280, the operator's rule: a house number is never dropped, showing it twice is better than missing.
+  // In this line the number comes before the street. it.each runs the same test once per row of the table.
+  it.each([
+    ['25 Μαρτίου', '25', '25 25 Μαρτίου'],
+    ['28ης Οκτωβρίου', '2', '2 28ης Οκτωβρίου'],
+    ['Ερμού', '12Α', '12Α Ερμού'],
+    ['3α Παρόδου', '3Α', '3Α 3α Παρόδου'],
+    ['  25 Μαρτίου ', ' 25 ', '25 25 Μαρτίου'],
+  ])('street %j with number %j gives "%s" before the town', (street, houseNumber, streetLine) => {
+    expect(
+      buildManualRequestFormattedAddress({
+        houseNumber,
+        streetAddress: [street],
+        city: 'Βόλος',
+        state: 'Θεσσαλία',
+        zipCode: '38221',
+        countryCode: 'GR',
+      }),
+    ).toBe(`${streetLine}, Βόλος, Θεσσαλία, 38221 GR`)
+  })
+
+  it.each([undefined, null, '', '   '])('shows the street alone, with no leading space, when the number is %j', (houseNumber) => {
+    expect(
+      buildManualRequestFormattedAddress({ houseNumber, streetAddress: ['25 Μαρτίου'], city: 'Βόλος' }),
+    ).toBe('25 Μαρτίου, Βόλος')
   })
 
   it('formats a half-filled address instead of failing', () => {

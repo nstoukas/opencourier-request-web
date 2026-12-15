@@ -858,6 +858,44 @@ describe('manualRequestApi helper functions', () => {
       expect(wireBody.dropoffLatitude).toBe(39.361)
       expect(wireBody.dropoffLongitude).toBe(22.942)
     })
+
+    // Row 280: with no full address given, the one built and sent always carries the house number.
+    it('sends full addresses that keep the house number of a street starting with it', async () => {
+      global.fetch = jest.fn().mockResolvedValue({
+        ok: true,
+        text: jest.fn().mockResolvedValue(JSON.stringify({ result: { quoteId: 'quote-280' } })),
+      } as any)
+
+      const { result } = renderHook(() => useCreateManualRequestQuoteMutation())
+      const [createQuote] = result.current
+      const town = { city: 'Βόλος', state: 'Θεσσαλία', zipCode: '38221', countryCode: 'GR' }
+
+      await act(async () => {
+        await createQuote({
+          pickupName: 'Nosh',
+          pickupPhoneNumber: '+302421012345',
+          pickupBusinessName: 'Nosh',
+          pickupAddress: { ...town, streetAddress: ['25 Μαρτίου'], houseNumber: '25' },
+          pickupLatitude: 39.3628,
+          pickupLongitude: 22.9435,
+          dropoffName: 'Elena K.',
+          dropoffPhoneNumber: '+306911223344',
+          dropoffAddress: { ...town, streetAddress: ['12 Ιάσονος'], houseNumber: '12' },
+          dropoffLatitude: 39.361,
+          dropoffLongitude: 22.942,
+        })
+      })
+
+      const fetchCall = (global.fetch as jest.Mock).mock.calls[0]
+      const wireBody = JSON.parse(fetchCall[1].body)
+      const pickupLine = '25 25 Μαρτίου, Βόλος, Θεσσαλία, 38221 GR'
+      const dropoffLine = '12 12 Ιάσονος, Βόλος, Θεσσαλία, 38221 GR'
+
+      expect(wireBody.pickupLocationFormattedAddress).toBe(pickupLine)
+      expect(wireBody.pickupAddress.formattedAddress).toBe(pickupLine)
+      expect(wireBody.dropoffLocationFormattedAddress).toBe(dropoffLine)
+      expect(wireBody.dropoffAddress.formattedAddress).toBe(dropoffLine)
+    })
   })
 
   describe('useCancelManualRequestDeliveryMutation (spec 0015, AC-5)', () => {
