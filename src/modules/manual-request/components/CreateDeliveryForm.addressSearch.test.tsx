@@ -130,6 +130,7 @@ function serviceDown() {
 
 const UNAVAILABLE_LINE = "Search isn't answering. Type the address and place the pin."
 const MOVE_FIRST_LINE = "The map shows your restaurant. Move it to the customer's entrance first."
+const MOVE_FROM_CENTRE_LINE = "The map shows Volos centre. Move it to the customer's entrance first."
 const PICKUP_CENTRE = JSON.stringify({ latitude: 39.3628, longitude: 22.9435 })
 
 describe('CreateDeliveryForm — own address service via backend (spec 0073, AC-1 & AC-3)', () => {
@@ -344,6 +345,53 @@ describe('CreateDeliveryForm — own address service via backend (spec 0073, AC-
       expect(screen.getByTestId('pin-map')).toHaveTextContent(UNAVAILABLE_LINE)
       fireEvent.click(screen.getByRole('button', { name: 'Pin is on the entrance' }))
       expect(screen.queryByText('Pin confirmed')).not.toBeInTheDocument()
+      // The refusal names what the map shows: the town's centre, not a restaurant it has no point for.
+      expect(screen.getByTestId('pin-map')).toHaveTextContent(MOVE_FROM_CENTRE_LINE)
+      expect(screen.queryByText(MOVE_FIRST_LINE)).not.toBeInTheDocument()
+    })
+
+    it('row 283: the refusal at Volos centre names the centre in Greek too', async () => {
+      ;(usePartnerProfileQuery as jest.Mock).mockReturnValue({
+        data: { ...fixtureProfile, pickupAddress: { ...fixtureProfile.pickupAddress!, latitude: 0, longitude: 0 } },
+        isLoading: false,
+        error: undefined,
+      })
+      global.fetch = jest.fn().mockResolvedValue(serviceDown())
+      const elI18n = createI18n('el')
+      render(
+        <I18nextProvider i18n={elI18n}>
+          <CreateDeliveryForm />
+        </I18nextProvider>,
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: elI18n.t('address.typeIt') }))
+      fireEvent.change(screen.getByLabelText(/Οδός και αριθμός/i), { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Εμφάνιση στον χάρτη' }))
+      await screen.findByTestId('mock-pin-map-canvas')
+      fireEvent.click(screen.getByRole('button', { name: elI18n.t('pin.confirm') }))
+
+      expect(screen.getByTestId('pin-map')).toHaveTextContent(
+        'Ο χάρτης δείχνει το κέντρο του Βόλου. Μετακινήστε τον πρώτα στην είσοδο του πελάτη.',
+      )
+    })
+
+    it('row 283: after a failed search, Show on map says the outage line once, above the map', async () => {
+      global.fetch = jest.fn().mockResolvedValue(serviceDown())
+
+      render(<CreateDeliveryForm />)
+
+      // The failed search says the line under its own box and opens the typed fields.
+      const box = screen.getByLabelText('Address')
+      fireEvent.change(box, { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+      expect(await screen.findByText(UNAVAILABLE_LINE)).toBeInTheDocument()
+
+      fireEvent.change(screen.getByLabelText(/Street and number/i), { target: { value: 'Κουμουνδούρου 20' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
+      await screen.findByTestId('mock-pin-map-canvas')
+
+      expect(screen.getAllByText(UNAVAILABLE_LINE)).toHaveLength(1)
+      expect(screen.getByTestId('pin-map')).toHaveTextContent(UNAVAILABLE_LINE)
     })
 
     it('row 283: a found address after a failed lookup can be confirmed without moving the map', async () => {

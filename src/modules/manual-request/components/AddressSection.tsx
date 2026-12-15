@@ -54,6 +54,8 @@ interface AddressSectionProps<T extends FieldValues> {
   // Spec 0071: told after every pick, with the pin key of the address it filled (so the parent keeps the new point even
   // when it equals the old one, AC-6) and whether a typed house number was kept (the parent asks to check the pin, AC-2).
   onPick?: (pick: { pinKey: string; numberFromTyping: boolean }) => void
+  // The sentence the parent shows at the pin, as a translation key. The search box drops its own copy of the same one.
+  pinMessageKey?: string | null
 }
 
 export function AddressSection<T extends FieldValues>({
@@ -64,6 +66,7 @@ export function AddressSection<T extends FieldValues>({
   initialQuery = '',
   defaultTown = '',
   onPick,
+  pinMessageKey = null,
 }: AddressSectionProps<T>) {
   const { t } = useTranslation()
   const { setValue, getValues, getFieldState } = useFormContext<T>()
@@ -79,6 +82,11 @@ export function AddressSection<T extends FieldValues>({
   // The error's translation key, translated where it is shown (row 47 review, finding 3).
   const [searchErrorKey, setSearchErrorKey] = useState<string | null>(null)
   const [showResults, setShowResults] = useState(false)
+  // Row 283: after a failed search, Show on map fails the same way and says the same sentence above the map. Once is
+  // enough, so the search box lets go of its copy (for good: it does not come back when the pin's line goes).
+  useEffect(() => {
+    if (searchErrorKey && searchErrorKey === pinMessageKey) setSearchErrorKey(null)
+  }, [searchErrorKey, pinMessageKey])
 
   // ── The order form's typed fallback ─────────────────────────────────────
   const [typing, setTyping] = useState(false)

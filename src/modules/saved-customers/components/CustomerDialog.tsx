@@ -341,6 +341,7 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
               compact
               initialQuery={initialQuery}
               onPick={handleAddressPick}
+              pinMessageKey={pinMessage}
             />
 
             {hasValidCoordinates(latitude, longitude) ? (

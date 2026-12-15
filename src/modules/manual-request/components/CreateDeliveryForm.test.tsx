@@ -1111,7 +1111,8 @@ describe('CreateDeliveryForm (spec 0006 & spec 0016)', () => {
 
     it('item 10: after "Address not found", "Pin is on the entrance" is refused with MOVE_FALLBACK_FIRST until map is moved', async () => {
       ;(lookUpPinForAddress as jest.Mock).mockResolvedValueOnce({
-        point: { latitude: 39.3622, longitude: 22.9425 },
+        // The restaurant's own point, as the form asks for it (Volos centre has its own sentence, row 283).
+        point: { latitude: fixtureProfile.pickupAddress!.latitude, longitude: fixtureProfile.pickupAddress!.longitude },
         formattedAddress: null,
         message: ADDRESS_NOT_FOUND_ON_MAP,
       })

@@ -386,6 +386,9 @@ const CUSTOMER_FIELDS: readonly FocusableField[] = FIELDS_IN_PAGE_ORDER.slice(0,
 // The translation keys of two pin sentences, exported for the tests.
 export const CONFIRM_PIN_MESSAGE = 'form.confirmPin'
 export const MOVE_FALLBACK_FIRST = 'form.moveFallbackFirst'
+// The same refusal when the map opened at Volos centre, for a restaurant with no pickup point: the customer dialog's
+// sentence, since there the map always opens at the centre.
+export const MOVE_VOLOS_CENTRE_FIRST = 'customerDialog.moveFallbackFirst'
 
 // The Ready in pills for a restaurant whose usual time is `usual` (spec 0023, AC-2).
 function readyInPills(usual: number | null | undefined, t: TFunction): ChoicePillOption[] {
@@ -883,7 +886,9 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
 
   const handlePinConfirm = () => {
     if (fallbackUnmoved) {
-      setPinMessage(MOVE_FALLBACK_FIRST)
+      // Read from the point itself, not from `pickupPoint`, which may have loaded after the map opened.
+      const atVolosCentre = dropoffLatitude === VOLOS_CENTRE.latitude && dropoffLongitude === VOLOS_CENTRE.longitude
+      setPinMessage(atVolosCentre ? MOVE_VOLOS_CENTRE_FIRST : MOVE_FALLBACK_FIRST)
       return
     }
     setConfirmedPin({ latitude: dropoffLatitude, longitude: dropoffLongitude, pinKey: currentPinKey })
@@ -1036,6 +1041,7 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
                 initialQuery={searchBoxText(form.getValues('dropoffAddress'))}
                 defaultTown={profile?.pickupAddress?.city ?? ''}
                 onPick={handleAddressPick}
+                pinMessageKey={pinMessage}
               />
 
               {/* The pin (spec 0016, AC-4): the map once there is a point, else "Show on map" for a typed street. */}
