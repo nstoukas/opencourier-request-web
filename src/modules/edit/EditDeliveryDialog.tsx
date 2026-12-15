@@ -16,7 +16,7 @@ import { fetchPartnerDelivery, useUpdateManualRequestDeliveryMutation } from '..
 import { PartnerDeliveryDto } from '../manual-request/types'
 import { serverMessage } from '../../i18n/serverText'
 import { keyMessage, showMessage, textMessage, type ShownMessage } from '../../i18n/shownMessage'
-import { adminNoteRoom, composeAdminNote, restaurantNoteOf } from '../manual-request/utils/orderForm'
+import { adminNoteRoom, composeAdminNote, DELIVERY_NOTE_COLUMN_MAX, restaurantNoteOf } from '../manual-request/utils/orderForm'
 import { LimitCounter } from '../manual-request/components/LimitCounter'
 import { restaurantReferenceOf } from '../manual-request/utils/orderWords'
 import { orderCodeOf } from '../../utils/orderCode'
@@ -208,7 +208,10 @@ export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryD
                 onChange={(e) => setPickupNotes(e.target.value)}
                 placeholder={t('orders.editPickupNotesPlaceholder')}
                 rows={2}
+                // Row 281: the box stops at what the stored note holds; the server refuses a longer one.
+                maxLength={DELIVERY_NOTE_COLUMN_MAX}
               />
+              <LimitCounter length={pickupNotes.length} limit={DELIVERY_NOTE_COLUMN_MAX} />
             </div>
             <div className="grid sm:grid-cols-2 gap-3">
               <div className="space-y-1.5">
