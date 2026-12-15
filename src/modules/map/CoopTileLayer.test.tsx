@@ -360,18 +360,25 @@ describe('CoopTileLayer (spec 0077, AC-3 to AC-6)', () => {
       expect(currentMockMap.setMaxBounds).toHaveBeenCalledTimes(1)
     })
 
-    it('safety rule (dispatch and SOS): holdInsideArea=false never calls setMaxBounds or panInsideBounds', async () => {
-      currentMockMap = createFakeMap({ zoom: 14 })
+    it('safety rule (a map that shows where something really is): holdInsideArea=false sets only the most zoom, on ready and on resize', async () => {
+      // Zoom 9 is wider than the area (11): a held map would be zoomed in.
+      currentMockMap = createFakeMap({ zoom: 9 })
       currentMockMap.getBoundsZoom.mockReturnValue(11)
       global.fetch = jest.fn().mockResolvedValue(makeJsonResponse(200, VALID_AREA))
 
       render(<CoopTileLayer holdInsideArea={false} />)
 
       await waitFor(() => {
-        expect(currentMockMap.setMinZoom).toHaveBeenCalledWith(11)
+        expect(currentMockMap.setMaxZoom).toHaveBeenCalledWith(19)
+      })
+      act(() => {
+        currentMockMap._emit('resize')
       })
 
-      expect(currentMockMap.setMaxZoom).toHaveBeenCalledWith(19)
+      expect(currentMockMap.setMaxZoom).toHaveBeenCalledTimes(2)
+      expect(currentMockMap.setMinZoom).not.toHaveBeenCalled()
+      expect(currentMockMap.options).not.toHaveProperty('minZoom')
+      expect(currentMockMap.setZoom).not.toHaveBeenCalled()
       expect(currentMockMap.setMaxBounds).not.toHaveBeenCalled()
       expect(currentMockMap.panInsideBounds).not.toHaveBeenCalled()
       expect(currentMockMap.options.maxBoundsViscosity).toBeUndefined()
@@ -432,6 +439,7 @@ describe('CoopTileLayer (spec 0077, AC-3 to AC-6)', () => {
 
     it.each([
       ['404 response', () => Promise.resolve(makeJsonResponse(404, null))],
+      ['500 whose body is a valid area (only a 200 counts)', () => Promise.resolve(makeJsonResponse(500, VALID_AREA))],
       ['network error', () => Promise.reject(new Error('Failed to fetch'))],
       ['missing bounds', () => Promise.resolve(makeJsonResponse(200, { maxZoom: 15 }))],
       ['three-number bounds', () => Promise.resolve(makeJsonResponse(200, { bounds: [22.7, 39.2, 23.1], maxZoom: 15 }))],

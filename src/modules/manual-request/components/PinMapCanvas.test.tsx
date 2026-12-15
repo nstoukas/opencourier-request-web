@@ -13,6 +13,9 @@ function emitMapEvent(event: string): void {
 }
 
 const mockMap = {
+  // No `maxBounds`: the map before the area's limits are set. What the limits do to the zoom is tested on the
+  // real Leaflet map, in PinMapCanvas.realLeaflet.test.tsx.
+  options: {},
   getCenter: jest.fn(),
   getZoom: jest.fn().mockReturnValue(17),
   // Like Leaflet's: setView moves the map, so getCenter answers the new centre afterwards (row 271 reads the

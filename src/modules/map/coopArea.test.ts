@@ -118,6 +118,12 @@ describe('coopArea (spec 0077, AC-4 and AC-5)', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 
+    it.each([500, 203, 404])('AC-5: a %i whose body is a valid area is still no area (only a 200 counts)', async (status) => {
+      global.fetch = jest.fn().mockResolvedValue(makeFetchResponse(status, VALID_AREA))
+
+      await expect(loadCoopArea()).resolves.toBeNull()
+    })
+
     it('AC-5: returns null when fetch rejects (network error) without retrying', async () => {
       const fetchMock = jest.fn().mockRejectedValue(new Error('Network down'))
       global.fetch = fetchMock
