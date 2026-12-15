@@ -118,19 +118,28 @@ export async function geocodeCoordinatesFromAddress(address: GeocodableAddress):
 // file returns is a key; the form translates it where it is shown.
 export const ADDRESS_NOT_FOUND_ON_MAP = 'pin.notFound'
 
-// Where to put the pin for a typed address: the lookup's point, or, when the lookup finds nothing,
-// `fallback` (the restaurant's own point, else Volos centre) with a sentence asking the restaurant to
-// move the map. A lookup that fails is an error: AC-3's key of spec 0073, or null after a 401 (the session check says it).
+// Where to put the pin for a typed address: the lookup's point, or, when the lookup finds nothing or the address
+// service does not answer (row 283), `fallback` (the restaurant's own point, else Volos centre) with the sentence to
+// show. Too many requests and a lost session (401: null, the session check says it) are errors, with no point.
 export type PinLookupResult =
   | { point: GeoPoint; formattedAddress: string | null; message: string | null }
   | { error: string | null }
+
+// Whether the sentence came with the fallback point, which is never the customer's door: both forms then refuse to
+// confirm the pin until the map is moved.
+export function isFallbackPointMessage(message: string | null): boolean {
+  return message === ADDRESS_NOT_FOUND_ON_MAP || message === ADDRESS_SEARCH_UNAVAILABLE
+}
 
 export async function lookUpPinForAddress(address: GeocodableAddress, fallback: GeoPoint): Promise<PinLookupResult> {
   let found: GeocodeCoordinatesResult | null
   try {
     found = await geocodeCoordinatesFromAddress(address)
   } catch (lookupError) {
-    return { error: addressSearchFailureKey(lookupError) }
+    const failure = addressSearchFailureKey(lookupError)
+    // Row 283: no answer from the address service still opens the map, so a typed address can be ordered without it.
+    if (failure === ADDRESS_SEARCH_UNAVAILABLE) return { point: fallback, formattedAddress: null, message: failure }
+    return { error: failure }
   }
   if (!found) {
     return { point: fallback, formattedAddress: null, message: ADDRESS_NOT_FOUND_ON_MAP }

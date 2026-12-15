@@ -55,10 +55,10 @@ import { CUSTOMER_SAVE_FAILURES, saveCustomerAfterOrder } from '../../saved-cust
 import {
   addressPinKey,
   geocodeCoordinatesFromAddress,
+  isFallbackPointMessage,
   GeocodeCoordinatesResult,
   hasValidCoordinates,
   lookUpPinForAddress,
-  ADDRESS_NOT_FOUND_ON_MAP,
   pickupLookupFailureKey,
 } from '../utils/geocode'
 import { NUMBER_NOT_ON_MAP, searchBoxText } from '../utils/address'
@@ -521,7 +521,7 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
   // map" running.
   const [pinMessage, setPinMessage] = useState<string | null>(null)
   const [isLocating, setIsLocating] = useState(false)
-  // The map was opened at the restaurant (the address was not found) and not moved yet: that point is
+  // The map was opened at the restaurant (address not found, or search not answering) and not moved yet: that point is
   // the restaurant's own door, so confirming it as the customer's is refused until the map is moved.
   const [fallbackUnmoved, setFallbackUnmoved] = useState(false)
   const pinMapRef = useRef<HTMLDivElement>(null)
@@ -843,8 +843,9 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
     if (pricedRef.current) handleDiscard()
   }
 
-  // "Show on map" for a typed address (AC-4): the lookup; not found, the map opens at the restaurant (or Volos
-  // centre) and asks the restaurant to move it to the entrance. A failed lookup shows spec 0073's line (AC-3).
+  // "Show on map" for a typed address (AC-4): the lookup; not found, or no answer from the address service (row 283),
+  // the map opens at the restaurant (or Volos centre) and has to be moved to the entrance. Too many requests or a lost
+  // session opens no map.
   const handleShowOnMap = async () => {
     const valid = await form.trigger(['dropoffAddress.streetAddress.0', 'dropoffAddress.city'])
     if (!valid) return
@@ -865,7 +866,7 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
       form.setValue('dropoffLatitude', result.point.latitude, { shouldDirty: true })
       form.setValue('dropoffLongitude', result.point.longitude, { shouldDirty: true })
       setPinMessage(result.message)
-      setFallbackUnmoved(result.message === ADDRESS_NOT_FOUND_ON_MAP)
+      setFallbackUnmoved(isFallbackPointMessage(result.message))
     } finally {
       setIsLocating(false)
     }

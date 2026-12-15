@@ -31,9 +31,9 @@ import { AddressSection } from '../../manual-request/components/AddressSection'
 import { PinMap } from '../../manual-request/components/PinMap'
 import { LimitCounter } from '../../manual-request/components/LimitCounter'
 import {
-  ADDRESS_NOT_FOUND_ON_MAP,
   addressPinKey,
   hasValidCoordinates,
+  isFallbackPointMessage,
   lookUpPinForAddress,
 } from '../../manual-request/utils/geocode'
 import { NUMBER_NOT_ON_MAP, searchBoxText } from '../../manual-request/utils/address'
@@ -158,7 +158,7 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
   const pinConfirmed = isPinConfirmed(confirmedPin, latitude, longitude, currentPinKey)
   const [pinMessage, setPinMessage] = useState<string | null>(null)
   const [isLocating, setIsLocating] = useState(false)
-  // The map was opened at Volos centre (the address was not found) and not moved yet: refused as a pin.
+  // The map was opened at Volos centre (address not found, or search not answering) and not moved yet: refused as a pin.
   const [fallbackUnmoved, setFallbackUnmoved] = useState(false)
 
   // Which address the current point belongs to: the customer as loaded, then each pick or lookup. A ref,
@@ -191,8 +191,8 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
     if (pinMessage === NUMBER_NOT_ON_MAP && !hasValidCoordinates(latitude, longitude)) setPinMessage(null)
   }, [pinMessage, latitude, longitude])
 
-  // "Show on map" for a typed address: the lookup; not found, the map opens at Volos centre. A failed lookup shows
-  // spec 0073's line (AC-3); the dialog's typed fields are always open, so there is no Type it to open.
+  // "Show on map" for a typed address: the lookup; not found, or no answer from the address service (row 283), the map
+  // opens at Volos centre and has to be moved. Too many requests or a lost session opens no map.
   const showOnMap = async () => {
     const valid = await form.trigger(['dropoffAddress.streetAddress.0', 'dropoffAddress.city'])
     if (!valid) return
@@ -211,7 +211,7 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
       form.setValue('dropoffLatitude', result.point.latitude)
       form.setValue('dropoffLongitude', result.point.longitude)
       setPinMessage(result.message)
-      setFallbackUnmoved(result.message === ADDRESS_NOT_FOUND_ON_MAP)
+      setFallbackUnmoved(isFallbackPointMessage(result.message))
     } finally {
       setIsLocating(false)
     }
