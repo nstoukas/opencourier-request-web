@@ -25,37 +25,46 @@ function samePlace(a: GeoPoint, b: GeoPoint): boolean {
   return Math.abs(a.latitude - b.latitude) < SAME_PLACE && Math.abs(a.longitude - b.longitude) < SAME_PLACE
 }
 
-// Stops zooming out where the view, centred on the pin, would cross the area's edge. Past that point Leaflet
-// shifts the centre back inside the area, and here the centre is the customer's pin: zooming out and in again
-// would move the pin, by up to about 2 km in Volos, and drop its confirmation. Called after every move, since
-// the nearer the pin is to the edge the sooner zooming out has to stop. Does nothing until the co-op's map has
-// set its bounds.
-function keepPinOnZoomOut(map: L.Map): void {
+// The widest zoom at which the view, centred on `point`, is still inside the area; null when there is none (the
+// point is outside the area or right at its edge) or the area is not known yet. Wider than this Leaflet shifts
+// the centre back inside the area, and here the centre is the customer's pin: that moved it by up to about 2 km
+// in Volos.
+function widestZoomAround(map: L.Map, point: L.LatLng): number | null {
   const bounds = map.options.maxBounds
   // `instanceof` also tells TypeScript which of the two types Leaflet allows here this is (setMaxBounds always
   // stores real bounds).
-  if (!(bounds instanceof L.LatLngBounds)) return
+  if (!(bounds instanceof L.LatLngBounds)) return null
   const half = map.getSize().divideBy(2)
-  if (half.x === 0 || half.y === 0) return
-  // The view now on screen is inside the area, so the search never needs to go past the current zoom.
-  let least = 0
-  while (least < map.getZoom()) {
-    const pin = map.project(map.getCenter(), least)
-    const view = L.latLngBounds(map.unproject(pin.subtract(half), least), map.unproject(pin.add(half), least))
-    if (bounds.contains(view)) break
-    least += 1
+  if (half.x === 0 || half.y === 0) return null
+  for (let zoom = 0; zoom <= map.getMaxZoom(); zoom += 1) {
+    // Half the map's size each way from the point, in pixels at this zoom, turned back into coordinates.
+    const pixel = map.project(point, zoom)
+    const view = L.latLngBounds(map.unproject(pixel.subtract(half), zoom), map.unproject(pixel.add(half), zoom))
+    if (bounds.contains(view)) return zoom
   }
-  map.setMinZoom(least)
+  return null
+}
+
+// `reset` places the exact centre: without it Leaflet pans by whole pixels, and zoomed out one pixel is tens of
+// metres. Leaflet reads it, but its types leave it out, so the type here adds it.
+const EXACT_PLACEMENT: L.ZoomPanOptions & { reset: boolean } = { animate: false, reset: true }
+
+// Puts the map's centre, the pin, on `point`, zooming in only when the view would not fit inside the area
+// around it. Only a point outside the area (or right at its edge) ends up somewhere else: at the edge.
+function putPinOn(map: L.Map, point: GeoPoint): void {
+  const widest = widestZoomAround(map, L.latLng(point.latitude, point.longitude)) ?? 0
+  map.setView([point.latitude, point.longitude], Math.max(map.getZoom(), widest), EXACT_PLACEMENT)
 }
 
 // Follows the `center` prop and reports the restaurant's moves. `placed` is the last centre this
 // component put the map on (the prop). Leaflet fires `moveend` for that setView too, and for a zoom,
-// which keeps the centre (keepPinOnZoomOut sees to it near the area's edge): both end where `placed` is, so neither is reported, and the map placing itself
-// never clears the restaurant's confirmation. Any other move (a drag, the arrow keys, a shift drag box
-// zoom) ends somewhere else and is reported, so the point always follows what the pin shows.
+// which keeps the centre (the least zoom set below sees to it near the area's edge): both end where `placed`
+// is, so neither is reported, and the map placing itself never clears the restaurant's confirmation. Any other
+// move (a drag, the arrow keys, a shift drag box zoom) ends somewhere else and is reported, so the point always
+// follows what the pin shows.
 // Two moves are the map's own and are never reported (spec 0077, AC-4): the co-op map's limits snapping the
-// view (between LIMITS_START_EVENT and LIMITS_END_EVENT), and a placement clamped to the edge of the area.
-// Each leaves the restaurant's point as it was; the new centre only becomes `placed`.
+// view (between LIMITS_START_EVENT and LIMITS_END_EVENT, on arrival and on every resize), after which the map
+// goes back on the pin, and a placement of the `center` prop. Each leaves the restaurant's point as it was.
 function CenterFollower({ center, onUserMove }: Omit<PinMapCanvasProps, 'zoom'>) {
   const map = useMap()
   const placed = useRef<GeoPoint>(center)
@@ -71,11 +80,16 @@ function CenterFollower({ center, onUserMove }: Omit<PinMapCanvasProps, 'zoom'>)
   // useMapEvents = react-leaflet's hook that subscribes this component to the map's events.
   useMapEvents({
     moveend: () => {
-      keepPinOnZoomOut(map)
+      // Zooming out stops where the view around the pin would leave the area, so a zoom never moves the pin.
+      // Set again after every move: the nearer the edge, the sooner. Never above the zoom on screen.
+      const widest = widestZoomAround(map, map.getCenter())
+      if (widest !== null) map.setMinZoom(Math.min(widest, map.getZoom()))
+      // The map's own move: whoever started it puts the map back on the pin and sets `placed`.
+      if (ownMove.current) return
       const now = centreNow()
       if (samePlace(now, placed.current)) return
       placed.current = now
-      if (!ownMove.current) onUserMove(now)
+      onUserMove(now)
     },
   })
 
@@ -85,10 +99,10 @@ function CenterFollower({ center, onUserMove }: Omit<PinMapCanvasProps, 'zoom'>)
       ownMove.current = true
     }
     const onEnd = () => {
+      // Still the map's own move: Leaflet may have slid the centre while fitting the view into the area.
+      putPinOn(map, placed.current)
       ownMove.current = false
       placed.current = centreNow()
-      // The limits just set the area's own least zoom; the pin's is the same or closer in.
-      keepPinOnZoomOut(map)
     }
     map.on(LIMITS_START_EVENT, onStart)
     map.on(LIMITS_END_EVENT, onEnd)
@@ -107,7 +121,7 @@ function CenterFollower({ center, onUserMove }: Omit<PinMapCanvasProps, 'zoom'>)
     // Without animation Leaflet fires `moveend` inside setView, so the flag must cover the call itself.
     ownMove.current = true
     try {
-      map.setView([center.latitude, center.longitude], map.getZoom(), { animate: false })
+      putPinOn(map, center)
     } finally {
       ownMove.current = false
     }
