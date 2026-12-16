@@ -145,6 +145,12 @@ function erase(order: PartnerDeliveryDto): PartnerDeliveryDto {
 // My Orders' answer carries no drop off today, only the date.
 const withoutDropoff = (order: PartnerDeliveryDto): PartnerDeliveryDto => ({ ...order, dropoff: undefined })
 
+// The server can keep an area with no town.
+const withoutTown = (order: PartnerDeliveryDto): PartnerDeliveryDto => ({
+  ...order,
+  dropoff: { ...order.dropoff!, city: null as unknown as string },
+})
+
 function show(page: React.ReactElement, lang: Lang) {
   return render(<I18nextProvider i18n={createI18n(lang)}>{page}</I18nextProvider>)
 }
@@ -250,6 +256,36 @@ describe.each<Lang>(['en', 'el'])('an order whose customer was erased (spec 0078
       expect(line.textContent).toBe(townShown ? `${words.erased} · Volos` : words.erased)
       expectNoHoles(container)
     })
+
+    // Each leg is erased on its own night: a leg with an open case waits.
+    it.each([1, 2])('an order sent in legs says so when only leg %i is erased', (erasedNumber) => {
+      const legs = [1, 2].map((number) => {
+        const leg = legFixture(`del-${number}`, number, { status: 'DROPPED_OFF' })
+        return number === erasedNumber ? erase(leg) : leg
+      })
+      const list = showMyOrders(legs, lang)
+      const card = screen.getByTestId('order-legs-card')
+      expect(within(card).getByText(new RegExp(words.erased)).textContent).toBe(`${words.erased} · Volos`)
+      expect(card).not.toHaveTextContent('Spanoulis')
+      list.unmount()
+
+      showMyOrders(legs.map(withoutDropoff), lang)
+      expect(within(screen.getByTestId('order-legs-card')).getByText(words.erased)).toBeInTheDocument()
+    })
+
+    it('with no town left there is no dash after the line, on an order or on the card of legs', () => {
+      const single = showMyOrders([withoutTown(erase(heldOrder()))], lang)
+      const dropoff = screen.getByText(words.dropoff).parentElement as HTMLElement
+      expect(Array.from(dropoff.children).map((line) => line.textContent)).toEqual([words.dropoff, words.erased])
+      single.unmount()
+
+      showMyOrders(
+        [1, 2].map((number) => withoutTown(erase(legFixture(`del-${number}`, number, { status: 'DROPPED_OFF' })))),
+        lang,
+      )
+      const card = screen.getByTestId('order-legs-card')
+      expect(within(card).getByText(new RegExp(words.erased)).textContent).toBe(words.erased)
+    })
   })
 
   describe("the order's page", () => {
@@ -260,6 +296,15 @@ describe.each<Lang>(['en', 'el'])('an order whose customer was erased (spec 0078
       expect(Array.from(dropoff.children).map((line) => line.textContent)).toEqual([words.dropoff, words.erased, 'Volos'])
       for (const label of words.customerRows) expect(within(dropoff).queryByText(label)).not.toBeInTheDocument()
       expectNoHoles(container)
+    })
+
+    it('Dropoff holds the line alone when no town is left, with no dash under it', async () => {
+      await showOrderPage(withoutTown(erase(heldOrder())), lang)
+
+      expect(Array.from(section(words.dropoff).children).map((line) => line.textContent)).toEqual([
+        words.dropoff,
+        words.erased,
+      ])
     })
 
     it("Pickup keeps the restaurant's own details, and its note says the line instead of a dash", async () => {
@@ -326,6 +371,8 @@ describe.each<Lang>(['en', 'el'])('an order whose customer was erased (spec 0078
       expect(valueOf(dropoff, words.name)).toBe(words.erased)
       expect(labelsOf(dropoff)).not.toContain(words.customerRows[1])
       expect(labelsOf(dropoff)).not.toContain(words.notes)
+      // The pickup note is erased too: its row says the line, not a dash.
+      expect(valueOf(section(words.pickup), words.notes)).toBe(words.erased)
     })
   })
 })
@@ -396,6 +443,13 @@ describe.each<[string, Partial<PartnerDeliveryDto>]>([
     ])
   })
 
+  it('My Orders still shows a dash for a held customer with no address', () => {
+    const order = heldOrder(field)
+    showMyOrders([withoutTown({ ...order, dropoff: { ...order.dropoff!, formattedAddress: null } })])
+
+    expect(screen.getByText('Dropoff').parentElement?.lastElementChild?.textContent).toBe('—')
+  })
+
   it('My Orders shows no Dropoff at all when the answer has none', () => {
     showMyOrders([withoutDropoff(heldOrder(field))])
 
@@ -452,5 +506,6 @@ describe.each<[string, Partial<PartnerDeliveryDto>]>([
     expect(valueOf(dropoff, 'Business')).toBe('Spanoulis Books')
     expect(valueOf(dropoff, 'Phone')).toBe('+306911223344')
     expect(valueOf(dropoff, 'Notes')).toBe('Ring twice')
+    expect(valueOf(section('Pickup'), 'Notes')).toBe('—')
   })
 })

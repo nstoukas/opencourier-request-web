@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Card, CardContent, CardHeader, CardTitle, Separator, StatusBadge } from '../../admin-web-components'
 import { HistoryItem, absentLegNumbers, legLabel, legsToCancel } from '../manual-request/utils/legs'
 import type { PartnerDeliveryDto } from '../manual-request/types'
-import { customerLine } from '../manual-request/utils/customerErased'
+import { customerLine, placeLine } from '../manual-request/utils/customerErased'
 import { useFormat } from '../../i18n/useFormat'
 import { ReadyControls } from '../ready/ReadyControls'
 import { CancelOrderLegsDialog } from './CancelOrderLegsDialog'
@@ -14,15 +14,22 @@ import { orderCodeOf } from '../../utils/orderCode'
 
 const ENDED = new Set(['DROPPED_OFF', 'CANCELED', 'FAILED'])
 
-// Who the order is for and where, the same on every leg. Spec 0078 (AC-5): the list's answer carries no drop off today,
-// so an order whose customer was erased says so even without one.
-function LegsCustomer({ leg }: { leg: PartnerDeliveryDto }) {
+// Who the order is for and where, the same on every leg. Spec 0078 (AC-5): each leg is erased on its own night, so one
+// erased leg is enough to say so. The list's answer carries no drop off today, so it is said even without one.
+function LegsCustomer({ legs }: { legs: PartnerDeliveryDto[] }) {
   const { t } = useTranslation()
-  const { dropoff } = leg
-  if (!dropoff) return leg.customerErasedAt ? <p className="text-sm">{customerLine(leg, t)}</p> : null
+  const leg = legs.find((each) => each.customerErasedAt) ?? legs[0]
+  if (!leg.dropoff && !leg.customerErasedAt) return null
+  const place = placeLine(leg)
   return (
     <p className="text-sm">
-      {customerLine(leg, t)} · <span className="text-muted-foreground">{dropoff.formattedAddress ?? dropoff.city ?? '—'}</span>
+      {customerLine(leg, t)}
+      {place ? (
+        <>
+          {' · '}
+          <span className="text-muted-foreground">{place}</span>
+        </>
+      ) : null}
     </p>
   )
 }
@@ -69,7 +76,7 @@ export function OrderLegsCard({
             </p>
           </>
         ) : null}
-        <LegsCustomer leg={first} />
+        <LegsCustomer legs={order.legs} />
       </CardHeader>
       <CardContent className="space-y-3">
         <ul className="space-y-2">

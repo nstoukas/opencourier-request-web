@@ -31,7 +31,7 @@ import { OrderLegsCard } from '../../../modules/legs/OrderLegsCard'
 import { groupHistory } from '../../../modules/manual-request/utils/legs'
 import { splitChargeNote, splitOutcomeLine } from '../../../modules/legs/splitOutcome'
 import { orderCodeOf } from '../../../utils/orderCode'
-import { customerLine } from '../../../modules/manual-request/utils/customerErased'
+import { customerLine, placeLine } from '../../../modules/manual-request/utils/customerErased'
 import { restaurantReferenceOf } from '../../../modules/manual-request/utils/orderWords'
 
 // Statuses where cancel is no longer possible
@@ -183,11 +183,7 @@ export default function DeliveriesPage() {
                         <div>
                           <p className="font-medium text-xs text-muted-foreground uppercase tracking-wide mb-0.5">{t('orderPage.dropoff')}</p>
                           <p>{customerLine(delivery, t)}</p>
-                          {delivery.dropoff ? (
-                            <p className="text-muted-foreground">
-                              {delivery.dropoff.formattedAddress ?? delivery.dropoff.city ?? '—'}
-                            </p>
-                          ) : null}
+                          {placeLine(delivery) ? <p className="text-muted-foreground">{placeLine(delivery)}</p> : null}
                         </div>
                       ) : null}
                     </div>

@@ -103,6 +103,7 @@ function PartnerDeliveryDetails({
   // Spec 0078 (AC-5): the customer's details were erased: one line says so instead of a dash for each field, which would
   // read as "none was given". `!!` turns the date (or null) into true or false.
   const erased = !!data.customerErasedAt
+  const erasedTown = formatLocationAddress(data.dropoff)
   // Row 243 (test round F9): an order sent with no items carries the API's English placeholder; it reads as "No items
   // listed" in the reader's language, keeping the size.
   const noItemsListed = isPlaceholderOnly(orderItems)
@@ -227,8 +228,8 @@ function PartnerDeliveryDetails({
           {data.dropoff && erased ? (
             <>
               <p className="text-sm font-medium">{customerLine(data, t)}</p>
-              {/* Only the town is left of the address. */}
-              <p className="text-sm text-muted-foreground">{formatLocationAddress(data.dropoff)}</p>
+              {/* Only the town is left of the address; with no town, no second line. */}
+              {erasedTown !== '—' ? <p className="text-sm text-muted-foreground">{erasedTown}</p> : null}
             </>
           ) : data.dropoff ? (
             <>
@@ -367,7 +368,8 @@ function AdminDeliveryDetails({ data }: { data: ManualRequestDeliveryDto }) {
             { label: t('orderPage.name'), value: data.pickupName },
             { label: t('orderPage.business'), value: data.pickupBusinessName },
             { label: t('orderPage.phone'), value: data.pickupPhoneNumber },
-            { label: t('orderPage.notes'), value: data.pickupNotes ?? '—' },
+            // The pickup note is erased too, as on the restaurant's page above.
+            { label: t('orderPage.notes'), value: data.customerErasedAt ? t('orderPage.customerErased') : data.pickupNotes ?? '—' },
             { label: t(`orderPage.${pickupLine.labelKey}`), value: format.dateTime(pickupLine.value) },
             { label: t('orderPage.deadline'), value: format.dateTime(data.pickupDeadlineAt) },
           ]}

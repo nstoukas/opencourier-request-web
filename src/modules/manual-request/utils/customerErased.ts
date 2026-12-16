@@ -8,3 +8,10 @@ export function customerLine(order: Pick<PartnerDeliveryDto, 'customerErasedAt' 
   if (order.customerErasedAt) return t('orderPage.customerErased')
   return order.dropoff?.dropoffName ?? ''
 }
+
+// The address beside that name in the two lists, or null for "draw nothing". Of an erased order only the town is left,
+// and with no town a dash would read as "none was given".
+export function placeLine(order: Pick<PartnerDeliveryDto, 'customerErasedAt' | 'dropoff'>): string | null {
+  if (!order.dropoff) return null
+  return order.dropoff.formattedAddress ?? order.dropoff.city ?? (order.customerErasedAt ? null : '—')
+}
