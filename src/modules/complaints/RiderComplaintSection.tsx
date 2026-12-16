@@ -10,7 +10,7 @@ import {
 import { useTranslation } from 'react-i18next'
 import { useFormat } from '../../i18n/useFormat'
 import { restaurantErrorText } from '../../utils/restaurantError'
-import { COMPLAINT_TEXT, complaintCategoryLabel, complaintDecisionHeading } from './complaintText'
+import { COMPLAINT_TEXT, complaintCategoryLabel, complaintDecisionHeading, complaintWords } from './complaintText'
 import { ChoicePills } from '../manual-request/components/ChoicePills'
 
 // The backend keeps a complaint to 1000 characters.
@@ -29,6 +29,7 @@ type Props = {
 function ComplaintLine({ complaint }: { complaint: PartnerComplaint }) {
   const { t } = useTranslation()
   const format = useFormat()
+  const { text, outcome, withdrawnReason } = complaintWords(complaint, t(COMPLAINT_TEXT.textErased))
   return (
     <li className="space-y-1 rounded-md border p-3" data-testid="order-complaint">
       <p className="text-sm font-medium">
@@ -38,7 +39,7 @@ function ComplaintLine({ complaint }: { complaint: PartnerComplaint }) {
           {t(COMPLAINT_TEXT.filedOn)} {format.dateTime(complaint.createdAt)}
         </span>
       </p>
-      <p className="whitespace-pre-wrap text-sm">{complaint.text}</p>
+      <p className="whitespace-pre-wrap text-sm">{text}</p>
       {complaint.status === 'OPEN' ? (
         <p className="text-sm text-muted-foreground">{t(COMPLAINT_TEXT.statusOpen)}</p>
       ) : null}
@@ -49,7 +50,7 @@ function ComplaintLine({ complaint }: { complaint: PartnerComplaint }) {
             {t(complaintDecisionHeading(complaint.finding))}
             <span className="font-normal text-muted-foreground"> · {format.dateTime(complaint.decidedAt)}</span>
           </p>
-          {complaint.outcome ? <p className="whitespace-pre-wrap text-sm">{complaint.outcome}</p> : null}
+          {outcome ? <p className="whitespace-pre-wrap text-sm">{outcome}</p> : null}
         </div>
       ) : null}
       {complaint.status === 'WITHDRAWN' ? (
@@ -58,9 +59,7 @@ function ComplaintLine({ complaint }: { complaint: PartnerComplaint }) {
             {t(COMPLAINT_TEXT.statusWithdrawn)}
             <span className="font-normal text-muted-foreground"> · {format.dateTime(complaint.withdrawnAt)}</span>
           </p>
-          {complaint.withdrawnReason ? (
-            <p className="whitespace-pre-wrap text-sm">{complaint.withdrawnReason}</p>
-          ) : null}
+          {withdrawnReason ? <p className="whitespace-pre-wrap text-sm">{withdrawnReason}</p> : null}
         </div>
       ) : null}
     </li>

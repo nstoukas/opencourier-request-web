@@ -28,6 +28,9 @@ export type PartnerComplaint = {
   decidedAt: string | null
   withdrawnReason: string | null
   withdrawnAt: string | null
+  // Spec 0078 (AC-7): when the words of this complaint were erased; the texts are then empty. Optional (`?`): an older
+  // server does not send it.
+  textErasedAt?: string | null
 }
 
 type Page<T> = { data: T[]; pagination?: { nextPage: number | null } }

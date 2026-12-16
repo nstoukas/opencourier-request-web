@@ -577,6 +577,8 @@ export const en = {
     statusOpen: 'With the co-op. A person decides after hearing the rider.',
     statusDecided: 'Outcome',
     statusWithdrawn: 'Withdrawn by the co-op',
+    // Spec 0078 (AC-7): in place of words that were erased after the co-op's period.
+    textErased: '(text erased)',
     // A decision's finding (spec 0075), shown in place of "Outcome".
     findingNoFault: 'No fault',
     findingUpheld: 'Upheld',

@@ -539,6 +539,7 @@ export const el: Translations = {
     statusOpen: 'Στον συνεταιρισμό. Ένας άνθρωπος αποφασίζει αφού ακούσει τον διανομέα.',
     statusDecided: 'Απόφαση',
     statusWithdrawn: 'Αποσύρθηκε από τον συνεταιρισμό',
+    textErased: '(το κείμενο διαγράφηκε)',
     findingNoFault: 'Χωρίς υπαιτιότητα',
     findingUpheld: 'Βάσιμη',
     findingUnclear: 'Αδιευκρίνιστη',
