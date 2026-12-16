@@ -53,6 +53,10 @@ export const NO_ANSWER_CODE = 'NO_ANSWER'
 // Spec 0065 (row 206): the code a 429 gets, whatever the backend said (its words are the throttler's English).
 export const TOO_MANY_REQUESTS_CODE = 'TOO_MANY_REQUESTS'
 
+// Row 290: how the backend says that a restaurant has no such order. It has no template for this code, so its English
+// would show in the Greek portal. The sentence is checked too: "This order is older than 30 days..." has the same code.
+const ORDER_NOT_FOUND = { code: 'DELIVERY_NOT_FOUND', message: 'Delivery not found' }
+
 /** Whether a failed call was refused for too many requests in a minute (spec 0065). */
 export function isTooManyRequests(error: unknown): boolean {
   return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === TOO_MANY_REQUESTS_CODE
@@ -248,6 +252,8 @@ export function serverMessage(error: ServerError | null | undefined, i18n: I18n)
   if (error.code === TOO_MANY_REQUESTS_CODE) return i18n.t('common.tooManyRequests')
   // No words from the server (row 151): the caller's own sentence, never "Request failed (HTTP 500)".
   if (error.code === NO_ANSWER_CODE) return undefined
+  // No such order (row 290): the portal's own sentence.
+  if (error.code === ORDER_NOT_FOUND.code && message === ORDER_NOT_FOUND.message) return i18n.t('common.orderNotFound')
   if (typeof error.code === 'string' && hasServerText(i18n, `server.error.${error.code}`)) {
     // A throw while rendering shows the server's English instead (or, with none, the caller's sentence).
     // A refusal during a dispatch stop shows the stop's written reason after its sentence (row 263).

@@ -28,6 +28,7 @@ export const en = {
     requestTimedOut: 'The server did not answer in time. Please try again in a moment.',
     // Spec 0065: a request refused for too many in a minute.
     tooManyRequests: 'Too many requests. Wait a minute and try again.',
+    orderNotFound: 'This order was not found.',
   },
   language: {
     label: 'Language',

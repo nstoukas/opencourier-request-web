@@ -24,6 +24,7 @@ export const el: Translations = {
     atOneOClock: 'στη {{time}}',
     requestTimedOut: 'Ο διακομιστής δεν απάντησε εγκαίρως. Δοκιμάστε ξανά σε λίγο.',
     tooManyRequests: 'Πολλά αιτήματα. Περιμένετε ένα λεπτό και δοκιμάστε ξανά.',
+    orderNotFound: 'Η παραγγελία δεν βρέθηκε.',
   },
   language: {
     label: 'Γλώσσα',
