@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import Head from 'next/head'
+import Link from 'next/link'
 import { XCircle } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -118,7 +119,7 @@ export function SignInScreen({ onSignedIn, notice }: SignInScreenProps) {
       <Head>
         <title>{t('signIn.title')}</title>
       </Head>
-      <main className="flex min-h-dvh items-center justify-center bg-muted px-4 py-10">
+      <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-muted px-4 py-10">
         <Card className="w-full max-w-sm rounded-xl">
           <CardHeader className="space-y-2 p-4 sm:p-6">
             {/* The design system's mark (black ink, for white or muted grounds, 48px tall or more), and the
@@ -217,6 +218,10 @@ export function SignInScreen({ onSignedIn, notice }: SignInScreenProps) {
             )}
           </CardContent>
         </Card>
+        {/* Spec 0078 (AC-25): the privacy notice can be read before signing in. */}
+        <Link href="/privacy" className="text-sm underline underline-offset-2">
+          {t('frame.privacy')}
+        </Link>
       </main>
     </>
   )

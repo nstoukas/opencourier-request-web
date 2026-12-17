@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { SignOut } from '@phosphor-icons/react'
@@ -13,6 +13,7 @@ import { SignInScreen } from './SignInScreen'
 import { MessageDispatch } from '../../chat/MessageDispatch'
 import { LanguageSwitch } from '../../../i18n/LanguageSwitch'
 import { forgetChosenBeforeSignIn } from '../../../i18n/languageChoice'
+import { PrivacyNoticeOnce } from '../../privacy/PrivacyNoticeOnce'
 
 // The three places a restaurant goes, each with its label's translation key.
 // `as const` keeps the strings exact instead of widening them to `string`.
@@ -161,6 +162,14 @@ export function PageHeader({ title, description, actions }: PageHeaderProps) {
  * the same address (so after signing in you land on the page you asked for); signed in,
  * the sticky header and one centered column, at most 768px wide, with the page inside.
  */
+// Spec 0078 (AC-25): the one page anyone may read without signing in, the restaurants' privacy notice. Signed out, it
+// shows in a plain frame with the language switch; signed in, in the usual one.
+const PUBLIC_PAGES = ['/privacy']
+
+// Whether the restaurant is signed in, for a page that shows to both (the privacy page gives the sentence for customers
+// only to a signed in restaurant). `createContext` makes a value any component below the frame can read.
+export const PortalSignedInContext = createContext(false)
+
 // The translation keys of the frame's three messages (spec 0017), exported for the tests.
 export const SESSION_ENDED_NOTICE = 'frame.sessionEnded'
 export const SIGN_OUT_FAILED = 'frame.signOutFailed'
@@ -170,6 +179,8 @@ export function PortalFrame({ children }: { children: ReactNode }) {
   const { isSignedIn, email, isLoading, checkFailed, sessionEnded, refresh, recheck, signedIn, signedOut } =
     usePartnerSession()
   const { t } = useTranslation()
+  const router = useRouter()
+  const isPublicPage = PUBLIC_PAGES.includes(router.pathname)
   // The key of a failed sign out's message, translated where it is shown.
   const [signOutError, setSignOutError] = useState<string | null>(null)
 
@@ -194,6 +205,26 @@ export function PortalFrame({ children }: { children: ReactNode }) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-muted">
         <Spinner className="size-6 text-muted-foreground" label={t('frame.checkingSignIn')} />
+      </div>
+    )
+  }
+
+  // A public page needs no sign in: signed out (or the check failed), it shows in a plain frame.
+  if (isPublicPage && !isSignedIn) {
+    return (
+      <div className="min-h-dvh bg-background">
+        <header className="border-b">
+          <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-4 px-4">
+            {/* The name only: the icon is drawn with <img>, and the lint baseline allows the two there already are. */}
+            <Link href="/manual-request" className="rounded-md font-semibold">
+              {t('common.appName')}
+            </Link>
+            <LanguageSwitch />
+          </div>
+        </header>
+        <main id="main" className="mx-auto w-full max-w-3xl px-4 py-6 sm:py-8">
+          {children}
+        </main>
       </div>
     )
   }
@@ -233,8 +264,16 @@ export function PortalFrame({ children }: { children: ReactNode }) {
       ) : null}
       {/* tabIndex -1 lets the skip link move keyboard focus here, not only the scroll. */}
       <main id="main" tabIndex={-1} className="mx-auto w-full max-w-3xl px-4 py-6 outline-none sm:py-8">
-        {children}
+        <PortalSignedInContext.Provider value>{children}</PortalSignedInContext.Provider>
       </main>
+      {/* Spec 0078 (AC-25): the privacy notice is always one link away. */}
+      <footer className="mx-auto w-full max-w-3xl px-4 pb-8 text-sm">
+        <Link href="/privacy" className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
+          {t('frame.privacy')}
+        </Link>
+      </footer>
+      {/* AC-24: shown once after an approval, never over a form. */}
+      <PrivacyNoticeOnce />
     </div>
   )
 }

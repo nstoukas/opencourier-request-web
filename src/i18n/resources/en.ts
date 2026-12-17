@@ -46,6 +46,31 @@ export const en = {
     sessionCheckFailed: 'Could not check your sign in. Check your connection and try again.',
     checkingSignIn: 'Checking your sign in',
     skipToContent: 'Skip to content',
+    // Spec 0078 (AC-25): the footer's and the sign in screen's link to the privacy notice.
+    privacy: 'Privacy',
+  },
+  // Spec 0078 (AC-21 to AC-25): the restaurants' privacy notice, the one time screen, the sentence for customers.
+  privacy: {
+    pageTitle: 'Privacy · OpenCourier',
+    title: 'Privacy notice',
+    loading: 'Loading the notice',
+    loadFailed: "The notice couldn't be loaded. Try again in a moment.",
+    draft: 'Draft: the co-op has not approved this text yet.',
+    approved: 'Approved {{date}}',
+    once: {
+      title: 'Our privacy notice',
+      close: 'OK',
+    },
+    customers: {
+      title: 'For your customers',
+      intro: 'Tell your customers that you give us their details. Copy a sentence to your menu, website or receipts.',
+      sentence: 'We give your name, phone and address to the delivery co-op that brings your order. What it keeps:',
+      in: { el: 'In Greek', en: 'In English' },
+      copy: 'Copy',
+      copied: 'Copied',
+      copyFailed: "Couldn't copy. Select the text and copy it yourself.",
+      loadFailed: "The sentence for your customers couldn't be loaded. Try again in a moment.",
+    },
   },
   signIn: {
     title: 'Sign In · OpenCourier',
