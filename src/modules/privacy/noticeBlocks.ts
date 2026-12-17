@@ -1,3 +1,4 @@
+// Copied into the courier app as opencourier-mobile's src/components/NoticeText/noticeBlocks.ts: change both together.
 // Spec 0078 (the Decision's "a small renderer of their own"): the part of Markdown the privacy notices use, read into
 // blocks the page draws with plain React elements. Headings (#, ##, ###), paragraphs, bullet lists (- or *), **bold**
 // and [links](https://...). Anything else is shown as the text it is. No HTML is ever made from the text, so nothing in
