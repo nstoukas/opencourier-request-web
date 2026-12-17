@@ -1,4 +1,5 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
+import { forwardedForHeader } from '../../utils/forwardedFor'
 import { getBackendBaseUrl } from '../../utils/partnerSession'
 
 // Spec 0078 (AC-25): the restaurants' privacy notice, readable signed in or not. The backend's notice pages are public
@@ -13,7 +14,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const lang = req.query.lang === 'en' ? 'en' : 'el'
   try {
     const upstream = await fetch(`${getBackendBaseUrl()}/privacy/restaurants?lang=${lang}`, {
-      headers: { Accept: 'application/json' },
+      // The backend counts readers by address (spec 0065): pass on the reader's own, or every reader shares this
+      // server's one count and the notice stops loading for all of them (review of slice 4).
+      headers: { Accept: 'application/json', ...forwardedForHeader(req) },
       signal: AbortSignal.timeout(10000),
     })
     // Checked before reading the body: a backend error page is not JSON.

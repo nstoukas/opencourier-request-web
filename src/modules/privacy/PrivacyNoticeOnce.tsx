@@ -60,8 +60,11 @@ export function PrivacyNoticeOnce() {
     if (!notice?.showVersion || notice.isDraft || open) return
     if (seenVersion() === notice.showVersion) return
     if (NOT_ON_PAGES.includes(router.pathname)) return
-    // Another dialog open (an edit, a cancel, a saved customer): wait for the next page.
-    if (document.querySelector('[role="dialog"]')) return
+    // Another dialog open (an edit, a cancel, a saved customer): wait for the next page. The cancel and delete
+    // confirmations are alert dialogs, a role of their own.
+    if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return
+    // Someone typing in a box on this page (a product report, a search): never cover a form being filled in.
+    if (document.activeElement?.matches('input, textarea, select, [contenteditable="true"]')) return
     setOpen(true)
   }, [notice, router.pathname, open])
 

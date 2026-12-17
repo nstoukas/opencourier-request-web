@@ -156,12 +156,6 @@ export function PageHeader({ title, description, actions }: PageHeaderProps) {
   )
 }
 
-/**
- * The frame every request-web page sits in. Every page needs the restaurant's session, so
- * the frame checks it once: while it checks, a spinner; signed out, the sign in screen at
- * the same address (so after signing in you land on the page you asked for); signed in,
- * the sticky header and one centered column, at most 768px wide, with the page inside.
- */
 // Spec 0078 (AC-25): the one page anyone may read without signing in, the restaurants' privacy notice. Signed out, it
 // shows in a plain frame with the language switch; signed in, in the usual one.
 const PUBLIC_PAGES = ['/privacy']
@@ -170,6 +164,12 @@ const PUBLIC_PAGES = ['/privacy']
 // only to a signed in restaurant). `createContext` makes a value any component below the frame can read.
 export const PortalSignedInContext = createContext(false)
 
+/**
+ * The frame every request-web page sits in. Every page needs the restaurant's session, so
+ * the frame checks it once: while it checks, a spinner; signed out, the sign in screen at
+ * the same address (so after signing in you land on the page you asked for); signed in,
+ * the sticky header and one centered column, at most 768px wide, with the page inside.
+ */
 // The translation keys of the frame's three messages (spec 0017), exported for the tests.
 export const SESSION_ENDED_NOTICE = 'frame.sessionEnded'
 export const SIGN_OUT_FAILED = 'frame.signOutFailed'
