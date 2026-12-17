@@ -127,6 +127,66 @@ describe('PrivacyNoticeOnce (AC-24)', () => {
     expect(await screen.findByText(TITLE)).toBeInTheDocument()
   })
 
+  it('does not open over an alert dialog (the cancel and delete confirmations), then shows on the next page change', async () => {
+    const other = document.createElement('div')
+    other.setAttribute('role', 'alertdialog')
+    other.setAttribute('data-test-dialog', '1')
+    document.body.appendChild(other)
+    fetchNotice.mockResolvedValue(notice())
+    const view = await renderOnce()
+    expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
+
+    other.remove()
+    mockRouter.pathname = '/manual-request/customers'
+    view.rerender(<PrivacyNoticeOnce />)
+    expect(await screen.findByText(TITLE)).toBeInTheDocument()
+  })
+
+  describe('never covers a form being filled in (focus in a field)', () => {
+    const fields: Array<[string, () => HTMLElement]> = [
+      ['an input', () => document.createElement('input')],
+      ['a text area', () => document.createElement('textarea')],
+      ['a select', () => document.createElement('select')],
+      [
+        'an editable element',
+        () => {
+          const div = document.createElement('div')
+          div.setAttribute('contenteditable', 'true')
+          div.tabIndex = 0
+          return div
+        },
+      ],
+    ]
+
+    it.each(fields)('waits while focus is in %s, and opens on the next page change after it leaves', async (_name, make) => {
+      const field = make()
+      field.setAttribute('data-test-dialog', '1')
+      document.body.appendChild(field)
+      field.focus()
+      expect(document.activeElement).toBe(field)
+      fetchNotice.mockResolvedValue(notice())
+      const view = await renderOnce()
+      expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
+
+      field.blur()
+      mockRouter.pathname = '/manual-request/customers'
+      view.rerender(<PrivacyNoticeOnce />)
+      expect(await screen.findByText(TITLE)).toBeInTheDocument()
+      field.remove()
+    })
+
+    it('still opens when focus is on something that is not a field (a button)', async () => {
+      const button = document.createElement('button')
+      button.setAttribute('data-test-dialog', '1')
+      document.body.appendChild(button)
+      button.focus()
+      fetchNotice.mockResolvedValue(notice())
+      await renderOnce()
+      expect(await screen.findByText(TITLE)).toBeInTheDocument()
+      button.remove()
+    })
+  })
+
   it('does not crash when storage throws (private window), and still opens and closes', async () => {
     jest.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked')

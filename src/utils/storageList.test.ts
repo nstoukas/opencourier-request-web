@@ -18,19 +18,36 @@ const STORAGE_KEYS: Array<{ name: string; byBeginning?: boolean }> = [
 type Entry = { name: string; byBeginning?: boolean }
 type Files = Record<string, string>
 
+// The two lists a scan checks against. The real scan uses the lists above; a test may hand in others.
+type Lists = { cookies: Entry[]; storage: Entry[] }
+const REAL_LISTS: Lists = { cookies: COOKIES, storage: STORAGE_KEYS }
+
 function listed(list: Entry[], key: string): boolean {
   return list.some((e) => (e.byBeginning ? key.startsWith(e.name) : key === e.name))
 }
 
-// Every `const NAME = 'text'` in the source, so a key written as a constant is resolved to its text.
-function stringConstants(files: Files): Record<string, string> {
+// Every `const NAME = 'text'` in one file, so a key written as a constant is resolved to its text.
+function constantsIn(text: string): Record<string, string> {
   const found: Record<string, string> = {}
-  for (const text of Object.values(files)) {
-    for (const m of text.matchAll(/\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::\s*string)?\s*=\s*(['"])([^'"\n]*)\2/g)) {
-      found[m[1]] = m[3]
-    }
+  for (const m of text.matchAll(/\b(?:const|let)\s+([A-Za-z_$][\w$]*)\s*(?::\s*string)?\s*=\s*(['"])([^'"\n]*)\2/g)) {
+    found[m[1]] = m[3]
   }
   return found
+}
+
+// The constants a file can use: the ones it holds itself first (a file's own `KEY` is not another file's `KEY`), then
+// any imported one, which is used only when its name stands for the same text everywhere in the app. A name that
+// stands for different texts in different files is left out, so the scan reports the key as "cannot be worked out"
+// rather than guessing which file's text was meant.
+function constantsFor(file: string, own: Record<string, Record<string, string>>): Record<string, string> {
+  const seen: Record<string, Set<string>> = {}
+  for (const [other, found] of Object.entries(own)) {
+    if (other === file) continue
+    for (const [name, value] of Object.entries(found)) (seen[name] ??= new Set()).add(value)
+  }
+  const merged: Record<string, string> = {}
+  for (const [name, values] of Object.entries(seen)) if (values.size === 1) merged[name] = [...values][0]
+  return { ...merged, ...own[file] }
 }
 
 // The text a key expression stands for: a quoted text, a constant, a parameter whose default is a constant, or the
@@ -75,17 +92,22 @@ function firstArgument(text: string, start: number): string {
 }
 
 // Returns one sentence per problem found. Pure on the files it is given, so it can be tried on made up code too.
-export function findUnlistedWrites(files: Files): string[] {
+export function findUnlistedWrites(files: Files, lists: Lists = REAL_LISTS): string[] {
   const problems: string[] = []
-  const constants = stringConstants(files)
+  const cleaned: Files = {}
+  const own: Record<string, Record<string, string>> = {}
   for (const [file, raw] of Object.entries(files)) {
-    const text = withoutComments(raw)
+    cleaned[file] = withoutComments(raw)
+    own[file] = constantsIn(cleaned[file])
+  }
+  for (const [file, text] of Object.entries(cleaned)) {
+    const constants = constantsFor(file, own)
     // Browser storage: every `.setItem(` (localStorage, sessionStorage, or an alias of one).
     for (const m of text.matchAll(/\.setItem\(/g)) {
       const expr = firstArgument(text, m.index! + m[0].length)
       const key = resolve(expr, file, text, constants)
       if (key === null) problems.push(`${file}: storage key "${expr.trim()}" cannot be worked out; write it as a constant or text`)
-      else if (!listed(STORAGE_KEYS, key)) problems.push(`${file}: storage key "${key}" is not on the list`)
+      else if (!listed(lists.storage, key)) problems.push(`${file}: storage key "${key}" is not on the list`)
     }
     // Cookies: a file that sets one by document.cookie, a Set-Cookie header, or a cookie builder.
     const setsCookie = /document\.cookie\s*=|Set-Cookie|function\s+build\w*Cookie/.test(text)
@@ -102,7 +124,7 @@ export function findUnlistedWrites(files: Files): string[] {
     }
     for (const name of names) {
       if (name.startsWith('${')) problems.push(`${file}: cookie "${name}" cannot be worked out; write it as a constant or text`)
-      else if (!listed(COOKIES, name)) problems.push(`${file}: cookie "${name}" is not on the list`)
+      else if (!listed(lists.cookies, name)) problems.push(`${file}: cookie "${name}" is not on the list`)
     }
   }
   return problems
@@ -133,9 +155,39 @@ describe('what the portal keeps in the browser (AC-26)', () => {
     expect(text('modules/chat/chatSeen.ts')).toContain('setItem')
     expect(text('i18n/language.ts')).toContain('document.cookie')
     expect(text('utils/partnerSession.ts')).toContain('buildSessionCookie')
-    // The scan sees the real keys: scanning the real files with the list emptied would report each of them.
-    const names = findUnlistedWrites({ 'x.ts': `window.localStorage.setItem('oc_privacy_seen', '1')` })
-    expect(names).toEqual([])
+    // With the lists emptied, the scan of the real source must report each real cookie and key by name. If it saw
+    // nothing (a broken pattern, a wrong folder), this would be empty and the test would fail.
+    const problems = findUnlistedWrites(source, { cookies: [], storage: [] }).join('\n')
+    expect(problems).toContain('cookie "oc_partner_session"')
+    expect(problems).toContain('cookie "oc_lang"')
+    expect(problems).toContain('storage key "oc_privacy_seen"')
+    expect(problems).toMatch(/storage key "oc_chat_last_seen[^"]*"/)
+  })
+
+  it('uses the constant held in the writing file, not one of the same name in another file', () => {
+    const tracking = { 'a.ts': `const KEY = 'oc_privacy_seen'\nexport const x = KEY`, 'b.ts': `const KEY = 'oc_tracking_id'\nlocalStorage.setItem(KEY, '1')` }
+    expect(findUnlistedWrites(tracking)).toEqual(['b.ts: storage key "oc_tracking_id" is not on the list'])
+    // The same, with the files the other way round (so "last file wins" and "first file wins" both fail).
+    const swapped = { 'b.ts': tracking['b.ts'], 'a.ts': tracking['a.ts'] }
+    expect(findUnlistedWrites(swapped)).toEqual(['b.ts: storage key "oc_tracking_id" is not on the list'])
+  })
+
+  it('uses an imported constant when its name means the same text everywhere', () => {
+    const problems = findUnlistedWrites({
+      'keys.ts': `export const SEEN_KEY = 'oc_unlisted_key'`,
+      'use.ts': `import { SEEN_KEY } from './keys'\nlocalStorage.setItem(SEEN_KEY, '1')`,
+    })
+    expect(problems).toEqual(['use.ts: storage key "oc_unlisted_key" is not on the list'])
+  })
+
+  it('fails as "cannot be worked out" for an imported constant whose name means different texts in different files', () => {
+    const problems = findUnlistedWrites({
+      'one.ts': `export const KEY = 'oc_privacy_seen'`,
+      'two.ts': `export const KEY = 'oc_other'`,
+      'use.ts': `import { KEY } from './one'\nlocalStorage.setItem(KEY, '1')`,
+    })
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain('use.ts: storage key "KEY" cannot be worked out')
   })
 
   it('fails naming the key when code writes a storage key that is not listed', () => {
@@ -201,8 +253,44 @@ describe('what the portal keeps in the browser (AC-26)', () => {
     expect(listed(STORAGE_KEYS, 'oc_chat_last_seen:someone@x.gr')).toBe(true)
   })
 
-  it('keeps the list to exactly what the restaurants notice names', () => {
+  it('keeps the list to the cookies and keys the code is expected to write', () => {
     expect(COOKIES.map((c) => c.name)).toEqual(['oc_partner_session', 'oc_lang'])
     expect(STORAGE_KEYS.map((k) => k.name)).toEqual(['oc_chat_last_seen', 'oc_privacy_seen'])
+  })
+
+  // The restaurants' first notice is written in the backend (slice 4), beside this app. When that folder is absent
+  // these two are skipped with a warning; set REQUIRE_BACKEND=1 to make an absent folder a failure.
+  const backendDir = process.env.OPENCOURIER_BACKEND_DIR || path.resolve(__dirname, '../../../opencourier-backend')
+  const draftsFile = path.join(backendDir, 'src/domains/privacy/first-notice-drafts.ts')
+  const draftsPresent = fs.existsSync(draftsFile)
+  if (!draftsPresent && process.env.REQUIRE_BACKEND !== '1') {
+    // eslint-disable-next-line no-console
+    console.warn(`${draftsFile} is absent: the comparison of the list with the restaurants notice is skipped.`)
+  }
+  const withDrafts = draftsPresent || process.env.REQUIRE_BACKEND === '1' ? it : it.skip
+
+  // The text of one of the draft constants (`const RESTAURANT_EL = \`...\``) in the backend's file.
+  function restaurantDraft(language: 'EL' | 'EN'): string {
+    const source = fs.readFileSync(draftsFile, 'utf8')
+    const match = source.match(new RegExp(`const RESTAURANT_${language} = \`([\\s\\S]*?)\`\\n`))
+    if (!match) throw new Error(`RESTAURANT_${language} not found in ${draftsFile}`)
+    return match[1]
+  }
+
+  withDrafts.each(['EL', 'EN'] as const)('the restaurants notice (%s) names every listed cookie and key', (language) => {
+    const notice = restaurantDraft(language)
+    // Sanity: it really is the restaurants' notice, and not empty or the wrong text.
+    expect(notice.length).toBeGreaterThan(500)
+    for (const entry of [...COOKIES, ...STORAGE_KEYS]) {
+      expect(notice).toContain(`**${entry.name}**`)
+    }
+  })
+
+  withDrafts.each(['EL', 'EN'] as const)('the restaurants notice (%s) names no cookie or key that is not on the list', (language) => {
+    const notice = restaurantDraft(language)
+    // A line of the form `- **oc_name** (cookie | browser storage): ...`.
+    const named = Array.from(notice.matchAll(/^- \*\*(oc_[\w-]+)\*\*/gm)).map((m) => m[1])
+    expect(named.length).toBeGreaterThan(0)
+    expect([...named].sort()).toEqual([...COOKIES, ...STORAGE_KEYS].map((e) => e.name).sort())
   })
 })
