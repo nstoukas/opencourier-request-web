@@ -13,7 +13,6 @@ import { NoticeText } from './NoticeText'
 export function PrivacyPage() {
   // useTranslation gives t, which looks a key up in the reader's language.
   const { t, i18n } = useTranslation()
-  const { date } = useFormat()
   const signedIn = useContext(PortalSignedInContext)
   const language = i18n.language === 'en' ? 'en' : 'el'
   const [notice, setNotice] = useState<PublicNotice | null>(null)
@@ -43,20 +42,28 @@ export function PrivacyPage() {
           <p role="alert" className="text-sm text-destructive">
             {t('privacy.loadFailed')}
           </p>
-        ) : !notice ? (
-          <Spinner className="size-6 text-muted-foreground" label={t('privacy.loading')} />
+        ) : notice ? (
+          <NoticeArticle notice={notice} language={language} />
         ) : (
-          <article lang={language} className="space-y-4">
-            {/* AC-22: a draft says so; an approved notice shows the day it was approved. */}
-            {notice.isDraft ? (
-              <p className="rounded-md border border-warning bg-warning/10 p-3 text-sm font-medium">{t('privacy.draft')}</p>
-            ) : notice.approvedAt ? (
-              <p className="text-sm text-muted-foreground">{t('privacy.approved', { date: date(notice.approvedAt) })}</p>
-            ) : null}
-            <NoticeText markdown={notice.content} />
-          </article>
+          <Spinner className="size-6 text-muted-foreground" label={t('privacy.loading')} />
         )}
       </div>
     </>
+  )
+}
+
+function NoticeArticle({ notice, language }: { notice: PublicNotice; language: 'el' | 'en' }) {
+  const { t } = useTranslation()
+  const { date } = useFormat()
+  return (
+    <article lang={language} className="space-y-4">
+      {/* AC-22: a draft says so; an approved notice shows the day it was approved. */}
+      {notice.isDraft ? (
+        <p className="rounded-md border border-warning bg-warning/10 p-3 text-sm font-medium">{t('privacy.draft')}</p>
+      ) : notice.approvedAt ? (
+        <p className="text-sm text-muted-foreground">{t('privacy.approved', { date: date(notice.approvedAt) })}</p>
+      ) : null}
+      <NoticeText markdown={notice.content} />
+    </article>
   )
 }

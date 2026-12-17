@@ -5,7 +5,7 @@
 
 export type Inline = { kind: 'text'; text: string } | { kind: 'bold'; text: string } | { kind: 'link'; text: string; href: string }
 
-export type Block =
+type Block =
   | { kind: 'heading'; level: 1 | 2 | 3; inlines: Inline[] }
   | { kind: 'paragraph'; inlines: Inline[] }
   | { kind: 'list'; items: Inline[][] }
@@ -15,7 +15,7 @@ const INLINE_PATTERN = /\*\*([^*]+)\*\*|\[([^\]]+)\]\(([^)\s]+)\)/g
 // Only links a reader can follow safely: web pages, an email, a phone number.
 const SAFE_HREF = /^(https?:|mailto:|tel:)/i
 
-export function readInlines(text: string): Inline[] {
+function readInlines(text: string): Inline[] {
   const inlines: Inline[] = []
   let last = 0
   for (const match of Array.from(text.matchAll(INLINE_PATTERN))) {
