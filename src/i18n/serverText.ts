@@ -54,7 +54,8 @@ export const NO_ANSWER_CODE = 'NO_ANSWER'
 export const TOO_MANY_REQUESTS_CODE = 'TOO_MANY_REQUESTS'
 
 // Row 290: how the backend says that a restaurant has no such order. It has no template for this code, so its English
-// would show in the Greek portal. The sentence is checked too: "This order is older than 30 days..." has the same code.
+// would show in the Greek portal. The sentence is checked too: a server from before row 292 sends "This order is older than
+// 30 days..." with the same code. Since then that one has a code of its own, worded by serverEn.ts and serverEl.ts.
 const ORDER_NOT_FOUND = { code: 'DELIVERY_NOT_FOUND', message: 'Delivery not found' }
 
 /** Whether a failed call was refused for too many requests in a minute (spec 0065). */
