@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+Scope row 297 (someone who comes back after an erase gets a new login email) was built on the branch `fix/login-email-on-return` in the backend and the admin site on 19 December. The server's new refusal, `RESTAURANT_NEEDS_EMAIL`, is copied here in English and Greek, so the test that compares the copies still passes. Restaurants never meet it.
+
 Scope row 296 (an erase holds its request, and a person who comes back is handled) was built on the branch `fix/erase-holds-its-request` in the backend and the admin site on 19 December. The server's new refusal, `RESTAURANT_ERASED`, is copied here in English and Greek, so the test that compares the copies still passes. Restaurants never meet it.
 
 Scope row 292 (the portal says in Greek that an order is too old to open) was built on the branch `fix/order-too-old-code` on 19 December, after its backend half. A restaurant's own ended order past the co-op's history days showed the server's English sentence in the Greek portal. The server now sends it with a code of its own and the number of days, and the portal says it in the reader's language: "This order is older than 30 days. The co-op can look it up for you." or «Η παραγγελία είναι παλαιότερη από 30 ημέρες. Ο συνεταιρισμός μπορεί να τη βρει για εσάς.» (`557589b`). An order that is not there still reads as not found. With a server older than this the English sentence shows, as before. Tests by agy (`0a5df60`), put backs redone by hand. Reviewed by Fable (approve with nits). 175 suites, 2349 tests pass.
