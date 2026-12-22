@@ -146,7 +146,7 @@ export function PasswordReset({ initialEmail, onBack }: PasswordResetProps) {
               maxLength={6}
               value={code}
               onChange={(event) => setCode(event.target.value)}
-              className="h-12 text-base tracking-widest"
+              className="h-12 text-base tracking-widest md:text-base"
             />
           </Field>
           <Field>
@@ -158,7 +158,7 @@ export function PasswordReset({ initialEmail, onBack }: PasswordResetProps) {
               aria-describedby="reset-password-hint"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
-              className="h-12 text-base"
+              className="h-12 text-base md:text-base"
             />
             <FieldDescription id="reset-password-hint">{t('reset.passwordHint')}</FieldDescription>
           </Field>
@@ -200,7 +200,7 @@ export function PasswordReset({ initialEmail, onBack }: PasswordResetProps) {
             spellCheck={false}
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            className="h-12 text-base"
+            className="h-12 text-base md:text-base"
           />
         </Field>
       </FieldGroup>

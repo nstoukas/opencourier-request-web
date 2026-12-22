@@ -27,7 +27,7 @@ interface ChoicePillsProps
 /**
  * A single choice drawn as a row of 48 px pills (spec 0006: Ready in, Size). It is a radio group, so
  * arrow keys move between pills and a screen reader says "radio button, 2 of 5". The chosen pill is
- * `primary`, the others `outline`; the row wraps to a second line on a narrow phone.
+ * `primary`, the others have the field edge (`input`); the row wraps to a second line on a narrow phone.
  */
 export const ChoicePills = React.forwardRef<ChoicePillsHandle, ChoicePillsProps>(function ChoicePills(
   { label, options, value, onValueChange, className, ...rootProps },
@@ -63,8 +63,8 @@ export const ChoicePills = React.forwardRef<ChoicePillsHandle, ChoicePillsProps>
             key={option.value}
             value={option.value}
             className={cn(
-              'inline-flex h-12 min-w-[3rem] items-center justify-center rounded-md border border-input bg-background px-4 text-base font-medium ring-offset-background transition-colors',
-              'hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+              'inline-flex h-12 min-w-[3rem] items-center justify-center rounded-md border border-input bg-background px-4 text-base font-medium transition',
+              'hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
               'data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=checked]:hover:bg-primary/90',
             )}
           >

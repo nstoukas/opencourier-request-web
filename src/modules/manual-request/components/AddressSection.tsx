@@ -198,8 +198,8 @@ export function AddressSection<T extends FieldValues>({
     set(coord('Longitude'), 0)
   }
 
-  // 48 px and 16 px text in the order form (spec 0006, AC-3); the dialog keeps its own sizes.
-  const control48 = compact ? '' : 'h-12 text-base'
+  // 48 px and 16 px text at every width in the order form (spec 0006, AC-3); the dialog keeps its own sizes.
+  const control48 = compact ? '' : 'h-12 text-base md:text-base'
   const searchShowsStreetError = !compact && streetError
 
   return (
@@ -251,8 +251,8 @@ export function AddressSection<T extends FieldValues>({
             onClick={handleSearch}
             disabled={isSearching || !query.trim()}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-medium bg-background hover:bg-accent disabled:opacity-50 transition-colors',
-              compact ? '' : 'h-12 px-4 text-base',
+              'inline-flex items-center gap-1.5 rounded-md border border-border-strong px-3 py-2 text-sm font-medium bg-background shadow-sm hover:bg-accent disabled:opacity-50 transition-colors',
+              compact ? 'h-9' : 'h-12 px-4 text-base',
             )}
           >
             {isSearching

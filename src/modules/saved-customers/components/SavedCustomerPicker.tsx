@@ -104,7 +104,8 @@ export function SavedCustomerPicker({ linked, onPick, changeRef }: SavedCustomer
             shouldFilter={false}
             value={highlighted}
             onValueChange={setHighlighted}
-            className="rounded-md border"
+            // `focus-within:` applies while anything inside, here the search field, has the focus.
+            className="rounded-md border border-input shadow-sm transition focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50"
             // cmdk handles the arrow keys and Enter itself (and prevents Enter, so the order form around it
             // is never submitted); calling preventDefault here would switch its handling off. Escape closes.
             onKeyDown={(event) => {

@@ -7,6 +7,8 @@ import { I18nextProvider } from 'react-i18next'
 import { IconContext } from '@phosphor-icons/react'
 import { Toaster } from '../admin-web-components'
 import { PortalFrame } from '../modules/portal/components/PortalFrame'
+// The design's colours and radius: a generated copy, never edited here (spec 0082).
+import '../admin-web-components/styles/theme.css'
 import '../admin-web-components/styles/globals.css'
 import { createI18n } from '../i18n/createI18n'
 import { DEFAULT_LANGUAGE, languageFromCookies, type Language } from '../i18n/language'

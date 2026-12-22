@@ -56,7 +56,7 @@ export function OrderItemsSection({ form }: { form: UseFormReturn<CreateDelivery
                       aria-label={t('items.nameLabel', { number: index + 1 })}
                       placeholder={t('items.namePlaceholder')}
                       autoComplete="off"
-                      className="h-12 text-base"
+                      className="h-12 text-base md:text-base"
                       {...field}
                     />
                   </FormControl>
@@ -121,8 +121,8 @@ export function OrderItemsSection({ form }: { form: UseFormReturn<CreateDelivery
                         aria-pressed={pressed}
                         onClick={() => field.onChange(pressed ? null : kind.value)}
                         className={cn(
-                          'h-12 rounded-md border px-4 text-base font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                          pressed ? 'border-primary bg-primary text-primary-foreground' : 'bg-background',
+                          'h-12 rounded-md border px-4 text-base font-medium transition focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                          pressed ? 'border-primary bg-primary text-primary-foreground' : 'border-input bg-background',
                         )}
                       >
                         {t(kind.labelKey)}

@@ -1002,7 +1002,7 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
                   <FormItem>
                     <FormLabel>{t('form.customerName')}</FormLabel>
                     <FormControl>
-                      <Input autoComplete="off" className="h-12 text-base" {...field} />
+                      <Input autoComplete="off" className="h-12 text-base md:text-base" {...field} />
                     </FormControl>
                     <LimitCounter length={field.value?.trim().length ?? 0} limit={CUSTOMER_NAME_MAX} />
                     <FormMessage />
@@ -1020,7 +1020,7 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
                         type="tel"
                         autoComplete="off"
                         placeholder={t('form.phonePlaceholder')}
-                        className="h-12 text-base"
+                        className="h-12 text-base md:text-base"
                         {...field}
                       />
                     </FormControl>
@@ -1089,7 +1089,7 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
                         {t('form.floor')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
                       </FormLabel>
                       <FormControl>
-                        <Input autoComplete="off" placeholder={t('form.floorPlaceholder')} className="h-12 text-base" {...field} />
+                        <Input autoComplete="off" placeholder={t('form.floorPlaceholder')} className="h-12 text-base md:text-base" {...field} />
                       </FormControl>
                       <LimitCounter length={field.value?.length ?? 0} limit={FLOOR_MAX} />
                       <FormMessage />
@@ -1105,7 +1105,7 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
                         {t('form.doorbell')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
                       </FormLabel>
                       <FormControl>
-                        <Input autoComplete="off" placeholder={t('form.doorbellPlaceholder')} className="h-12 text-base" {...field} />
+                        <Input autoComplete="off" placeholder={t('form.doorbellPlaceholder')} className="h-12 text-base md:text-base" {...field} />
                       </FormControl>
                       <LimitCounter length={field.value?.length ?? 0} limit={DOORBELL_MAX} />
                       <FormMessage />
@@ -1239,7 +1239,7 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
                   <Input
                     inputMode="decimal"
                     autoComplete="off"
-                    className="h-12 pl-8 text-base"
+                    className="h-12 pl-8 text-base md:text-base"
                     {...field}
                   />
                 </FormControl>
@@ -1262,7 +1262,7 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
                 <Textarea
                   rows={3}
                   placeholder={t('form.riderNotePlaceholder')}
-                  className="resize-none text-base"
+                  className="resize-none text-base md:text-base"
                   {...field}
                 />
               </FormControl>

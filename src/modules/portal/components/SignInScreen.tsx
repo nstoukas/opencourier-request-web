@@ -164,7 +164,7 @@ export function SignInScreen({ onSignedIn, notice }: SignInScreenProps) {
                     required
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    className="h-12 text-base"
+                    className="h-12 text-base md:text-base"
                   />
                 </Field>
                 <Field>
@@ -176,7 +176,7 @@ export function SignInScreen({ onSignedIn, notice }: SignInScreenProps) {
                     required
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    className="h-12 text-base"
+                    className="h-12 text-base md:text-base"
                   />
                   {/* Row 153: the restaurant resets it itself, by an emailed code. */}
                   <FieldDescription>

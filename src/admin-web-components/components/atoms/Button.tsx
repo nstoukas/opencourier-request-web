@@ -5,26 +5,30 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '../../../ui-shared-utils';
 
 const buttonVariants = cva(
-  'inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50',
+  // Every button has a 1px edge, see through unless its variant colours it, so the focus edge moves nothing.
+  'inline-flex items-center justify-center rounded-md border border-transparent text-sm font-medium transition active:scale-[.98] focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50',
   {
     variants: {
       variant: {
         default: 'bg-primary text-primary-foreground hover:bg-primary/90',
-        destructive: 'bg-destructive text-destructive-foreground hover:bg-destructive/90',
-        outline: 'border border-input bg-background hover:bg-accent hover:text-accent-foreground',
+        destructive:
+          'bg-destructive text-destructive-foreground hover:bg-destructive/90',
+        // Its own edge colour: `input` is the darker field edge, which would make every outline button look like a field.
+        outline:
+          'border-border-strong bg-background text-foreground shadow-sm hover:bg-accent hover:text-accent-foreground',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
         ghost: 'hover:bg-accent hover:text-accent-foreground',
         link: 'text-primary underline-offset-4 hover:underline',
         blank: '',
         // OpenCourier additions: success moves a delivery forward; warning always takes ink text.
         success: 'bg-success text-success-foreground hover:bg-success/90',
-        warning: 'bg-warning text-warning-foreground border border-warning-foreground/15 hover:bg-warning/85',
+        warning: 'bg-warning text-warning-foreground border-warning-foreground/15 hover:bg-warning/85',
       },
       size: {
-        default: 'h-10 px-4 py-2',
-        sm: 'h-9 rounded-md px-3',
-        lg: 'h-11 rounded-md px-8',
-        icon: 'h-10 w-10',
+        default: 'h-9 px-4 py-2',
+        sm: 'h-8 px-3',
+        lg: 'h-10 px-6',
+        icon: 'h-9 w-9',
         // OpenCourier touch sizes: 48px for phones, 100px only for Accept and Decline on an offer.
         xl: "h-12 px-6 text-base font-semibold [&_svg:not([class*='size-'])]:size-5",
         offer: 'h-offer flex-1 rounded-xl px-6 text-base font-semibold',

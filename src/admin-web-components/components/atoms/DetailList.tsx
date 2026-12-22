@@ -22,8 +22,8 @@ function isEmpty(value: React.ReactNode) {
 }
 
 /**
- * Label and value pairs for the facts of one delivery (opencourier-design-system,
- * components/DetailList). Labels muted, values in ink, two columns with 11rem labels from
+ * Label and value pairs for the facts of one delivery (design-system-new,
+ * DetailList in components.css). Labels muted, values in ink, two columns with 11rem labels from
  * 480px wide and stacked below that. An empty value shows an em dash, never "N/A".
  */
 function DetailList({ items, className }: DetailListProps) {

@@ -11,14 +11,14 @@ import { Label } from './Label'
  * FieldError come with the order form rebuild (row 27), when something first needs them.
  */
 
-// A vertical stack of Fields, 24px apart.
+// A vertical stack of Fields, 28px apart.
 function FieldGroup({ className, ...props }: React.ComponentProps<'div'>) {
-  return <div data-slot="field-group" className={cn('flex w-full flex-col gap-6', className)} {...props} />
+  return <div data-slot="field-group" className={cn('flex w-full flex-col gap-7', className)} {...props} />
 }
 
 // `group/field` names this element as a Tailwind group, so a child can style itself from the
 // Field's state (for example `group-data-[disabled=true]/field:opacity-50` on the label).
-const fieldVariants = cva('group/field flex w-full gap-2', {
+const fieldVariants = cva('group/field flex w-full gap-3', {
   variants: {
     orientation: {
       vertical: 'flex-col',
