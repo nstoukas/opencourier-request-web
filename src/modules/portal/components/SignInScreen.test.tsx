@@ -148,14 +148,20 @@ describe('SignInScreen component', () => {
     expect(emailInput).toBeInTheDocument()
     expect(emailInput).toHaveAttribute('type', 'email')
     expect(emailInput).toHaveAttribute('autoComplete', 'username')
-    expect(emailInput).toHaveClass('h-12') // 48px touch target
+    expect(emailInput).toHaveClass('h-12', 'text-base', 'md:text-base', 'border-input') // 48px touch target, 16px at md+
+    expect(emailInput).not.toHaveClass('h-9')
+    expect(emailInput).not.toHaveClass('md:text-sm')
+    expect(emailInput).not.toHaveClass('border-border-strong')
 
     // Password field with forgot password button (Row 153)
     const passwordInput = screen.getByLabelText(/^Password/i)
     expect(passwordInput).toBeInTheDocument()
     expect(passwordInput).toHaveAttribute('type', 'password')
     expect(passwordInput).toHaveAttribute('autoComplete', 'current-password')
-    expect(passwordInput).toHaveClass('h-12') // 48px touch target
+    expect(passwordInput).toHaveClass('h-12', 'text-base', 'md:text-base', 'border-input') // 48px touch target, 16px at md+
+    expect(passwordInput).not.toHaveClass('h-9')
+    expect(passwordInput).not.toHaveClass('md:text-sm')
+    expect(passwordInput).not.toHaveClass('border-border-strong')
     expect(screen.getByRole('button', { name: 'Forgot your password?' })).toBeInTheDocument()
 
     // Full width Sign In submit button

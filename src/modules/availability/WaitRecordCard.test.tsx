@@ -59,10 +59,12 @@ describe('WaitRecordCard (spec 0030, AC-8)', () => {
     expect(btn30).toBeInTheDocument()
     expect(btn90).toBeInTheDocument()
 
-    // 30 days has default variant (bg-primary), others have outline variant (border-input)
+    // 30 days has default variant (bg-primary), others have outline variant (border-border-strong, never border-input)
     expect(btn30).toHaveClass('bg-primary')
-    expect(btn7).toHaveClass('border-input')
-    expect(btn90).toHaveClass('border-input')
+    expect(btn7).toHaveClass('border-border-strong')
+    expect(btn7).not.toHaveClass('border-input')
+    expect(btn90).toHaveClass('border-border-strong')
+    expect(btn90).not.toHaveClass('border-input')
   })
 
   it('clicking 7 days or 90 days switches the active period button and refetches query with that period', () => {
@@ -79,15 +81,19 @@ describe('WaitRecordCard (spec 0030, AC-8)', () => {
     fireEvent.click(screen.getByRole('button', { name: '7 days' }))
     expect(mockUseWaitRecordQuery).toHaveBeenCalledWith(7)
     expect(screen.getByRole('button', { name: '7 days' })).toHaveClass('bg-primary')
-    expect(screen.getByRole('button', { name: '30 days' })).toHaveClass('border-input')
-    expect(screen.getByRole('button', { name: '90 days' })).toHaveClass('border-input')
+    expect(screen.getByRole('button', { name: '30 days' })).toHaveClass('border-border-strong')
+    expect(screen.getByRole('button', { name: '30 days' })).not.toHaveClass('border-input')
+    expect(screen.getByRole('button', { name: '90 days' })).toHaveClass('border-border-strong')
+    expect(screen.getByRole('button', { name: '90 days' })).not.toHaveClass('border-input')
 
     // Click "90 days"
     fireEvent.click(screen.getByRole('button', { name: '90 days' }))
     expect(mockUseWaitRecordQuery).toHaveBeenCalledWith(90)
     expect(screen.getByRole('button', { name: '90 days' })).toHaveClass('bg-primary')
-    expect(screen.getByRole('button', { name: '7 days' })).toHaveClass('border-input')
-    expect(screen.getByRole('button', { name: '30 days' })).toHaveClass('border-input')
+    expect(screen.getByRole('button', { name: '7 days' })).toHaveClass('border-border-strong')
+    expect(screen.getByRole('button', { name: '7 days' })).not.toHaveClass('border-input')
+    expect(screen.getByRole('button', { name: '30 days' })).toHaveClass('border-border-strong')
+    expect(screen.getByRole('button', { name: '30 days' })).not.toHaveClass('border-input')
   })
 
   it('shows figures only while the answer days equals the chosen period (hides figures when data.days !== days)', () => {

@@ -10,7 +10,7 @@ import {
 import { Input } from './Input'
 
 describe('Field atoms (new-york-v4 labelled control)', () => {
-  it('renders FieldGroup with slot attribute and vertical spacing gap-6', () => {
+  it('renders FieldGroup with slot attribute and vertical spacing gap-7', () => {
     render(
       <FieldGroup data-testid="field-group" className="custom-group">
         <div>Child field</div>
@@ -19,7 +19,7 @@ describe('Field atoms (new-york-v4 labelled control)', () => {
 
     const group = screen.getByTestId('field-group')
     expect(group).toHaveAttribute('data-slot', 'field-group')
-    expect(group).toHaveClass('flex', 'w-full', 'flex-col', 'gap-6', 'custom-group')
+    expect(group).toHaveClass('flex', 'w-full', 'flex-col', 'gap-7', 'custom-group')
   })
 
   it('renders Field with role="group", data-slot="field", and vertical orientation by default', () => {
@@ -34,7 +34,7 @@ describe('Field atoms (new-york-v4 labelled control)', () => {
     expect(field).toHaveAttribute('role', 'group')
     expect(field).toHaveAttribute('data-slot', 'field')
     expect(field).toHaveAttribute('data-orientation', 'vertical')
-    expect(field).toHaveClass('group/field', 'flex', 'w-full', 'gap-2', 'flex-col')
+    expect(field).toHaveClass('group/field', 'flex', 'w-full', 'gap-3', 'flex-col')
   })
 
   it('renders Field with horizontal orientation when specified', () => {
