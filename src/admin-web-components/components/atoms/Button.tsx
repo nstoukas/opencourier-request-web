@@ -25,9 +25,10 @@ const buttonVariants = cva(
         warning: 'bg-warning text-warning-foreground border-warning-foreground/15 hover:bg-warning/85',
       },
       size: {
-        default: 'h-9 px-4 py-2',
-        sm: 'h-8 px-3',
-        lg: 'h-10 px-6',
+        // A smallest height, not a fixed one: a long Greek label takes two lines on a phone, and the button grows with it.
+        default: 'min-h-9 px-4 py-1.5',
+        sm: 'min-h-8 px-3 py-1',
+        lg: 'min-h-10 px-6 py-2',
         icon: 'h-9 w-9',
         // OpenCourier touch sizes: 48px for phones, 100px only for Accept and Decline on an offer.
         xl: "h-12 px-6 text-base font-semibold [&_svg:not([class*='size-'])]:size-5",
