@@ -9,7 +9,7 @@ import { usePartnerSession } from '../../../hooks/usePartnerSession'
 
 // Row 250, the header: every link and button is 44 px high (the touch size docs/PRODUCT.md asks for; the icon buttons
 // and ΕΛ/EN 44 px wide too), and the links' row, whose scrollbar is hidden, fades out on the side that has more.
-// JSDOM lays nothing out: sizes are pinned by class (tailwind-merge drops the Button's own h-9), and the fade by
+// JSDOM lays nothing out: sizes are pinned by class (each Button sets h-11 as its only fixed height), and the fade by
 // faking the row's widths and scroll position. The real proof stays the browser measurement in the walkthrough.
 
 const mockRouter = { pathname: '/manual-request', push: jest.fn(), replace: jest.fn() }
@@ -81,13 +81,16 @@ beforeEach(() => {
 describe.each<Language>(['en', 'el'])('header touch targets are 44 px in %s (row 250)', (language) => {
   const words = WORDS[language]
 
+  // Returns any fixed Tailwind height classes (such as h-11, h-9) on an element.
+  const fixedHeights = (el: HTMLElement) => el.className.split(/\s+/).filter((cls) => /^h-/.test(cls))
+
   it('makes the three page links 44 px high', async () => {
     await renderSignedIn(language)
     const nav = screen.getByRole('navigation', { name: words.nav })
     for (const name of words.links) {
       const link = within(nav).getByRole('link', { name })
       expect(link).toHaveClass('h-11')
-      expect(link).not.toHaveClass('h-9')
+      expect(fixedHeights(link)).toEqual(['h-11'])
     }
   })
 
@@ -95,7 +98,7 @@ describe.each<Language>(['en', 'el'])('header touch targets are 44 px in %s (row
     await renderSignedIn(language)
     for (const button of [screen.getByRole('button', { name: words.chat }), screen.getByRole('button', { name: words.signOut })]) {
       expect(button).toHaveClass('h-11', 'min-w-11')
-      expect(button).not.toHaveClass('h-9')
+      expect(fixedHeights(button)).toEqual(['h-11'])
     }
   })
 

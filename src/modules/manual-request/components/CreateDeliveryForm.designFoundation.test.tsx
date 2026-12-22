@@ -87,8 +87,10 @@ function expectOrderFormInput48(input: HTMLElement) {
 }
 
 function expectOutlineButton48(button: HTMLElement) {
+  // 48px outline buttons set h-12 as their only fixed height class (no smaller h-* left behind).
+  const fixedHeights = button.className.split(/\s+/).filter((cls) => /^h-/.test(cls))
+  expect(fixedHeights).toEqual(['h-12'])
   expect(button).toHaveClass('h-12', 'border-border-strong')
-  expect(button).not.toHaveClass('h-9')
   expect(button).not.toHaveClass('border-input')
 }
 
