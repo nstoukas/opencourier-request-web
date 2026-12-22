@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+Scope row 325 (My Orders shows who each order is for) was built on the branch `feat/list-shows-customer` in the backend and here on 22 December. Each order in the list now shows its customer's name and address, in the same words as the order's own page (`48c7f79`). Most orders are stored with an empty address line, so both pages now build it from its parts with one shared function; the house number is never dropped. An order whose customer was erased says so instead, and a long name wraps, so the page has no sideways scroll at 360 px. Reviewed by Fable; tests written by agy; seen in a browser in Greek and English. The six webhook sentences of row 291, which this app had missed, are copied too, so the test that compares the words with the backend's passes again.
+
 Scope row 297 (someone who comes back after an erase gets a new login email) was built on the branch `fix/login-email-on-return` in the backend and the admin site on 19 December. The server's new refusal, `RESTAURANT_NEEDS_EMAIL`, is copied here in English and Greek, so the test that compares the copies still passes. Restaurants never meet it.
 
 Scope row 296 (an erase holds its request, and a person who comes back is handled) was built on the branch `fix/erase-holds-its-request` in the backend and the admin site on 19 December. The server's new refusal, `RESTAURANT_ERASED`, is copied here in English and Greek, so the test that compares the copies still passes. Restaurants never meet it.
