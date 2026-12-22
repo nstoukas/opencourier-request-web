@@ -445,7 +445,21 @@ describe.each<[string, Partial<PartnerDeliveryDto>]>([
 
   it('My Orders still shows a dash for a held customer with no address', () => {
     const order = heldOrder(field)
-    showMyOrders([withoutTown({ ...order, dropoff: { ...order.dropoff!, formattedAddress: null } })])
+    // Clear every address part (row 325 builds the address from parts when formattedAddress is empty).
+    showMyOrders([
+      withoutTown({
+        ...order,
+        dropoff: {
+          ...order.dropoff!,
+          formattedAddress: null,
+          addressLine1: null,
+          street: null,
+          houseNumber: null,
+          zipCode: null,
+          state: null,
+        },
+      }),
+    ])
 
     expect(screen.getByText('Dropoff').parentElement?.lastElementChild?.textContent).toBe('—')
   })
