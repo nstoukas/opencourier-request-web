@@ -276,6 +276,12 @@ export const serverEn = {
       DATA_REQUEST_RESTAURANT_OPEN: 'This restaurant is still active. Disable it first.',
       DATA_REQUEST_OUTCOME: 'Choose how the request ended, and a reason only when it was refused.',
       DATA_REQUEST_STILL_WAITING: 'Something still waits to be erased. Close the request as partly done.',
+      WEBHOOK_ADDRESS_INVALID: 'The webhook address must be a whole web address (http:// or https://), at most 255 characters, with no user name or password.',
+      WEBHOOK_ADDRESS_NOT_HTTPS: 'On this instance a webhook address must start with https://.',
+      WEBHOOK_ADDRESS_MISSING: 'Give this restaurant a webhook address first.',
+      WEBHOOK_SIGNING_UNAVAILABLE: "Messages can't be signed: the server's WEBHOOK_SECRET_KEY is missing or wrong.",
+      WEBHOOK_MESSAGE_NOT_FOUND: 'This message does not exist.',
+      WEBHOOK_MESSAGE_NOT_GIVEN_UP: 'Only a message that was given up can be sent again.',
       // Spec 0078 (AC-22, AC-23): the privacy notices and the co-op's details they print.
       NOTICE_CHANGED: 'Someone else changed or approved this notice meanwhile. Open it again to see the latest text.',
       NOTICE_GREEK_BLANK: 'The Greek text is empty. Write both before approving.',
