@@ -15,14 +15,14 @@ import { orderCodeOf } from '../../utils/orderCode'
 const ENDED = new Set(['DROPPED_OFF', 'CANCELED', 'FAILED'])
 
 // Who the order is for and where, the same on every leg. Spec 0078 (AC-5): each leg is erased on its own night, so one
-// erased leg is enough to say so. The list's answer carries no drop off today, so it is said even without one.
+// erased leg is enough to say so. A server from before row 325 sends no drop off, so it is said even without one.
 function LegsCustomer({ legs }: { legs: PartnerDeliveryDto[] }) {
   const { t } = useTranslation()
   const leg = legs.find((each) => each.customerErasedAt) ?? legs[0]
   if (!leg.dropoff && !leg.customerErasedAt) return null
   const place = placeLine(leg)
   return (
-    <p className="text-sm">
+    <p className="break-words text-sm">
       {customerLine(leg, t)}
       {place ? (
         <>

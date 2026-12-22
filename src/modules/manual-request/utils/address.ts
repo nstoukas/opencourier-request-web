@@ -2,6 +2,8 @@
 // streets), and keep the result list short. Pure functions, so each rule is tested on its own. They read only fields any
 // geocoder gives (street, number, town, postcode, a display line), whichever service row 240 chooses.
 
+import type { PartnerDeliveryDropoffDto, PartnerDeliveryPickupDto } from '../types'
+
 // The translation key of the line by the map after a pick or a "Show on map" that kept a typed number (AC-2).
 export const NUMBER_NOT_ON_MAP = 'pin.numberNotOnMap'
 
@@ -66,6 +68,23 @@ export function streetAndNumber(street: string, number: string | null): string {
   const name = street.trim()
   const houseNumber = (number ?? '').trim()
   return [name, houseNumber].filter(Boolean).join(' ')
+}
+
+// A stored address in one line, on the order's page and in My Orders (row 325); a dash when nothing was stored.
+export function formatLocationAddress(loc: PartnerDeliveryPickupDto | PartnerDeliveryDropoffDto | null | undefined): string {
+  if (!loc) return '—'
+  const trimmed = loc.formattedAddress?.trim()
+  if (trimmed) return trimmed
+  // Greek order, as the order form builds a typed address (row 47, decision 47.8): the street then its
+  // number, the postcode before the town, a region if any, and the country only when it is not Greece.
+  const streetLine =
+    loc.addressLine1?.trim() ||
+    // The street and its number, the number never dropped (operator ruling run9.61).
+    streetAndNumber(loc.street ?? '', loc.houseNumber ?? null)
+  const postcodeTown = [loc.zipCode, loc.city].filter(Boolean).join(' ')
+  const country = loc.countryCode && loc.countryCode.toUpperCase() !== 'GR' ? loc.countryCode : null
+  const parts = [streetLine || null, postcodeTown || null, loc.state || null, country].filter(Boolean)
+  return parts.length ? parts.join(', ') : '—'
 }
 
 // The town of a result, as the pick has always chosen it.

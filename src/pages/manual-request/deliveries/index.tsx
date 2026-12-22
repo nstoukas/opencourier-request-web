@@ -177,10 +177,10 @@ export default function DeliveriesPage() {
                           </p>
                         </div>
                       ) : null}
-                      {/* The list's answer carries no drop off today, so an erased order says so even without one
-                          (spec 0078, AC-5). */}
+                      {/* An erased order says so even without a drop off, which a server from before row 325 doesn't send
+                          (spec 0078, AC-5). `min-w-0` lets the column be narrower than a long name, `break-words` breaks it. */}
                       {delivery.dropoff || delivery.customerErasedAt ? (
-                        <div>
+                        <div className="min-w-0 break-words">
                           <p className="font-medium text-xs text-muted-foreground uppercase tracking-wide mb-0.5">{t('orderPage.dropoff')}</p>
                           <p>{customerLine(delivery, t)}</p>
                           {placeLine(delivery) ? <p className="text-muted-foreground">{placeLine(delivery)}</p> : null}

@@ -4,7 +4,7 @@ import { RiderComplaintSection } from '../../../modules/complaints/RiderComplain
 import { useCallback, useState } from 'react'
 import { OrderLegsSection } from '../../../modules/legs/OrderLegsSection'
 import { legLabel } from '../../../modules/manual-request/utils/legs'
-import { streetAndNumber } from '../../../modules/manual-request/utils/address'
+import { formatLocationAddress } from '../../../modules/manual-request/utils/address'
 import { splitChargeNote, splitOutcomeLine } from '../../../modules/legs/splitOutcome'
 import Head from 'next/head'
 import { useTranslation } from 'react-i18next'
@@ -26,8 +26,6 @@ import {
 import type {
   ManualRequestDeliveryDto,
   PartnerDeliveryDto,
-  PartnerDeliveryDropoffDto,
-  PartnerDeliveryPickupDto,
 } from '../../../modules/manual-request/types'
 import { getManualRequestApiMode } from '../../../utils/manualRequestAuth'
 import { CustomerSaveNotice } from '../../../modules/saved-customers/components/CustomerSaveNotice'
@@ -54,22 +52,6 @@ import {
 } from '../../../modules/manual-request/utils/orderTimes'
 
 const TERMINAL_STATUSES = new Set(['DROPPED_OFF', 'CANCELED', 'FAILED'])
-
-function formatLocationAddress(loc: PartnerDeliveryPickupDto | PartnerDeliveryDropoffDto | null | undefined): string {
-  if (!loc) return '—'
-  const trimmed = loc.formattedAddress?.trim()
-  if (trimmed) return trimmed
-  // Greek order, as the order form builds a typed address (row 47, decision 47.8): the street then its
-  // number, the postcode before the town, a region if any, and the country only when it is not Greece.
-  const streetLine =
-    loc.addressLine1?.trim() ||
-    // The street and its number, the number never dropped (operator ruling run9.61).
-    streetAndNumber(loc.street ?? '', loc.houseNumber ?? null)
-  const postcodeTown = [loc.zipCode, loc.city].filter(Boolean).join(' ')
-  const country = loc.countryCode && loc.countryCode.toUpperCase() !== 'GR' ? loc.countryCode : null
-  const parts = [streetLine || null, postcodeTown || null, loc.state || null, country].filter(Boolean)
-  return parts.length ? parts.join(', ') : '—'
-}
 
 function courierLabel(d: PartnerDeliveryDto, t: TFunction): string {
   const c = d.courier
