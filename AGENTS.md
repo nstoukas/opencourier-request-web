@@ -32,6 +32,8 @@ strings and attributes such as `placeholder` or `aria-label` (`jsx-only` flags a
 
 ## Gotchas
 
+- The look comes from the workspace's `design-system-new/` (spec 0082): `src/admin-web-components/styles/theme.css` and
+  `src/tailwind-config/opencourier-theme.ts` are generated copies, never edited here. `opencourier-design-system/` is the old one.
 - The browser never holds a credential. Never add an API key path, not even as a fallback.
 - Money goes to the backend in whole cents: `orderTotalValue` 1250 is 12,50 € (decision 27.5; the column is
   an `Int`, and `formatMoney` divides by 100). Never send a euro decimal.
