@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { Alert, AlertDescription, Button, Spinner, StatusBadge } from '../../admin-web-components'
+import { Alert, AlertDescription, Button, Spinner } from '../../admin-web-components'
 import { createDelivery, fetchOrderLegs, requestQuote } from '../../api/manualRequestApi'
 import { ChoicePills, ChoicePillOption } from '../manual-request/components/ChoicePills'
 import {
@@ -18,6 +18,7 @@ import { usePolledFetch } from '../../hooks/usePolledFetch'
 import { CancelOrderLegsDialog } from './CancelOrderLegsDialog'
 import { orderCodeOf } from '../../utils/orderCode'
 import { CancelOutcome } from '../cancel/CancelOutcome'
+import { OrderStatusBadge } from '../orders/OrderStatusBadge'
 import { useFocusAfterAction } from '../orders/useFocusAfterAction'
 import { riderLine } from '../manual-request/utils/riderLine'
 
@@ -113,7 +114,7 @@ export function OrderLegsSection({ deliveryId, version, onChanged, onLegs }: Pro
               <span className="block">{riderLine(leg, t)}</span>
             </div>
             <div className="flex flex-wrap items-center gap-x-3">
-              <StatusBadge status={leg.status} />
+              <OrderStatusBadge order={leg} />
               {leg.id === deliveryId ? (
                 <span className="inline-flex min-h-12 items-center text-muted-foreground">{t('orderLegs.thisPage')}</span>
               ) : (

@@ -15,12 +15,11 @@ const PICKED_UP_STATUSES: string[] = ['PICKED_UP', 'ON_THE_WAY', 'COURIER_ARRIVE
 // An order that is over: nothing is on its way any more, so there is no estimate to show.
 const ENDED_STATUSES: string[] = ['DROPPED_OFF', 'CANCELED', 'FAILED']
 
-// Did the rider pick the food up? Only "yes" can be proved here: by the status, or for a cancelled order by
-// the status it was cancelled from. A status before pickup proves nothing, because an admin's reassign after
-// pickup sends the order back to looking for a rider while `pickupReadyAt` already holds the first pickup
-// moment (adminweb reads the order's events for that; the restaurant's answer has none). So false means
-// "not proved", never "not picked up".
-export function pickupProven(status: string, cancelledFromStatus?: string | null): boolean {
+// Did a rider pick the food up? The server says so in `foodLeftShop` (row 348), which also holds for an order an admin
+// gave to another rider after its pickup. An older server sends no such field; then only "yes" can be proved, by the
+// status, or for a cancelled order by the status it was cancelled from, and false means "not proved".
+export function pickupProven(status: string, cancelledFromStatus?: string | null, foodLeftShop?: boolean): boolean {
+  if (foodLeftShop) return true
   if (status === 'DROPPED_OFF' || PICKED_UP_STATUSES.includes(status)) return true
   return status === 'CANCELED' && !!cancelledFromStatus && PICKED_UP_STATUSES.includes(cancelledFromStatus)
 }

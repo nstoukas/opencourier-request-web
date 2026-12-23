@@ -36,7 +36,13 @@ export function OrderActions({ order, otherLegs, legsLoaded, onChanged, onEdit, 
       {legsLoaded ? (
         <ReadyControls
           deliveryId={order.id}
-          order={{ status: order.status, readyAt: order.readyAt, foodReadyAt: order.foodReadyAt, createdAt: order.createdAt }}
+          order={{
+            status: order.status,
+            readyAt: order.readyAt,
+            foodReadyAt: order.foodReadyAt,
+            createdAt: order.createdAt,
+            foodLeftShop: order.foodLeftShop,
+          }}
           onChanged={() => {
             focus.onActed()
             onChanged()

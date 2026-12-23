@@ -26,6 +26,8 @@ export type ReadyFields = {
   // When the order was placed (row 248). Optional (`?`) so a caller that has none still works: then no delay
   // is hidden, and the server's refusal says why as before.
   createdAt?: string | null
+  // Row 348: the food was picked up, even if the order looks for another rider now. Absent from an older server.
+  foodLeftShop?: boolean
 }
 
 // 'actions': show the ready time and the four buttons; 'ready': "Food ready at …", no buttons;
@@ -34,7 +36,7 @@ export function readyView(order: ReadyFields): 'actions' | 'ready' | 'none' {
   if (order.foodReadyAt) return 'ready'
   // An order made before ready times existed has none to move (spec 0023, AC-7's rule on the phone).
   if (!order.readyAt) return 'none'
-  if (!READY_ACTION_STATUSES.includes(order.status)) return 'none'
+  if (order.foodLeftShop || !READY_ACTION_STATUSES.includes(order.status)) return 'none'
   return 'actions'
 }
 

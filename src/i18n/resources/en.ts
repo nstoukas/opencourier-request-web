@@ -297,6 +297,8 @@ export const en = {
     DROPPED_OFF: 'Delivered',
     CANCELED: 'Cancelled',
     FAILED: 'Not delivered',
+    // Row 348: another rider takes over an order whose food already left the shop. Not a backend status.
+    changingRider: 'Changing rider',
     ONLINE: 'Online',
     LAST_CALL: 'Last Call',
     OFFLINE: 'Offline',
@@ -371,6 +373,8 @@ export const en = {
     stateNow: 'now',
     stateFailed: 'failed',
     nextLooking: 'We are looking for a rider.',
+    nextLookingAgain: 'We are looking for another rider. The order has already left your shop.',
+    nextTakingOver: 'Another rider is taking over. The order has already left your shop.',
     nextComing: 'The rider is on the way to you. Have the order ready.',
     nextAtShop: 'The rider is at your shop. Hand over the bag with code #{{code}}.',
     nextOnTheWay: 'The order is on its way to the customer.',
