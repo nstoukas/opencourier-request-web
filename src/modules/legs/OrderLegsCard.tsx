@@ -1,12 +1,13 @@
 import React from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
-import { Button, Card, StatusBadge } from '../../admin-web-components'
+import { Button, Card } from '../../admin-web-components'
 import { HistoryItem, absentLegNumbers, legLabel, legsToCancel } from '../manual-request/utils/legs'
 import type { PartnerDeliveryDto } from '../manual-request/types'
 import { customerLine, placeLine } from '../manual-request/utils/customerErased'
 import { useFormat } from '../../i18n/useFormat'
 import { ReadyControls } from '../ready/ReadyControls'
+import { OrderStatusBadge } from '../orders/OrderStatusBadge'
 import { CancelOutcome } from '../cancel/CancelOutcome'
 import { LEFT_UNSPLIT_TEXT, SPLIT_CHARGE_NOTE, splitOutcomeLine } from './splitOutcome'
 import { orderCodeOf } from '../../utils/orderCode'
@@ -49,6 +50,9 @@ export function OrderLegsCard({
   const format = useFormat()
   const first = order.legs[0]
   const open = order.legs.filter((leg) => !ENDED.has(leg.status))
+  // Row 348: the ready buttons are for the boxes still in the shop. With none left there, the line only says when it was ready.
+  const inShop = open.filter((leg) => !leg.foodLeftShop)
+  const readyLegs = inShop.length > 0 ? inShop : open
   const toCancel = legsToCancel(order.legs)
   const total = order.legs.reduce((sum, leg) => sum + (leg.totalCost ?? 0), 0)
   const missing = absentLegNumbers(order.legCount, order.legs)
@@ -84,7 +88,7 @@ export function OrderLegsCard({
               <span className="text-sm text-muted-foreground">{legLabel(leg.legNumber ?? 0, order.legCount, t)}</span>
             </div>
             <div className="flex flex-wrap items-center gap-x-3">
-              <StatusBadge status={leg.status} />
+              <OrderStatusBadge order={leg} />
               <Link href={`/manual-request/${leg.id}/status`} className="inline-flex min-h-12 items-center underline">
                 {t('orders.view')}
                 <span className="sr-only"> #{orderCodeOf(leg.id)}</span>
@@ -140,15 +144,16 @@ export function OrderLegsCard({
 
       {missing.length === 0 && open.length > 0 ? (
         <ReadyControls
-          deliveryId={open[0].id}
+          deliveryId={readyLegs[0].id}
           order={{
-            status: open[0].status,
-            readyAt: open[0].readyAt,
-            foodReadyAt: open[0].foodReadyAt,
-            createdAt: open[0].createdAt,
+            status: readyLegs[0].status,
+            readyAt: readyLegs[0].readyAt,
+            foodReadyAt: readyLegs[0].foodReadyAt,
+            createdAt: readyLegs[0].createdAt,
+            foodLeftShop: readyLegs[0].foodLeftShop,
           }}
           onChanged={onChanged}
-          otherLegs={open.slice(1).map((leg) => ({
+          otherLegs={readyLegs.slice(1).map((leg) => ({
             id: leg.id,
             readyAt: leg.readyAt,
             legLabel: legLabel(leg.legNumber ?? 0, order.legCount, t),

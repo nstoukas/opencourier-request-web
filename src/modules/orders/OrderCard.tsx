@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
-import { Button, Card, StatusBadge } from '../../admin-web-components'
+import { Button, Card } from '../../admin-web-components'
 import { useFormat } from '../../i18n/useFormat'
 import { orderCodeOf } from '../../utils/orderCode'
 import { CancelOutcome } from '../cancel/CancelOutcome'
@@ -10,6 +10,7 @@ import { customerLine, placeLine } from '../manual-request/utils/customerErased'
 import { estimateShown } from '../manual-request/utils/orderTimes'
 import { restaurantReferenceOf } from '../manual-request/utils/orderWords'
 import { ReadyControls } from '../ready/ReadyControls'
+import { OrderStatusBadge } from './OrderStatusBadge'
 
 interface OrderCardProps {
   delivery: PartnerDeliveryDto
@@ -49,7 +50,7 @@ export function OrderCard({ delivery, editLoading, editError, onEdit, onCancel, 
             #{code}
           </span>
         </h2>
-        <StatusBadge status={delivery.status} />
+        <OrderStatusBadge order={delivery} />
       </div>
 
       {/* An erased order says so even without a drop off, which a server from before row 325 doesn't send (spec 0078). */}
@@ -91,6 +92,7 @@ export function OrderCard({ delivery, editLoading, editError, onEdit, onCancel, 
           readyAt: delivery.readyAt,
           foodReadyAt: delivery.foodReadyAt,
           createdAt: delivery.createdAt,
+          foodLeftShop: delivery.foodLeftShop,
         }}
         onChanged={onChanged}
       />

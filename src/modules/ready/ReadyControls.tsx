@@ -93,7 +93,8 @@ export function ReadyControls({ deliveryId, order, onChanged, otherLegs = [] }: 
     setSending(false)
   }
 
-  const view = readyView(shown)
+  // From the page's copy: a ready tap never changes it.
+  const view = readyView({ ...shown, foodLeftShop: order.foodLeftShop })
   // Row 248 (F14): only the delays the backend would still take, by its rule and on its clock. The placed time
   // comes from the page's copy: it never changes, and a tap's answer is not needed for it.
   const timing: ReadyFields = { ...shown, createdAt: order.createdAt }

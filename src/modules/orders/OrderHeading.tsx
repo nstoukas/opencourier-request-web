@@ -1,8 +1,8 @@
 import { useTranslation } from 'react-i18next'
-import { StatusBadge } from '../../admin-web-components'
 import { orderCodeOf } from '../../utils/orderCode'
 import { legLabel } from '../manual-request/utils/legs'
 import type { PartnerDeliveryDto } from '../manual-request/types'
+import { OrderStatusBadge } from './OrderStatusBadge'
 
 /**
  * The page's h1 (spec 0096, AC-11): "Order #CODE", the code large enough to match the bag at a glance (spec 0021, AC-10).
@@ -22,7 +22,7 @@ export function OrderHeading({ deliveryId, order }: { deliveryId: string; order:
             </span>
           ) : null}
         </h1>
-        {order ? <StatusBadge status={order.status} /> : null}
+        {order ? <OrderStatusBadge order={order} /> : null}
       </div>
       {/* Spec 0046 (AC-6): which leg this is. */}
       {order?.legNumber && order.legCount ? (

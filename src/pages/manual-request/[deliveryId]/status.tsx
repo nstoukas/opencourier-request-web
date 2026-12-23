@@ -134,7 +134,7 @@ function OrderPage({ deliveryId, customerSave }: OrderPageProps) {
                 <OrderNextStep order={data} />
                 <OrderActions
                   order={data}
-                  otherLegs={otherLegs.filter((leg) => estimateShown(leg.status))}
+                  otherLegs={otherLegs.filter((leg) => estimateShown(leg.status) && !leg.foodLeftShop)}
                   legsLoaded={!isLeg || legsLoadedFor === deliveryId}
                   onChanged={readAgain}
                   onEdit={() => setEditing(data)}

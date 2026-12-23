@@ -17,7 +17,7 @@ interface OrderStep {
 // `Pick` takes only the fields these functions read.
 type StepFields = Pick<
   PartnerDeliveryDto,
-  'status' | 'cancelledFromStatus' | 'cancelledAt' | 'createdAt' | 'pickupReadyAt' | 'dropoffReadyAt'
+  'status' | 'cancelledFromStatus' | 'cancelledAt' | 'createdAt' | 'pickupReadyAt' | 'dropoffReadyAt' | 'foodLeftShop'
 >
 
 // The six steps, each with the backend statuses that fold onto it.
@@ -29,7 +29,8 @@ const STEPS: { labelKey: string; statuses: string[]; timeOf?: (order: StepFields
     labelKey: 'orderSteps.pickedUp',
     statuses: ['PICKED_UP', 'ON_THE_WAY'],
     // Before the pickup this field is the ready time asked, so it is shown only once the pickup is proven.
-    timeOf: (order) => (pickupProven(order.status, order.cancelledFromStatus) ? order.pickupReadyAt ?? null : null),
+    timeOf: (order) =>
+      pickupProven(order.status, order.cancelledFromStatus, order.foodLeftShop) ? order.pickupReadyAt ?? null : null,
   },
   { labelKey: 'orderSteps.atDoor', statuses: ['COURIER_ARRIVED_AT_DROPOFF_LOCATION'] },
   {
@@ -40,17 +41,27 @@ const STEPS: { labelKey: string; statuses: string[]; timeOf?: (order: StepFields
 ]
 
 const AT_SHOP = 2
+const PICKED_UP = 3
 
 // Which step a status folds onto, or -1 for none (missing, or a status this page does not know yet).
 function stepIndexOf(status: string | null | undefined): number {
   return STEPS.findIndex((step) => step.statuses.includes(status ?? ''))
 }
 
+/**
+ * Row 348: an admin gave the order to another rider after its pickup. Its status goes back to looking for a rider, or a
+ * rider coming, but the food is not in the shop any more. `foodLeftShop` is absent from an older server.
+ */
+export function foodLeftEarlier(status: string, foodLeftShop?: boolean): boolean {
+  return Boolean(foodLeftShop) && isBeforePickup(status)
+}
+
 /** The order's steps, first to last. Empty for a status this page does not know: better no steps than wrong ones. */
 export function orderSteps(order: StepFields): OrderStep[] {
   if (order.status === 'CANCELED' || order.status === 'FAILED') {
     // With no status it was cancelled from, the answer does not say how far it went, so only the first step is claimed.
-    const reached = Math.max(stepIndexOf(order.cancelledFromStatus), 0)
+    // Food that left the shop got at least as far as Picked up, whatever the status said when it ended (row 348).
+    const reached = Math.max(stepIndexOf(order.cancelledFromStatus), order.foodLeftShop ? PICKED_UP : 0)
     const behind = STEPS.slice(0, reached + 1).map((step) => ({
       labelKey: step.labelKey,
       state: 'done' as const,
@@ -65,7 +76,8 @@ export function orderSteps(order: StepFields): OrderStep[] {
     return [...behind, end]
   }
 
-  const current = stepIndexOf(order.status)
+  // For the restaurant an order that changes rider after its pickup still stands at Picked up (row 348).
+  const current = foodLeftEarlier(order.status, order.foodLeftShop) ? PICKED_UP : stepIndexOf(order.status)
   if (current === -1) return []
   const delivered = order.status === 'DROPPED_OFF'
   return STEPS.map((step, index) => ({
@@ -88,7 +100,10 @@ const NEXT_SENTENCES: { statuses: string[]; labelKey: string }[] = [
 ]
 
 /** The translation key of the sentence, or null for a status this page does not know. */
-export function nextSentenceKey(status: string): string | null {
+export function nextSentenceKey(status: string, foodLeftShop?: boolean): string | null {
+  if (foodLeftEarlier(status, foodLeftShop)) {
+    return stepIndexOf(status) === 0 ? 'orderSteps.nextLookingAgain' : 'orderSteps.nextTakingOver'
+  }
   return NEXT_SENTENCES.find((next) => next.statuses.includes(status))?.labelKey ?? null
 }
 
