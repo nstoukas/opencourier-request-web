@@ -6,7 +6,7 @@ import { deliveredAt, pickupProven } from './orderTimes'
 // done: behind us. current: where the order is now. todo: still to come. failed: where it ended without a delivery.
 export type OrderStepState = 'done' | 'current' | 'todo' | 'failed'
 
-export interface OrderStep {
+interface OrderStep {
   // The translation key of the step's name.
   labelKey: string
   state: OrderStepState

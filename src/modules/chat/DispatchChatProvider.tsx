@@ -2,7 +2,7 @@ import { createContext, useMemo, useState, type ReactNode } from 'react'
 import { DispatchChatContext, type DispatchChat } from './dispatchChat'
 
 // One press of a button on a page that opens Message dispatch.
-export interface ChatRequest {
+interface ChatRequest {
   // The order the message is about, or null when the button names none.
   deliveryId: string | null
   // The button that was pressed, so the focus can go back to it.

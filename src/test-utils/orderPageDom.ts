@@ -1,7 +1,7 @@
 // How a test reads the order's page (spec 0096): the steps, and the closed More box's label and value lines.
 import { screen } from '@testing-library/react'
 
-export type ShownStep = {
+type ShownStep = {
   // done, current, todo or failed.
   state: string
   // The step's name with what a screen reader hears after it ("Picked up, done").

@@ -25,8 +25,8 @@ react-hook-form, zod. Dev server on port 3090, using the backend's `partner` API
 Yarn 1.22, **not Corepack**: run `node node_modules/.bin/next dev -p 3090` and
 `node node_modules/.bin/jest`. Lint: `npx yarn@1.22.22 lint` (or `node node_modules/.bin/eslint --ext .js,.ts,.jsx,.tsx src`;
 row 129): Next's `next/core-web-vitals` plus `i18next/no-literal-string`, so text written between JSX tags fails it and
-goes in `src/i18n/resources` (en.ts and el.ts) instead; tests are exempt. `--max-warnings 2` is the measured baseline
-(the 2 logo `<img>`, kept on purpose; row 133 fixed the `ReadyControls` hook warning): fixing one, lower the number in `package.json`. `next build` also runs this
+goes in `src/i18n/resources` (en.ts and el.ts) instead; tests are exempt. `--max-warnings 1` is the measured baseline
+(the co-op's sign, an `<img>` kept on purpose in `OpenCourierSign.tsx`): fixing it, lower the number in `package.json`. `next build` also runs this
 ESLint now, so a lint error fails the build. The rule runs in `jsx-text-only` mode: it misses text in `{"..."}`, ternary
 strings and attributes such as `placeholder` or `aria-label` (`jsx-only` flags about 180 non text strings), so check those by eye. Full list in the workspace rulebook.
 
@@ -67,6 +67,15 @@ strings and attributes such as `placeholder` or `aria-label` (`jsx-only` flags a
 - The order code (spec 0021) is `orderCodeOf` (`src/utils/orderCode.ts`): the last 6 characters of the delivery id, the
   same rule as adminweb's `shortId` and the courier app's `orderCodeOf`. Change all three together, or the rider's code
   stops matching the restaurant's.
+
+- Loading, empty, failed and not refreshed are the four parts of `src/modules/portal/components/PageState.tsx` (spec 0096). `PageStale` stays
+  mounted with `text={null}`: a screen reader hears only a change inside a box it already knew.
+- An order's steps and its "what happens next" sentence come only from `src/modules/manual-request/utils/orderSteps.ts`, the rider's line from
+  `riderLine.ts` beside it. A new backend status needs a step, a sentence and a badge word, or the page shows no steps.
+- The order's page is keyed by its delivery id, so no dialog or state of one leg survives into another. Keep the key.
+- A page opens Message Dispatch about an order with `useDispatchChat().open({ deliveryId })` (`src/modules/chat/dispatchChat.ts`). A draft keeps its order.
+- A dialog mounted only while open passes `useReturnFocus()` to `onCloseAutoFocus`; a button that goes with its own action uses `useFocusAfterAction`.
+- The postal code has no box (spec 0096, AC-26): it comes from the address search, and a retyped street or town clears it.
 
 - `usePolledFetch` resets its answer only when `load` or `enabled` change; a new `intervalMs` keeps the data on screen and only changes the period (Message Dispatch, spec 0034, polls every 5 s open and 30 s closed). Message Dispatch's seen mark is one localStorage key per signed in email (`chatSeenKey`).
 
