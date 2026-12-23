@@ -15,6 +15,7 @@ import { EditDeliveryDialog } from '../../../modules/edit/EditDeliveryDialog'
 import { OrderLegsCard } from '../../../modules/legs/OrderLegsCard'
 import { groupHistory } from '../../../modules/manual-request/utils/legs'
 import { OrderCard } from '../../../modules/orders/OrderCard'
+import { useFocusAfterAction } from '../../../modules/orders/useFocusAfterAction'
 import { PageFailed, PageLoading, PageMessage, PageStale } from '../../../modules/portal/components/PageState'
 import { PageHeader } from '../../../modules/portal/components/PortalFrame'
 
@@ -32,6 +33,7 @@ export default function DeliveriesPage() {
     page,
     perPage: PER_PAGE,
   })
+  const focus = useFocusAfterAction(data)
 
   // The delivery whose cancel dialog is open (spec 0015: it asks first, and who wanted it).
   const [cancelingId, setCancelingId] = useState<string | null>(null)
@@ -59,11 +61,17 @@ export default function DeliveriesPage() {
   const list = () => {
     if (error && !data) {
       return (
-        <PageFailed
-          title={t('orders.loadFailed')}
-          line={serverMessage(error as any, i18n) ?? t('common.checkConnection')}
-          onRetry={() => void refetch()}
-        />
+        // Try again goes once the orders are here, and the focus with it: then it moves to the page's heading.
+        <div onClickCapture={focus.onClickCapture}>
+          <PageFailed
+            title={t('orders.loadFailed')}
+            line={serverMessage(error as any, i18n) ?? t('common.checkConnection')}
+            onRetry={() => {
+              focus.onActed()
+              void refetch()
+            }}
+          />
+        </div>
       )
     }
     if (isLoading && !data) return <PageLoading blocks={6} className={CARD_GRID} />
@@ -115,7 +123,7 @@ export default function DeliveriesPage() {
         />
 
         {/* A poll that fails keeps the list on screen and says so; only a first load that fails shows the error alone. */}
-        {error && data ? <PageStale text={t('orders.refreshFailed')} /> : null}
+        <PageStale text={error && data ? t('orders.refreshFailed') : null} />
 
         {list()}
 

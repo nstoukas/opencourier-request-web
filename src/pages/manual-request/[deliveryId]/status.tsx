@@ -112,9 +112,13 @@ function OrderPage({ deliveryId, customerSave }: OrderPageProps) {
         {/* After an order whose customer could not be saved (spec 0005). */}
         <CustomerSaveNotice code={customerSave} />
         {/* An ended order is no longer read every 30 s, so there the box does not promise another try. */}
-        {error && data ? (
-          <PageStale text={t(estimateShown(data.status) ? 'orderPage.refreshFailed' : 'orderPage.refreshFailedEnded')} />
-        ) : null}
+        <PageStale
+          text={
+            error && data
+              ? t(estimateShown(data.status) ? 'orderPage.refreshFailed' : 'orderPage.refreshFailedEnded')
+              : null
+          }
+        />
 
         {/* Two columns from 1024 px. The second row takes what is left of the height (1fr), so a tall right column never
             opens a gap on the left. On a phone the three boxes stand in this order: the steps right after the buttons. */}

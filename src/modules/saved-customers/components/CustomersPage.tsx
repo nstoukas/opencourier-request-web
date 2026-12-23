@@ -147,6 +147,12 @@ export function CustomersPage() {
     setEditing(null)
   }
 
+  const readAgain = () => {
+    setReloadCount((count) => count + 1)
+    // Try again goes away while it has the focus: move the focus to the list, never lose it.
+    listRef.current?.focus()
+  }
+
   const isSearching = search !== ''
 
   return (
@@ -177,7 +183,11 @@ export function CustomersPage() {
         />
       </div>
 
-      {list.status === 'ready' && list.stale ? <PageStale text={t('customers.refreshFailed')} /> : null}
+      <PageStale
+        text={list.status === 'ready' && list.stale ? t('customers.refreshFailed') : null}
+        // This page does not read again by itself.
+        onRetry={readAgain}
+      />
 
       {/* tabIndex -1: focus can be moved here after a delete, without adding a tab stop. */}
       <div ref={listRef} tabIndex={-1} className="outline-none" aria-busy={list.status === 'loading'}>
@@ -187,11 +197,7 @@ export function CustomersPage() {
           <PageFailed
             title={t('customers.loadFailed')}
             line={serverMessage(list.error, i18n) ?? t('common.checkConnection')}
-            onRetry={() => {
-              setReloadCount((count) => count + 1)
-              // Try again goes away while it has the focus: move the focus to the list, never lose it.
-              listRef.current?.focus()
-            }}
+            onRetry={readAgain}
           />
         ) : list.items.length === 0 ? (
           isSearching ? (

@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { PartnerDeliveryDto } from '../manual-request/types'
-import { estimateShown } from '../manual-request/utils/orderTimes'
+import { riderLine } from '../manual-request/utils/riderLine'
 import { OrderSection } from './OrderSection'
 import { PhoneLink } from './PhoneLink'
 
@@ -8,19 +8,15 @@ import { PhoneLink } from './PhoneLink'
 export function OrderRider({ order }: { order: PartnerDeliveryDto }) {
   const { t } = useTranslation()
   const rider = order.courier
-  const name = [rider?.firstName, rider?.lastName].filter(Boolean).join(' ').trim()
   return (
     <OrderSection title={t('orderPage.rider')}>
       {rider ? (
         <>
-          {/* Row 241 (test round F8): never the rider's internal id. A rider with no name on file reads "Assigned". */}
-          <p className="font-medium">{name || t('orderPage.assigned')}</p>
+          <p className="font-medium">{riderLine(order, t)}</p>
           {rider.phoneNumber ? <PhoneLink number={rider.phoneNumber} /> : null}
         </>
       ) : (
-        <p className="text-muted-foreground">
-          {estimateShown(order.status) ? t('orderLegs.noRiderYet') : t('orderPage.noRider')}
-        </p>
+        <p className="text-muted-foreground">{riderLine(order, t)}</p>
       )}
     </OrderSection>
   )

@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Button, Card, useToast } from '../../admin-web-components'
 import { fetchRestaurantNotice } from '../../api/privacyNoticeApi'
 import { PageFailed } from '../portal/components/PageState'
+import { focusPageHeading } from '../portal/focusHeading'
 
 // The customers' notice in one language: the backend's page is Greek by default, English with ?lang=en.
 function inLanguage(url: string, language: 'el' | 'en'): string {
@@ -42,7 +43,11 @@ export function CustomerNoticeCard() {
       <PageFailed
         title={t('privacy.customers.loadFailed')}
         line={null}
-        onRetry={() => setAttempt((count) => count + 1)}
+        onRetry={() => {
+          setAttempt((count) => count + 1)
+          // Try again goes at once: the focus moves to the page's heading, never lost.
+          focusPageHeading()
+        }}
       />
     )
   }

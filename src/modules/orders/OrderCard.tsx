@@ -107,7 +107,16 @@ export function OrderCard({ delivery, editLoading, editError, onEdit, onCancel, 
         </Button>
         {isOpen ? (
           <>
-            <Button type="button" variant="outline" size="xl" className="px-4" onClick={onEdit} disabled={editLoading}>
+            {/* aria-disabled, not disabled, while the order loads: a button that is off loses the keyboard focus, and the
+                dialog gives the focus back to the button that had it. */}
+            <Button
+              type="button"
+              variant="outline"
+              size="xl"
+              className="px-4 aria-disabled:opacity-50"
+              onClick={editLoading ? undefined : onEdit}
+              aria-disabled={editLoading}
+            >
               {editLoading ? t('common.loading') : t('orders.edit')}
             </Button>
             <Button type="button" variant="outline" size="xl" className="px-4" onClick={onCancel}>

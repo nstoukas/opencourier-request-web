@@ -386,7 +386,7 @@ export const en = {
     customerErased: 'Customer details erased',
     pickupDeadline: 'Pickup deadline',
     dropoffAsked: 'Drop off time asked',
-    dropoffDeadline: 'Dropoff deadline',
+    dropoffDeadline: 'Drop off deadline',
     // The backend's delivery codes (EnumDeliverableAction, EnumUndeliverableAction) in words.
     deliverableMeetAtDoor: 'Handed to the customer',
     deliverableLeaveAtDoor: 'Left at the door',
@@ -400,7 +400,7 @@ export const en = {
     // Row 241 (test round F6): the restaurant's own number for the order, not the order code riders show.
     orderReference: 'Your reference',
     fee: 'Fee',
-    courierCompensation: 'Courier compensation',
+    courierCompensation: 'Rider’s pay',
     // Not "At the door": its value "Left at the door" would say the door twice (row 241 review).
     deliverableAction: 'Handover',
     undeliverableAction: 'If the customer is not there',
@@ -408,7 +408,7 @@ export const en = {
     assigned: 'Assigned',
     readyWaitsForLegs: "The ready time shows once the order's legs are loaded.",
     pickup: 'Pickup',
-    noDropoff: 'No dropoff details',
+    noDropoff: 'No drop off details',
     yes: 'Yes',
     customerNotes: 'Notes from your own system',
     loadFailed: 'The order did not load',
@@ -445,9 +445,9 @@ export const en = {
     editOrderReference: 'Your reference',
     editOrderReferencePlaceholder: 'e.g. ORD-12345',
     editPickupNotes: 'Note for the pickup',
-    editPickupNotesPlaceholder: 'Instructions for the courier at pickup',
+    editPickupNotesPlaceholder: 'Instructions for the rider at pickup',
     editDropoffNotes: 'Note for the drop off',
-    editDropoffNotesPlaceholder: 'Instructions for the courier at dropoff',
+    editDropoffNotesPlaceholder: 'Instructions for the rider at drop off',
     saveChanges: 'Save changes',
     editLoadFailed: 'Failed to load delivery details.',
     documentTitle: 'My Orders · OpenCourier',

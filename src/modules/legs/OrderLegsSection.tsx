@@ -19,6 +19,7 @@ import { CancelOrderLegsDialog } from './CancelOrderLegsDialog'
 import { orderCodeOf } from '../../utils/orderCode'
 import { CancelOutcome } from '../cancel/CancelOutcome'
 import { useFocusAfterAction } from '../orders/useFocusAfterAction'
+import { riderLine } from '../manual-request/utils/riderLine'
 
 // Row 140 review: a real business name for the new leg, else empty. Before row 140 this app copied the
 // customer's name into the business name, so a value equal to the customer's name is that copy.
@@ -35,11 +36,6 @@ const sizeOptions = (t: TFunction): ChoicePillOption[] => [
   { value: ManualRequestPackageSize.MEDIUM, label: t('form.sizeMedium') },
   { value: ManualRequestPackageSize.LARGE, label: t('form.sizeLarge') },
 ]
-
-function riderLine(leg: PartnerDeliveryDto, t: TFunction): string {
-  const name = [leg.courier?.firstName, leg.courier?.lastName].filter(Boolean).join(' ').trim()
-  return name || t('orderLegs.noRiderYet')
-}
 
 type Props = {
   // The delivery this page shows, one leg of the order.

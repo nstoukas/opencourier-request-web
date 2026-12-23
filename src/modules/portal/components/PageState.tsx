@@ -60,12 +60,29 @@ export function PageFailed({ title, line, onRetry }: { title: string; line: stri
   )
 }
 
-/** A later read failed: the page stays, and this says that what it shows is from before. */
-export function PageStale({ text }: { text: string }) {
+/**
+ * A later read failed: the page stays, and this says that what it shows is from before. Always on the page, with no text
+ * while all is well: a screen reader reads out only a change inside a box it already knew. `onRetry` is for a page that
+ * does not read again by itself.
+ */
+export function PageStale({ text, onRetry }: { text: string | null; onRetry?: () => void }) {
+  const { t } = useTranslation()
   return (
-    <Alert role="status" variant="warning">
-      <CloudSlash className="size-5" />
-      <AlertDescription className="text-base">{text}</AlertDescription>
-    </Alert>
+    // sr-only while empty, so the empty box takes no room.
+    <div className={text ? 'space-y-2' : 'sr-only'}>
+      <div role="status">
+        {text ? (
+          <Alert role="presentation" variant="warning">
+            <CloudSlash className="size-5" />
+            <AlertDescription className="text-base">{text}</AlertDescription>
+          </Alert>
+        ) : null}
+      </div>
+      {text && onRetry ? (
+        <Button type="button" variant="outline" size="xl" onClick={onRetry}>
+          {t('common.tryAgain')}
+        </Button>
+      ) : null}
+    </div>
   )
 }

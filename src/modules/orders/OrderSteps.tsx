@@ -38,6 +38,9 @@ export function OrderSteps({ order }: { order: PartnerDeliveryDto }) {
   const { t } = useTranslation()
   const format = useFormat()
   const steps = orderSteps(order)
+  // Today's steps show the time alone; one of another day also names its day, or an old order would not say when it ended.
+  const today = format.date(new Date().toISOString())
+  const when = (iso: string) => (format.date(iso) === today ? format.time(iso) : format.dateTime(iso))
   if (steps.length === 0) return null
 
   return (
@@ -69,7 +72,7 @@ export function OrderSteps({ order }: { order: PartnerDeliveryDto }) {
                   {t(step.labelKey)}
                   {words ? <span className="sr-only">, {t(words.labelKey)}</span> : null}
                 </span>
-                {step.time ? <span className="tabular-nums text-muted-foreground">{format.time(step.time)}</span> : null}
+                {step.time ? <span className="tabular-nums text-muted-foreground">{when(step.time)}</span> : null}
               </div>
             </li>
           )

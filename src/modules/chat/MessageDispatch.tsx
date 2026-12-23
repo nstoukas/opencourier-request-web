@@ -83,6 +83,9 @@ export function MessageDispatch({ email = null }: { email?: string | null }) {
   // Spec 0096 (AC-15): the order the message being written is about. It lives here beside the text, so a draft that
   // survives a close keeps its order.
   const [aboutDeliveryId, setAboutDeliveryId] = useState<string | null>(null)
+  // useRef holds the newest text for the effect below, which must run on a press only and not on every letter.
+  const textRef = useRef(text)
+  textRef.current = text
   // The page's button that opened the panel, or null when the header's own did.
   const openerRef = useRef<HTMLElement | null>(null)
   // useContext reads the nearest provider's value: here the last press of a button on a page.
@@ -90,8 +93,9 @@ export function MessageDispatch({ email = null }: { email?: string | null }) {
   useEffect(() => {
     if (!request) return
     openerRef.current = request.opener
-    // Another order replaces the old one. The text stays, whatever it was about.
-    if (request.deliveryId) setAboutDeliveryId(request.deliveryId)
+    // A draft written about one order keeps that order, or dispatch would read it as being about the other. An empty box,
+    // or a draft about nothing in particular, takes the order of the button just pressed.
+    setAboutDeliveryId((current) => (current && textRef.current.trim() ? current : request.deliveryId ?? current))
     setOpen(true)
   }, [request])
 
