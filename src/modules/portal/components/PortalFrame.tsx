@@ -25,6 +25,10 @@ const NAV_LINKS = [
   { href: '/manual-request/customers', labelKey: 'frame.navCustomers' },
 ] as const
 
+// The two pages that show many things side by side get the wide column (spec 0096, AC-2); every other page stays at 768 px,
+// a width that reads well.
+const WIDE_PAGES = ['/manual-request/deliveries', '/manual-request/[deliveryId]/status']
+
 interface PortalHeaderProps {
   email: string | null
   onSignOut: () => void
@@ -135,7 +139,7 @@ export const PortalSignedInContext = createContext(false)
  * The frame every request-web page sits in. Every page needs the restaurant's session, so
  * the frame checks it once: while it checks, a spinner; signed out, the sign in screen at
  * the same address (so after signing in you land on the page you asked for); signed in,
- * the sticky header and one centered column, at most 768px wide, with the page inside.
+ * the sticky header and one centered column with the page inside, 768px wide at most (1120px on WIDE_PAGES).
  */
 // The translation keys of the frame's three messages (spec 0017), exported for the tests.
 export const SESSION_ENDED_NOTICE = 'frame.sessionEnded'
@@ -234,7 +238,8 @@ export function PortalFrame({ children }: { children: ReactNode }) {
         {/* Paused, disabled, dispatch stopped, busy: under the header of every page (spec 0095, AC-4). */}
         <RestaurantStrips />
         {/* tabIndex -1 lets the skip link move keyboard focus here, not only the scroll. */}
-        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-3xl px-4 py-6 outline-none sm:py-8">
+        <main id="main" tabIndex={-1} className={cn('mx-auto w-full px-4 py-6 outline-none sm:py-8', WIDE_PAGES.includes(router.pathname) ? 'max-w-[1120px]' : 'max-w-3xl')}
+        >
           <PortalSignedInContext.Provider value>{children}</PortalSignedInContext.Provider>
         </main>
         {/* Spec 0078 (AC-25): the privacy notice is always one link away. */}

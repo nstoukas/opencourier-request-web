@@ -1,6 +1,6 @@
 import React, { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Card, CardContent, CardHeader, CardTitle } from '../../admin-web-components'
+import { Button, Card, CardContent, CardHeader } from '../../admin-web-components'
 import { useWaitRecordQuery } from '../../api/manualRequestApi'
 
 const PERIODS = [7, 30, 90]
@@ -15,17 +15,20 @@ export function WaitRecordCard() {
 
   return (
     <Card data-testid="wait-record">
-      <CardHeader className="pb-3">
-        <CardTitle className="text-lg">{t('waitRecord.title')}</CardTitle>
+      <CardHeader className="p-4 pb-3">
+        <h2 className="text-xl font-semibold">{t('waitRecord.title')}</h2>
       </CardHeader>
-      <CardContent className="space-y-3 text-sm">
-        <div className="flex gap-2">
+      <CardContent className="space-y-3 p-4 pt-0">
+        <div className="flex flex-wrap gap-2">
           {PERIODS.map((period) => (
             <Button
               key={period}
               type="button"
-              size="sm"
+              size="xl"
+              className="px-4"
               variant={period === days ? 'default' : 'outline'}
+              // aria-pressed says which one is on, without the colour.
+              aria-pressed={period === days}
               onClick={() => setDays(period)}
             >
               {t('waitRecord.days', { count: period })}

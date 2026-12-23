@@ -22,7 +22,7 @@ export function CancelOutcome({
   return (
     <div className={className} data-testid="cancel-outcome">
       {whoKey ? (
-        <p className="text-sm font-medium" data-testid="cancelled-by">
+        <p className="font-medium" data-testid="cancelled-by">
           {t(whoKey)}
         </p>
       ) : null}

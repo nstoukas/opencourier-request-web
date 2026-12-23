@@ -69,7 +69,7 @@ function StatusBadge({ status, kind = 'delivery', className }: StatusBadgeProps)
     // when the badge sits beside a long ID on a phone (shadcn's current Badge does the same).
     <Badge
       variant={entry.variant}
-      className={cn('shrink-0 gap-1.5 whitespace-nowrap', className)}
+      className={cn('shrink-0 gap-1.5 whitespace-nowrap text-sm', className)}
       data-status={status}
     >
       {kind === 'courier' && (

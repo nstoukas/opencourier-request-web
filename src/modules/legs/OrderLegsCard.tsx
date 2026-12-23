@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
-import { Button, Card, CardContent, CardHeader, CardTitle, Separator, StatusBadge } from '../../admin-web-components'
+import { Button, Card, StatusBadge } from '../../admin-web-components'
 import { HistoryItem, absentLegNumbers, legLabel, legsToCancel } from '../manual-request/utils/legs'
 import type { PartnerDeliveryDto } from '../manual-request/types'
 import { customerLine, placeLine } from '../manual-request/utils/customerErased'
@@ -22,15 +22,10 @@ function LegsCustomer({ legs }: { legs: PartnerDeliveryDto[] }) {
   if (!leg.dropoff && !leg.customerErasedAt) return null
   const place = placeLine(leg)
   return (
-    <p className="break-words text-sm">
-      {customerLine(leg, t)}
-      {place ? (
-        <>
-          {' · '}
-          <span className="text-muted-foreground">{place}</span>
-        </>
-      ) : null}
-    </p>
+    <div>
+      <p className="font-medium">{customerLine(leg, t)}</p>
+      {place ? <p className="text-muted-foreground">{place}</p> : null}
+    </div>
   )
 }
 
@@ -62,110 +57,114 @@ export function OrderLegsCard({
     : null
 
   return (
-    <Card data-testid="order-legs-card">
-      <CardHeader className="pb-2">
-        <CardTitle className="text-base">{t('orderLegs.cardTitle', { count: order.legCount })}</CardTitle>
-        {splitLine ? (
-          <>
-            <p className="text-sm font-medium" data-testid="split-outcome">
-              {splitLine}
-            </p>
-            {/* Decision 11.10: what the split costs the restaurant (the order's cost below leaves it out). */}
-            <p className="text-xs text-muted-foreground" data-testid="split-charge-note">
-              {t(SPLIT_CHARGE_NOTE)}
-            </p>
-          </>
-        ) : null}
-        <LegsCustomer legs={order.legs} />
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <ul className="space-y-2">
-          {order.legs.map((leg) => (
-            <li key={leg.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-              {/* Row 241: each leg is its own delivery with its own code, the one its rider shows (spec 0021). */}
-              <span className="font-medium">{legLabel(leg.legNumber ?? 0, order.legCount, t)} <span className="font-mono text-muted-foreground" data-testid="leg-order-code">#{orderCodeOf(leg.id)}</span></span>
-              <StatusBadge status={leg.status} />
-              <Link href={`/manual-request/${leg.id}/status`} className="underline">
-                {t('orderLegs.viewStatus')}
-              </Link>
-              {/* Row 11 review: a leg the rider left because it didn't fit one box says so on its own line. */}
-              {leg.splitOutcome === 'LEFT' ? (
-                <span className="basis-full text-muted-foreground" data-testid="split-outcome-left">
-                  {t(LEFT_UNSPLIT_TEXT)}
-                </span>
-              ) : null}
-              {/* Row 243: a cancelled leg says who asked, and its own charge if it had one. */}
-              <CancelOutcome delivery={leg} className="basis-full space-y-1" />
-            </li>
-          ))}
-          {missing.map((legNumber) => (
-            <li key={`missing-${legNumber}`} className="text-sm text-muted-foreground">
-              {t('orderLegs.notInList', { leg: legLabel(legNumber, order.legCount, t) })}{' '}
-              <Link href={`/manual-request/${first.id}/status`} className="underline">
-                {t('orderLegs.openTheOrder')}
-              </Link>
-            </li>
-          ))}
-        </ul>
-
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-          <span>{t('orders.cost', { amount: format.money(total, first.currencyCode) })}</span>
-          <span>{t('orders.created', { time: format.dateTime(first.createdAt) })}</span>
-        </div>
-
-        {/* agy's review of row 10: with a leg missing from this list (it may be on another page of it), the
-            ready buttons and Cancel all would act on the legs here only, and a live leg left out would still
-            be dispatched, paying its rider and charging the restaurant for an order it meant to cancel. The
-            order page reads every leg, so both are offered there instead. */}
-        {missing.length > 0 && (open.length > 0 || toCancel.length > 0) ? (
-          <p className="text-sm" data-testid="order-legs-open-order">
-            {/* Trans drops the text of a Next Link (seen in row 47's tests), so the sentence is split at the [link] marker:
-                the words before and after come from the translation, the link label is its own key. */}
-            {(() => {
-              const [before, after = ''] = t('orderLegs.openOrderToChange').split('[link]')
-              return (
-                <>
-                  {before}
-                  <Link href={`/manual-request/${first.id}/status`} className="underline">
-                    {t('orderLegs.openOrderLink')}
-                  </Link>
-                  {after}
-                </>
-              )
-            })()}
+    // The same shape as OrderCard; its codes stand on the legs, one per box.
+    <Card data-testid="order-legs-card" className="flex min-w-0 flex-col gap-3 break-words p-4">
+      <h2 className="text-xl font-semibold">{t('orderLegs.cardTitle', { count: order.legCount })}</h2>
+      <LegsCustomer legs={order.legs} />
+      {splitLine ? (
+        <>
+          <p className="font-medium" data-testid="split-outcome">
+            {splitLine}
           </p>
-        ) : null}
+          {/* Decision 11.10: what the split costs the restaurant (the order's cost below leaves it out). */}
+          <p className="text-sm text-muted-foreground" data-testid="split-charge-note">
+            {t(SPLIT_CHARGE_NOTE)}
+          </p>
+        </>
+      ) : null}
+      <ul className="divide-y border-y">
+        {order.legs.map((leg) => (
+          <li key={leg.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+            {/* Row 241: each leg is its own delivery with its own code, the one its rider shows (spec 0021). */}
+            <div>
+              <span className="block font-mono text-lg font-bold tracking-wide" data-testid="leg-order-code">
+                #{orderCodeOf(leg.id)}
+              </span>
+              <span className="text-sm text-muted-foreground">{legLabel(leg.legNumber ?? 0, order.legCount, t)}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3">
+              <StatusBadge status={leg.status} />
+              <Link href={`/manual-request/${leg.id}/status`} className="inline-flex min-h-12 items-center underline">
+                {t('orders.view')}
+                <span className="sr-only"> #{orderCodeOf(leg.id)}</span>
+              </Link>
+            </div>
+            {/* Row 11 review: a leg the rider left because it didn't fit one box says so on its own line. */}
+            {leg.splitOutcome === 'LEFT' ? (
+              <span className="basis-full text-muted-foreground" data-testid="split-outcome-left">
+                {t(LEFT_UNSPLIT_TEXT)}
+              </span>
+            ) : null}
+            {/* Row 243: a cancelled leg says who asked, and its own charge if it had one. */}
+            <CancelOutcome delivery={leg} className="basis-full space-y-1" />
+          </li>
+        ))}
+        {missing.map((legNumber) => (
+          <li key={`missing-${legNumber}`} className="flex flex-wrap items-center gap-x-2 py-2 text-muted-foreground">
+            {t('orderLegs.notInList', { leg: legLabel(legNumber, order.legCount, t) })}{' '}
+            <Link href={`/manual-request/${first.id}/status`} className="inline-flex min-h-12 items-center underline">
+              {t('orderLegs.openTheOrder')}
+            </Link>
+          </li>
+        ))}
+      </ul>
 
-        {missing.length === 0 && open.length > 0 ? (
-          <ReadyControls
-            deliveryId={open[0].id}
-            order={{
-              status: open[0].status,
-              readyAt: open[0].readyAt,
-              foodReadyAt: open[0].foodReadyAt,
-              createdAt: open[0].createdAt,
-            }}
-            onChanged={onChanged}
-            otherLegs={open.slice(1).map((leg) => ({
-              id: leg.id,
-              readyAt: leg.readyAt,
-              legLabel: legLabel(leg.legNumber ?? 0, order.legCount, t),
-            }))}
-          />
-        ) : null}
+      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+        <span>{t('orders.cost', { amount: format.money(total, first.currencyCode) })}</span>
+        <span>{t('orders.created', { time: format.dateTime(first.createdAt) })}</span>
+      </div>
 
-        {missing.length === 0 && toCancel.length > 0 ? (
-          <>
-            <Separator />
-            <Button variant="destructive" size="sm" onClick={() => setCancelOpen(true)}>
-              {t('orderLegs.cancelAll')}
-            </Button>
-          </>
-        ) : null}
-        {cancelOpen ? (
-          <CancelOrderLegsDialog legs={toCancel} onClose={() => setCancelOpen(false)} onDone={onChanged} />
-        ) : null}
-      </CardContent>
+      {/* agy's review of row 10: with a leg missing from this list (it may be on another page of it), the
+          ready buttons and Cancel all would act on the legs here only, and a live leg left out would still
+          be dispatched, paying its rider and charging the restaurant for an order it meant to cancel. The
+          order page reads every leg, so both are offered there instead. */}
+      {missing.length > 0 && (open.length > 0 || toCancel.length > 0) ? (
+        <p data-testid="order-legs-open-order">
+          {/* Trans drops the text of a Next Link (seen in row 47's tests), so the sentence is split at the [link] marker:
+              the words before and after come from the translation, the link label is its own key. */}
+          {(() => {
+            const [before, after = ''] = t('orderLegs.openOrderToChange').split('[link]')
+            return (
+              <>
+                {before}
+                <Link href={`/manual-request/${first.id}/status`} className="underline">
+                  {t('orderLegs.openOrderLink')}
+                </Link>
+                {after}
+              </>
+            )
+          })()}
+        </p>
+      ) : null}
+
+      {missing.length === 0 && open.length > 0 ? (
+        <ReadyControls
+          deliveryId={open[0].id}
+          order={{
+            status: open[0].status,
+            readyAt: open[0].readyAt,
+            foodReadyAt: open[0].foodReadyAt,
+            createdAt: open[0].createdAt,
+          }}
+          onChanged={onChanged}
+          otherLegs={open.slice(1).map((leg) => ({
+            id: leg.id,
+            readyAt: leg.readyAt,
+            legLabel: legLabel(leg.legNumber ?? 0, order.legCount, t),
+          }))}
+        />
+      ) : null}
+
+      {missing.length === 0 && toCancel.length > 0 ? (
+        <div className="mt-auto pt-1">
+          <Button type="button" variant="outline" size="xl" className="px-4" onClick={() => setCancelOpen(true)}>
+            {t('orderLegs.cancelAll')}
+          </Button>
+        </div>
+      ) : null}
+      {cancelOpen ? (
+        <CancelOrderLegsDialog legs={toCancel} onClose={() => setCancelOpen(false)} onDone={onChanged} />
+      ) : null}
     </Card>
   )
 }

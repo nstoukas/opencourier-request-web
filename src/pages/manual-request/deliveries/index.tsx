@@ -1,46 +1,31 @@
-import { ReadyControls } from '../../../modules/ready/ReadyControls'
-import { PauseAndBusy } from '../../../modules/availability/PauseAndBusy'
-import { WaitRecordCard } from '../../../modules/availability/WaitRecordCard'
 import { useState } from 'react'
 import Head from 'next/head'
-import { useTranslation } from 'react-i18next'
 import Link from 'next/link'
-import {
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Separator,
-  StatusBadge,
-} from '../../../admin-web-components'
-import {
-  fetchPartnerDelivery,
-  useListManualRequestDeliveriesQuery,
-} from '../../../api/manualRequestApi'
+import { useTranslation } from 'react-i18next'
+import { CaretLeft, CaretRight, Receipt } from '@phosphor-icons/react'
+import { Button, toast } from '../../../admin-web-components'
+import { fetchPartnerDelivery, useListManualRequestDeliveriesQuery } from '../../../api/manualRequestApi'
 import { PartnerDeliveryDto } from '../../../modules/manual-request/types'
-import { useFormat } from '../../../i18n/useFormat'
 import { serverMessage } from '../../../i18n/serverText'
 import { keyMessage, showMessage, textMessage, type ShownMessage } from '../../../i18n/shownMessage'
-import { PageHeader } from '../../../modules/portal/components/PortalFrame'
+import { PauseAndBusy } from '../../../modules/availability/PauseAndBusy'
+import { WaitRecordCard } from '../../../modules/availability/WaitRecordCard'
 import { CancelDeliveryDialog } from '../../../modules/cancel/CancelDeliveryDialog'
-import { CancelOutcome } from '../../../modules/cancel/CancelOutcome'
 import { EditDeliveryDialog } from '../../../modules/edit/EditDeliveryDialog'
 import { OrderLegsCard } from '../../../modules/legs/OrderLegsCard'
 import { groupHistory } from '../../../modules/manual-request/utils/legs'
-import { splitChargeNote, splitOutcomeLine } from '../../../modules/legs/splitOutcome'
-import { orderCodeOf } from '../../../utils/orderCode'
-import { customerLine, placeLine } from '../../../modules/manual-request/utils/customerErased'
-import { restaurantReferenceOf } from '../../../modules/manual-request/utils/orderWords'
+import { OrderCard } from '../../../modules/orders/OrderCard'
+import { PageFailed, PageLoading, PageMessage, PageStale } from '../../../modules/portal/components/PageState'
+import { PageHeader } from '../../../modules/portal/components/PortalFrame'
 
-// Statuses where cancel is no longer possible
-const TERMINAL_STATUSES = new Set(['DROPPED_OFF', 'CANCELED', 'FAILED'])
+const PER_PAGE = 20
+
+// One column on a phone, two from a 768 px window, three from 1280 px (spec 0096, AC-4).
+const CARD_GRID = 'grid gap-4 md:grid-cols-2 xl:grid-cols-3'
 
 export default function DeliveriesPage() {
   const { t, i18n } = useTranslation()
-  const format = useFormat()
   const [page, setPage] = useState(1)
-  const PER_PAGE = 20
   // The frame (PortalFrame) shows this page only once the restaurant is signed in, and handles a session
   // that ends mid visit (spec 0017, AC-5). The list refreshes every 30 s while the tab is visible (AC-4).
   const { data, isLoading, error, refetch } = useListManualRequestDeliveriesQuery({
@@ -52,220 +37,120 @@ export default function DeliveriesPage() {
   const [cancelingId, setCancelingId] = useState<string | null>(null)
   const [editingDelivery, setEditingDelivery] = useState<PartnerDeliveryDto | null>(null)
   const [loadingEditId, setLoadingEditId] = useState<string | null>(null)
-  // A key or the server's words, translated where it is shown (src/i18n/shownMessage.ts).
-  const [statusMessage, setStatusMessage] = useState<ShownMessage | null>(null)
+  // Which order's Edit did not open, and why. It stands on that order's own card until the next try.
+  const [editFailure, setEditFailure] = useState<{ deliveryId: string; message: ShownMessage } | null>(null)
 
   const handleEdit = async (deliveryId: string) => {
     setLoadingEditId(deliveryId)
+    setEditFailure(null)
     try {
-      const full = await fetchPartnerDelivery(deliveryId)
-      setEditingDelivery(full)
+      setEditingDelivery(await fetchPartnerDelivery(deliveryId))
     } catch (err: any) {
       const refusal = serverMessage(err, i18n)
-      setStatusMessage(refusal ? textMessage(refusal) : keyMessage('orders.editLoadFailed'))
+      setEditFailure({ deliveryId, message: refusal ? textMessage(refusal) : keyMessage('orders.editLoadFailed') })
     } finally {
       setLoadingEditId(null)
     }
   }
 
-  const handleCancel = (deliveryId: string) => {
-    setStatusMessage(null)
-    setCancelingId(deliveryId)
-  }
-
   const pagination = data?.pagination
   const deliveries = data?.data ?? []
+
+  const list = () => {
+    if (error && !data) {
+      return (
+        <PageFailed
+          title={t('orders.loadFailed')}
+          line={serverMessage(error as any, i18n) ?? t('common.checkConnection')}
+          onRetry={() => void refetch()}
+        />
+      )
+    }
+    if (isLoading && !data) return <PageLoading blocks={6} className={CARD_GRID} />
+    if (deliveries.length === 0) {
+      return (
+        <PageMessage icon={Receipt} title={t('orders.empty')}>
+          <Button asChild size="xl">
+            <Link href="/manual-request">{t('orderPage.newOrder')}</Link>
+          </Button>
+        </PageMessage>
+      )
+    }
+    return (
+      <div className={CARD_GRID}>
+        {groupHistory(deliveries).map((item) =>
+          // Spec 0046 (AC-6): the legs of one order show together, in one card.
+          item.kind === 'order' ? (
+            <OrderLegsCard key={item.key} order={item} onChanged={refetch} />
+          ) : (
+            <OrderCard
+              key={item.delivery.id}
+              delivery={item.delivery}
+              editLoading={loadingEditId === item.delivery.id}
+              editError={editFailure?.deliveryId === item.delivery.id ? showMessage(editFailure.message, t) : null}
+              onEdit={() => void handleEdit(item.delivery.id)}
+              onCancel={() => setCancelingId(item.delivery.id)}
+              onChanged={refetch}
+            />
+          ),
+        )}
+      </div>
+    )
+  }
 
   return (
     <>
       <Head>
         <title>{t('orders.documentTitle')}</title>
       </Head>
-      {/* The frame (PortalFrame) supplies <main> and the 768px column; this is the page inside it. */}
+      {/* The frame (PortalFrame) supplies <main> and its width; this is the page inside it. */}
       <div className="space-y-6">
         <PageHeader
           title={t('orders.title')}
           description={
-            data?.historyDays
-              ? t('orders.historyDays', { count: data.historyDays })
-              : t('orders.onlyYours')
+            data?.historyDays ? t('orders.historyDays', { count: data.historyDays }) : t('orders.onlyYours')
           }
           // Busy mode and pause (specs 0029, 0095).
           actions={<PauseAndBusy />}
         />
-        {/* The restaurant's own record (spec 0030). */}
-        <WaitRecordCard />
 
         {/* A poll that fails keeps the list on screen and says so; only a first load that fails shows the error alone. */}
-        {error && data ? (
-          <p role="status" className="text-sm text-muted-foreground">
-            {t('orders.refreshFailed')}
-          </p>
-        ) : null}
+        {error && data ? <PageStale text={t('orders.refreshFailed')} /> : null}
 
-        {isLoading && !data ? (
-          <p className="text-sm text-muted-foreground">{t('orders.loading')}</p>
-        ) : error && !data ? (
-          <p className="text-sm text-destructive">
-            {serverMessage(error as any, i18n) ?? t('orders.loadFailed')}
-          </p>
-        ) : deliveries.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('orders.empty')}</p>
-        ) : (
-          <div className="space-y-3">
-            {groupHistory(deliveries).map((item) => {
-              // Spec 0046 (AC-6): the legs of one order show together, in one card.
-              if (item.kind === 'order') {
-                return <OrderLegsCard key={item.key} order={item} onChanged={refetch} />
-              }
-              const delivery = item.delivery
-              const isTerminal = TERMINAL_STATUSES.has(delivery.status)
-              const isCancelingThis = cancelingId === delivery.id
-              // Row 241 (test round F6): the restaurant's own reference; a quote id the system filled in is not shown.
-              const reference = restaurantReferenceOf(delivery.orderReference, [delivery.quoteId, delivery.deliveryQuoteId])
-
-              return (
-                <Card key={delivery.id}>
-                  <CardHeader className="pb-2">
-                    <div className="flex items-start justify-between gap-2">
-                      {/* min-w-0 lets this column shrink, so a long reference wraps instead of pushing the badge out of the card on a phone. */}
-                      <div className="min-w-0 space-y-1">
-                        {/* Row 241 (test round F7): the order code the rider shows (spec 0021), not the full internal id. */}
-                        <CardTitle className="text-base">
-                          <span className="sr-only">{t('orderPage.orderCode')} </span>
-                          <span className="font-mono font-bold tracking-wide" data-testid="order-code">
-                            #{orderCodeOf(delivery.id)}
-                          </span>
-                        </CardTitle>
-                        {reference ? (
-                          <p className="break-all text-sm">{t('orders.referenceLine', { reference })}</p>
-                        ) : null}
-                        {/* Spec 0047 (AC-8): left at the restaurant because it didn't fit one box. */}
-                        {(() => {
-                          const line = splitOutcomeLine(delivery, t)
-                          const noteKey = splitChargeNote(delivery)
-                          return line ? (
-                            <>
-                              <p className="text-sm font-medium" data-testid="split-outcome">
-                                {line}
-                              </p>
-                              {/* Decision 11.10: what the split costs the restaurant, and why a cost reads 0. */}
-                              {noteKey ? (
-                                <p className="text-xs text-muted-foreground" data-testid="split-charge-note">
-                                  {t(noteKey)}
-                                </p>
-                              ) : null}
-                            </>
-                          ) : null
-                        })()}
-                        {/* Row 243 (test round F9): who asked for the cancel, and any charge with its reason. */}
-                        <CancelOutcome delivery={delivery} className="space-y-1" />
-                      </div>
-                      <StatusBadge status={delivery.status} />
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-3">
-                    <div className="grid sm:grid-cols-2 gap-2 text-sm">
-                      {delivery.pickup ? (
-                        <div>
-                          <p className="font-medium text-xs text-muted-foreground uppercase tracking-wide mb-0.5">{t('orderPage.pickup')}</p>
-                          <p>{delivery.pickup.pickupName}</p>
-                          <p className="text-muted-foreground">
-                            {delivery.pickup.formattedAddress ?? delivery.pickup.city ?? '—'}
-                          </p>
-                        </div>
-                      ) : null}
-                      {/* An erased order says so even without a drop off, which a server from before row 325 doesn't send
-                          (spec 0078, AC-5). `min-w-0` lets the column be narrower than a long name, `break-words` breaks it. */}
-                      {delivery.dropoff || delivery.customerErasedAt ? (
-                        <div className="min-w-0 break-words">
-                          <p className="font-medium text-xs text-muted-foreground uppercase tracking-wide mb-0.5">{t('orderPage.dropoff')}</p>
-                          <p>{customerLine(delivery, t)}</p>
-                          {placeLine(delivery) ? <p className="text-muted-foreground">{placeLine(delivery)}</p> : null}
-                        </div>
-                      ) : null}
-                    </div>
-
-                    <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                      <span>{t('orders.cost', { amount: format.money(delivery.totalCost, delivery.currencyCode) })}</span>
-                      {delivery.dropoffEta ? (
-                        <span>{t('orders.eta', { time: format.dateTime(delivery.dropoffEta) })}</span>
-                      ) : null}
-                      <span>{t('orders.created', { time: format.dateTime(delivery.createdAt) })}</span>
-                    </div>
-
-                    <ReadyControls
-                      deliveryId={delivery.id}
-                      order={{
-                        status: delivery.status,
-                        readyAt: delivery.readyAt,
-                        foodReadyAt: delivery.foodReadyAt,
-                        createdAt: delivery.createdAt,
-                      }}
-                      onChanged={refetch}
-                    />
-
-                    <Separator />
-
-                    <div className="flex flex-wrap gap-2">
-                      <Link href={`/manual-request/${delivery.id}/status`}>
-                        <Button variant="outline" size="sm">{t('orders.viewStatus')}</Button>
-                      </Link>
-                      {!isTerminal ? (
-                        <>
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleEdit(delivery.id)}
-                            disabled={loadingEditId === delivery.id}
-                          >
-                            {loadingEditId === delivery.id ? t('common.loading') : t('orders.edit')}
-                          </Button>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => handleCancel(delivery.id)}
-                            disabled={isCancelingThis}
-                          >
-                            {t('orders.cancel')}
-                          </Button>
-                        </>
-                      ) : null}
-                    </div>
-                  </CardContent>
-                </Card>
-              )
-            })}
-          </div>
-        )}
-
-        {statusMessage ? (
-          <p className="text-sm text-muted-foreground">{showMessage(statusMessage, t)}</p>
-        ) : null}
+        {list()}
 
         {pagination && pagination.totalPages > 1 ? (
-          <div className="flex items-center gap-3">
+          <nav aria-label={t('orders.pagesLabel')} className="flex flex-wrap items-center justify-between gap-3">
             <Button
+              type="button"
               variant="outline"
-              size="sm"
+              size="xl"
+              className="px-4"
               disabled={!pagination.prevPage}
               onClick={() => setPage(pagination.prevPage!)}
             >
+              <CaretLeft className="mr-2" />
               {t('orders.previous')}
             </Button>
-            <span className="text-sm text-muted-foreground">
+            <span className="tabular-nums text-muted-foreground">
               {t('orders.pageOf', { page: pagination.currentPage, total: pagination.totalPages })}
             </span>
             <Button
+              type="button"
               variant="outline"
-              size="sm"
+              size="xl"
+              className="px-4"
               disabled={!pagination.nextPage}
               onClick={() => setPage(pagination.nextPage!)}
             >
               {t('orders.next')}
+              <CaretRight className="ml-2" />
             </Button>
-          </div>
+          </nav>
         ) : null}
+
+        {/* The restaurant's own record (spec 0030). */}
+        <WaitRecordCard />
       </div>
 
       {editingDelivery ? (
@@ -278,7 +163,7 @@ export default function DeliveriesPage() {
           }}
           onSaved={() => {
             setEditingDelivery(null)
-            setStatusMessage(keyMessage('orders.updated'))
+            toast({ title: t('orders.updated') })
             refetch()
           }}
         />
@@ -290,7 +175,7 @@ export default function DeliveriesPage() {
           onClose={() => setCancelingId(null)}
           onCancelled={() => {
             setCancelingId(null)
-            setStatusMessage(keyMessage('orders.cancelled'))
+            toast({ title: t('orders.cancelled') })
             refetch()
           }}
         />

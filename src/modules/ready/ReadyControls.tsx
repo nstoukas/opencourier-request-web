@@ -116,7 +116,7 @@ export function ReadyControls({ deliveryId, order, onChanged, otherLegs = [] }: 
 
   return (
     <div className="space-y-2" data-testid="ready-controls">
-      <p className="text-sm font-medium">
+      <p className="font-medium">
         {view === 'ready'
           ? t('ready.foodReadyAt', { atTime: format.atTime(shown.foodReadyAt) })
           : t('ready.readyAt', { atTime: format.atTime(shown.readyAt) })}
@@ -128,14 +128,15 @@ export function ReadyControls({ deliveryId, order, onChanged, otherLegs = [] }: 
               key={minutes}
               type="button"
               variant="outline"
-              size="sm"
+              size="xl"
+              className="px-4"
               disabled={sending}
               onClick={() => run((id, readyAt) => delayDeliveryReady(id, minutes, readyAt))}
             >
               +{minutes}
             </Button>
           ))}
-          <Button type="button" size="sm" disabled={sending} onClick={() => run((id) => markDeliveryFoodReady(id))}>
+          <Button type="button" size="xl" className="px-4" disabled={sending} onClick={() => run((id) => markDeliveryFoodReady(id))}>
             {t('ready.foodReady')}
           </Button>
         </div>
@@ -147,7 +148,7 @@ export function ReadyControls({ deliveryId, order, onChanged, otherLegs = [] }: 
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-destructive">
           {error}
         </p>
       ) : null}
