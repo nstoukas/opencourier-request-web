@@ -132,7 +132,7 @@ describe('a message about an order (spec 0096, AC-15)', () => {
     expect(attached()).toBeNull()
   })
 
-  it('opened about another order, the new one replaces the old and the text stays', async () => {
+  it('a draft written about one order keeps it when opened from another order\'s button', async () => {
     show()
     await openFrom(FIRST)
     type('About the sauce')
@@ -140,11 +140,46 @@ describe('a message about an order (spec 0096, AC-15)', () => {
 
     await openFrom(SECOND)
 
-    expect(attached()).toBe(ABOUT(SECOND))
+    expect(attached()).toBe(ABOUT(FIRST))
     expect(box()).toHaveValue('About the sauce')
     send()
     await waitFor(() => expect(sendChatMessage).toHaveBeenCalledTimes(1))
-    expect(sent()).toMatchObject({ deliveryId: SECOND })
+    expect(sent()).toMatchObject({ deliveryId: FIRST })
+  })
+
+  it.each([[''], ['   ']])('an empty box (%p) takes the order of the button just pressed', async (text) => {
+    show()
+    await openFrom(FIRST)
+    type(text)
+
+    // The panel was not closed in between, so the first order is still attached when the second button is pressed.
+    fireEvent.click(pageButton(SECOND))
+
+    await waitFor(() => expect(attached()).toBe(ABOUT(SECOND)))
+  })
+
+  it('a draft about no order takes the order of the button pressed', async () => {
+    show()
+    await openFromHeader()
+    type('General question')
+    await close()
+
+    await openFrom(SECOND)
+
+    expect(attached()).toBe(ABOUT(SECOND))
+    expect(box()).toHaveValue('General question')
+  })
+
+  it('a draft about an order, opened again from the same order, stays about it', async () => {
+    show()
+    await openFrom(FIRST)
+    type('Still about it')
+    await close()
+
+    await openFrom(FIRST)
+
+    expect(attached()).toBe(ABOUT(FIRST))
+    expect(box()).toHaveValue('Still about it')
   })
 
   it('a retry keeps the order it was written with, and its clientMessageId', async () => {

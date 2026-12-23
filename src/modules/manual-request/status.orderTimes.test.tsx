@@ -54,7 +54,7 @@ const LABELS = {
     estimate: 'Estimated delivery',
     asked: 'Drop off time asked',
     pickupDeadline: 'Pickup deadline',
-    dropoffDeadline: 'Dropoff deadline',
+    dropoffDeadline: 'Drop off deadline',
   },
   el: {
     pickedUp: 'Παραλήφθηκε',
@@ -153,7 +153,10 @@ function timeLines(lang: Language): string[] {
 }
 
 const at = (iso: string | null, lang: Language = 'en') => formatDateTime(iso, lang)
-const clock = (iso: string | null, lang: Language = 'en') => formatTime(iso, lang)
+// Beside a step. These fixtures are of another day than today, so the step names the day too.
+const clock = (iso: string | null, lang: Language = 'en') => formatDateTime(iso, lang)
+// Matches that moment however it is written, for the checks that it stands nowhere.
+const anywhere = (iso: string) => new RegExp(formatTime(iso, 'en'))
 
 // The time beside the step of this name, or null when the step shows none.
 const stepTime = (name: string) => stepNamed(name)?.time ?? null
@@ -209,7 +212,7 @@ describe('row 242: the order page names each time for what it holds (restaurant 
         // The step is still named, as one to come, with no time beside it.
         expect(stepNamed('Picked up')).toEqual({ state: 'todo', words: 'Picked up', time: null })
         // The ready time has its own line in ReadyControls.
-        expect(screen.queryByText(clock(PICKUP_READY_AT))).not.toBeInTheDocument()
+        expect(screen.queryByText(anywhere(PICKUP_READY_AT))).not.toBeInTheDocument()
         expect(screen.getByText('Ready at 12:20')).toBeInTheDocument()
       },
     )
@@ -221,7 +224,7 @@ describe('row 242: the order page names each time for what it holds (restaurant 
       await openOrder(partnerOrder({ status: 'CANCELED', cancelledFromStatus: from }))
 
       expect(stepTime('Picked up')).toBeNull()
-      expect(screen.queryByText(clock(PICKUP_READY_AT))).not.toBeInTheDocument()
+      expect(screen.queryByText(anywhere(PICKUP_READY_AT))).not.toBeInTheDocument()
     })
 
     it('CANCELED from an older server that sends no cancelledFromStatus: no "Picked up"', async () => {
@@ -230,14 +233,14 @@ describe('row 242: the order page names each time for what it holds (restaurant 
       await openOrder(order)
 
       expect(stepTime('Picked up')).toBeNull()
-      expect(screen.queryByText(clock(PICKUP_READY_AT))).not.toBeInTheDocument()
+      expect(screen.queryByText(anywhere(PICKUP_READY_AT))).not.toBeInTheDocument()
     })
 
     it('FAILED: no "Picked up", though pickupReadyAt is set', async () => {
       await openOrder(partnerOrder({ status: 'FAILED' }))
 
       expect(stepTime('Picked up')).toBeNull()
-      expect(screen.queryByText(clock(PICKUP_READY_AT))).not.toBeInTheDocument()
+      expect(screen.queryByText(anywhere(PICKUP_READY_AT))).not.toBeInTheDocument()
     })
   })
 
@@ -277,7 +280,7 @@ describe('row 242: the order page names each time for what it holds (restaurant 
       await openOrder(partnerOrder({ status: 'DROPPED_OFF' }))
 
       expect(stepTime('Delivered')).toBe(clock(DROPOFF_READY_AT))
-      expect(timeLines('en')).toEqual(['Pickup deadline', 'Dropoff deadline'])
+      expect(timeLines('en')).toEqual(['Pickup deadline', 'Drop off deadline'])
     })
 
     it.each([
@@ -297,15 +300,15 @@ describe('row 242: the order page names each time for what it holds (restaurant 
     it('no drop off time asked: no such line (AC-20: the asked time shows only when set)', async () => {
       await openOrder(partnerOrder({ status: 'ACCEPTED', dropoffReadyAt: null }))
 
-      expect(timeLines('en')).toEqual(['Pickup deadline', 'Dropoff deadline'])
+      expect(timeLines('en')).toEqual(['Pickup deadline', 'Drop off deadline'])
     })
 
     it('the time lines under More: the two deadlines and the asked drop off time between them', async () => {
       await openOrder(partnerOrder({ status: 'ON_THE_WAY' }))
 
-      expect(timeLines('en')).toEqual(['Pickup deadline', 'Drop off time asked', 'Dropoff deadline'])
+      expect(timeLines('en')).toEqual(['Pickup deadline', 'Drop off time asked', 'Drop off deadline'])
       expect(valueOf('Pickup deadline')).toBe(at(PICKUP_DEADLINE))
-      expect(valueOf('Dropoff deadline')).toBe(at(DROPOFF_DEADLINE))
+      expect(valueOf('Drop off deadline')).toBe(at(DROPOFF_DEADLINE))
     })
   })
 
@@ -366,7 +369,7 @@ describe('row 242: the order page names each time for what it holds (restaurant 
       fakeProxy([accepted, pickedUp, delivered])
       showPage()
       await screen.findByTestId('order-more')
-      expect(timeLines('en')).toEqual(['Pickup deadline', 'Dropoff deadline'])
+      expect(timeLines('en')).toEqual(['Pickup deadline', 'Drop off deadline'])
       expect(stepTime('Picked up')).toBeNull()
       expect(estimateLine()).toBe(estimateAt(ETA))
 
@@ -379,7 +382,7 @@ describe('row 242: the order page names each time for what it holds (restaurant 
       await waitFor(() => expect(stepTime('Delivered')).toBe(clock('2026-12-13T10:49:00Z')))
       expect(stepTime('Picked up')).toBe(clock('2026-12-13T10:24:00Z'))
       expect(estimateLine()).toBeNull()
-      expect(timeLines('en')).toEqual(['Pickup deadline', 'Dropoff deadline'])
+      expect(timeLines('en')).toEqual(['Pickup deadline', 'Drop off deadline'])
     })
   })
 })

@@ -70,7 +70,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
 
     // "Loading" is said once, in a status a screen reader hears; the blocks themselves are hidden from it.
     expect(screen.getAllByText('Loading')).toHaveLength(1)
-    expect(screen.getByRole('status')).toHaveTextContent(/^Loading$/)
+    expect(screen.getByText('Loading').closest('[role="status"]')).toHaveTextContent(/^Loading$/)
     const blocks = screen.getByTestId('page-loading').querySelector('[aria-hidden="true"]') as HTMLElement
     expect(blocks.children.length).toBeGreaterThan(0)
     expect(blocks).toHaveTextContent('')

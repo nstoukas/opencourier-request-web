@@ -123,6 +123,35 @@ describe('the customers list (spec 0096)', () => {
     expect(screen.getByRole('heading', { level: 1 })).not.toHaveFocus()
   })
 
+  it('a failed re-read says so in the box already there, whose Try again reads again and keeps the focus on the list', async () => {
+    const added = customer('c-3', 'Maria')
+    ;(addSavedCustomer as jest.Mock).mockResolvedValue(added)
+    await show()
+    const empty = screen.getAllByRole('status').filter((box) => box.textContent === '')
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+
+    list.mockRejectedValueOnce(new Error('down'))
+    list.mockResolvedValue(page([added, eleni, kostas]))
+    press(button('Add customer'))
+    fireEvent.change(screen.getByLabelText(/^Name$/i), { target: { value: 'Maria' } })
+    await addThroughDialog()
+
+    const words = await screen.findByText(/Could not refresh the list just now/)
+    const box = words.closest('[role="status"]') as HTMLElement
+    expect(empty).toContain(box)
+    expect(screen.queryByRole('heading', { name: 'Maria' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+
+    press(button('Try again'))
+
+    expect(listBox()).toHaveFocus()
+    expect(await screen.findByRole('heading', { name: 'Maria' })).toBeInTheDocument()
+    expect(list).toHaveBeenCalledTimes(3)
+    expect(box).toBeEmptyDOMElement()
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument()
+  })
+
   it('a row deleted while the list is being read again stays gone', async () => {
     const added = customer('c-3', 'Maria')
     const stale = deferred<SavedCustomerList>()

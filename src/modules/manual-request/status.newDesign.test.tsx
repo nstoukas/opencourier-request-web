@@ -10,7 +10,7 @@ import DeliveryStatusPage from '../../pages/manual-request/[deliveryId]/status'
 import { createI18n } from '../../i18n/createI18n'
 import type { Language } from '../../i18n/language'
 import { shownSteps, stepNamed } from '../../test-utils/orderPageDom'
-import { formatTime } from '../../utils/format'
+import { formatDateTime, formatTime } from '../../utils/format'
 import { orderCodeOf } from '../../utils/orderCode'
 import { serverNow } from '../../utils/serverClock'
 import { DispatchChatProvider } from '../chat/DispatchChatProvider'
@@ -229,14 +229,11 @@ describe('AC-13: the steps', () => {
   const names = () => shownSteps().map((step) => step.words)
 
   it('cancelled from At your shop: three done steps and a red one with its time', async () => {
-    await open({
-      status: 'CANCELED',
-      cancelledFromStatus: 'COURIER_ARRIVED_AT_PICKUP_LOCATION',
-      cancelledAt: '2026-12-23T09:15:00.000Z',
-    })
+    const cancelledAt = new Date().toISOString()
+    await open({ status: 'CANCELED', cancelledFromStatus: 'COURIER_ARRIVED_AT_PICKUP_LOCATION', cancelledAt })
 
     expect(names()).toEqual(['Looking for a rider, done', 'Rider coming, done', 'At your shop, done', 'Cancelled, failed'])
-    expect(stepNamed('Cancelled')).toMatchObject({ state: 'failed', time: formatTime('2026-12-23T09:15:00.000Z', 'en') })
+    expect(stepNamed('Cancelled')).toMatchObject({ state: 'failed', time: formatTime(cancelledAt, 'en') })
     // Never by colour alone: the words above say it, and the name is red.
     expect(screen.getByText('Cancelled', { selector: 'li span' })).toHaveClass('text-destructive')
   })
@@ -258,6 +255,16 @@ describe('AC-13: the steps', () => {
       "At the customer's door",
       'Delivered',
     ])
+  })
+
+  it.each(['en', 'el'] as const)("a step of today shows the time alone, one of another day the day too (%s)", async (lang) => {
+    const today = new Date().toISOString()
+    const before = new Date(Date.now() - 3 * 24 * 60 * 60_000).toISOString()
+    await open({ status: 'DROPPED_OFF', createdAt: before, pickupReadyAt: today, dropoffReadyAt: before }, lang)
+
+    const times = shownSteps().map((step) => step.time)
+    expect(times).toEqual([formatDateTime(before, lang), null, null, formatTime(today, lang), null, formatDateTime(before, lang)])
+    expect(formatDateTime(before, lang)).not.toBe(formatTime(before, lang))
   })
 
   it('shows no pickup time before the pickup, though pickupReadyAt is set', async () => {
@@ -365,6 +372,27 @@ describe('AC-14: the buttons that fit the moment', () => {
 })
 
 describe('AC-22: Refresh and "Updated"', () => {
+  it('the "could not refresh" box is there, empty, before a poll fails, and the words go into that same box', async () => {
+    await open()
+    const boxes = screen.getAllByRole('status')
+    const empty = boxes.filter((box) => box.textContent === '')
+
+    server.failReads = true
+    await poll()
+
+    const words = await screen.findByText(/Could not refresh just now/)
+    const box = words.closest('[role="status"]') as HTMLElement
+    expect(empty).toContain(box)
+    expect(box.parentElement).not.toHaveClass('sr-only')
+    // This page reads again by itself, so the box has no button.
+    expect(button('Try again')).not.toBeInTheDocument()
+
+    server.failReads = false
+    await poll()
+    await waitFor(() => expect(box).toBeEmptyDOMElement())
+    expect(box).toBeInTheDocument()
+  })
+
   it('"Updated" is when an answer arrived, and a failed refresh does not move it', async () => {
     await open()
     const stamp = () => screen.getByTestId('updated-at').textContent
@@ -432,7 +460,7 @@ describe('AC-17 to AC-20: rider, customer, order and More', () => {
     expect(labels).toEqual([
       'Placed',
       'Fee',
-      'Courier compensation',
+      'Rider’s pay',
       'Pickup',
       'Pickup contact',
       'Pickup deadline',
@@ -461,6 +489,42 @@ describe('AC-17 to AC-20: rider, customer, order and More', () => {
     const section = screen.getByRole('heading', { name: 'Order' }).closest('section')!
     expect(within(section).getByText('Order total').nextElementSibling).toHaveTextContent('€18.50')
     expect(within(section).getByText('Delivery cost').nextElementSibling).toHaveTextContent('€3.56')
+  })
+})
+
+describe('the rider, said the same way in the Rider section and the legs list', () => {
+  const rider = (firstName: string | null, lastName: string | null) => ({ id: 'c-9', firstName, lastName }) as any
+
+  it.each([
+    ['a name', 'ACCEPTED', rider('Maria', 'P'), 'Maria P'],
+    ['a rider with no name', 'ACCEPTED', rider(null, null), 'Assigned'],
+    ['no rider, open', 'CREATED', null, 'No rider yet'],
+    ['no rider, ended', 'CANCELED', null, 'No rider'],
+  ])('%s', async (_what, status, courier, words) => {
+    await open({ status, courier, legNumber: 1, legCount: 2 })
+
+    const section = screen.getByRole('heading', { name: 'Rider' }).closest('section')!
+    expect(within(section).getByText(words)).toBeInTheDocument()
+    const legs = await screen.findByTestId('order-legs')
+    expect(within(legs).getByText(words)).toBeInTheDocument()
+    expect(screen.queryByText('c-9')).not.toBeInTheDocument()
+  })
+})
+
+describe('the words the restaurant reads', () => {
+  it('says "No drop off details" when an order has none', async () => {
+    await open({ dropoff: undefined })
+
+    expect(screen.getByText('No drop off details')).toBeInTheDocument()
+  })
+
+  it('asks for instructions for the rider in the Edit dialog', async () => {
+    await open()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }))
+
+    expect(screen.getByPlaceholderText('Instructions for the rider at pickup')).toBeInTheDocument()
+    expect(screen.getByPlaceholderText('Instructions for the rider at drop off')).toBeInTheDocument()
   })
 })
 

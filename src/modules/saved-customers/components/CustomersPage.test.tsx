@@ -151,7 +151,8 @@ describe('CustomersPage', () => {
     render(<CustomersPage />)
 
     // One "Loading" for a screen reader, said once (spec 0096, AC-3).
-    expect(screen.getByRole('status')).toHaveTextContent('Loading')
+    expect(screen.getAllByText('Loading')).toHaveLength(1)
+    expect(screen.getByText('Loading').closest('[role="status"]')).not.toBeNull()
   })
 
   it('renders error state when fetch fails, and clicking Try again retries load', async () => {

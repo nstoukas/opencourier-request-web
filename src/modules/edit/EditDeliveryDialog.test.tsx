@@ -1859,7 +1859,7 @@ describe('Row 178: EditDeliveryDialog - sending only changed fields and keeping 
     const TIMES = [
       ['pickupDeadlineAt', 'Pickup deadline', 'edit-pickup-deadline'],
       ['dropoffReadyAt', 'Drop off time asked', 'edit-dropoff-ready'],
-      ['dropoffDeadlineAt', 'Dropoff deadline', 'edit-dropoff-deadline'],
+      ['dropoffDeadlineAt', 'Drop off deadline', 'edit-dropoff-deadline'],
     ] as const
 
     it.each(TIMES)('an order with %s alone shows that box alone, named "%s"', async (field, label, id) => {

@@ -78,4 +78,23 @@ describe('CustomerNoticeCard (AC-25)', () => {
     render(<CustomerNoticeCard />)
     expect(await screen.findByRole('alert')).toBeInTheDocument()
   })
+
+  it('Try again asks again and moves the focus to the page\'s heading', async () => {
+    fetchNotice.mockRejectedValueOnce(new Error('down'))
+    fetchNotice.mockResolvedValue({ customerNoticeUrl: URL_ })
+    render(
+      <main id="main">
+        <h1 tabIndex={-1}>Privacy</h1>
+        <CustomerNoticeCard />
+      </main>,
+    )
+    const tryAgain = await screen.findByRole('button', { name: 'Try again' })
+    tryAgain.focus()
+
+    fireEvent.click(tryAgain)
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+    expect(await screen.findByText('For your customers')).toBeInTheDocument()
+    expect(fetchNotice).toHaveBeenCalledTimes(2)
+  })
 })
