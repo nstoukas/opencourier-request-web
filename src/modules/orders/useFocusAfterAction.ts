@@ -29,7 +29,10 @@ export function useFocusAfterAction(data: unknown) {
   return {
     // `Capture` hears the click before the button does, so the button is known when its action answers.
     onClickCapture: (event: MouseEvent) => {
-      tapped.current = (event.target as Element).closest('button')
+      const target = event.target as Element
+      // React also passes on a click in a dialog that a part in this box opened. That button is not one of the page's.
+      if (!event.currentTarget.contains(target)) return
+      tapped.current = target.closest('button')
     },
     onActed: () => {
       acted.current = true

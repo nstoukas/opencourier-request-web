@@ -256,11 +256,16 @@ export interface PartnerPaginationDto {
   nextPage: number | null
 }
 
+// Spec 0097: the two tabs of My Orders. `open` is an order not delivered, cancelled or failed.
+export type PartnerDeliveryState = 'open' | 'ended'
+
 export interface PartnerDeliveryPaginatedDto {
   data: PartnerDeliveryDto[]
   pagination?: PartnerPaginationDto
   // Spec 0017: how many days back the list reaches for ended orders (open ones always show).
   historyDays?: number
+  // Spec 0097: how many orders the search finds in each tab (all of them without a search).
+  counts?: Record<PartnerDeliveryState, number>
 }
 
 export interface ManualRequestUpdateDeliveryInput {

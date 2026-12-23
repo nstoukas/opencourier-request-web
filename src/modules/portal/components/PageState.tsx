@@ -5,14 +5,27 @@ import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, Button, Skeleton } from '../../../admin-web-components'
 import { cn } from '../../../ui-shared-utils'
 
-/** Grey blocks while the first answer is on its way. A screen reader hears "Loading" once, not one word per block. */
-export function PageLoading({ blocks = 3, className }: { blocks?: number; className?: string }) {
+/**
+ * Grey blocks while the first answer is on its way. A screen reader hears "Loading" once, not one word per block. `silent`
+ * is for a page that says its result itself.
+ */
+export function PageLoading({
+  blocks = 3,
+  className,
+  silent = false,
+}: {
+  blocks?: number
+  className?: string
+  silent?: boolean
+}) {
   const { t } = useTranslation()
   return (
     <div data-testid="page-loading">
-      <p role="status" className="sr-only">
-        {t('common.loadingLabel')}
-      </p>
+      {silent ? null : (
+        <p role="status" className="sr-only">
+          {t('common.loadingLabel')}
+        </p>
+      )}
       <div aria-hidden="true" className={cn('grid gap-4', className)}>
         {/* Array.from({ length: n }) makes a list of n empty places, one block each. */}
         {Array.from({ length: blocks }, (_unused, index) => (

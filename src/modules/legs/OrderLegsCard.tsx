@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React from 'react'
 import Link from 'next/link'
 import { useTranslation } from 'react-i18next'
 import { Button, Card, StatusBadge } from '../../admin-web-components'
@@ -7,7 +7,6 @@ import type { PartnerDeliveryDto } from '../manual-request/types'
 import { customerLine, placeLine } from '../manual-request/utils/customerErased'
 import { useFormat } from '../../i18n/useFormat'
 import { ReadyControls } from '../ready/ReadyControls'
-import { CancelOrderLegsDialog } from './CancelOrderLegsDialog'
 import { CancelOutcome } from '../cancel/CancelOutcome'
 import { LEFT_UNSPLIT_TEXT, SPLIT_CHARGE_NOTE, splitOutcomeLine } from './splitOutcome'
 import { orderCodeOf } from '../../utils/orderCode'
@@ -39,13 +38,15 @@ function LegsCustomer({ legs }: { legs: PartnerDeliveryDto[] }) {
 export function OrderLegsCard({
   order,
   onChanged,
+  onCancelAll,
 }: {
   order: Extract<HistoryItem, { kind: 'order' }>
   onChanged: () => void
+  // The page asks who wants the cancel: its dialog shows each box's answer after this card has left the list (spec 0097).
+  onCancelAll: (legs: PartnerDeliveryDto[]) => void
 }) {
   const { t } = useTranslation()
   const format = useFormat()
-  const [cancelOpen, setCancelOpen] = useState(false)
   const first = order.legs[0]
   const open = order.legs.filter((leg) => !ENDED.has(leg.status))
   const toCancel = legsToCancel(order.legs)
@@ -157,13 +158,10 @@ export function OrderLegsCard({
 
       {missing.length === 0 && toCancel.length > 0 ? (
         <div className="mt-auto pt-1">
-          <Button type="button" variant="outline" size="xl" className="px-4" onClick={() => setCancelOpen(true)}>
+          <Button type="button" variant="outline" size="xl" className="px-4" onClick={() => onCancelAll(toCancel)}>
             {t('orderLegs.cancelAll')}
           </Button>
         </div>
-      ) : null}
-      {cancelOpen ? (
-        <CancelOrderLegsDialog legs={toCancel} onClose={() => setCancelOpen(false)} onDone={onChanged} />
       ) : null}
     </Card>
   )

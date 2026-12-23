@@ -8,6 +8,7 @@ import {
   PartnerDeliveryDto,
   PartnerOrderLegsDto,
   PartnerDeliveryPaginatedDto,
+  PartnerDeliveryState,
   PartnerAvailability,
   PartnerProfileDto,
   PartnerProductReportDto,
@@ -532,6 +533,9 @@ export async function fetchPartnerSession(): Promise<{ signedIn: boolean; email:
 
 // My Orders (spec 0017, AC-4): read, then again every 30 s while the tab is visible.
 export function useListManualRequestDeliveriesQuery(options?: {
+  // Spec 0097: which tab, and what was typed in the search ('' for nothing).
+  state?: PartnerDeliveryState
+  search?: string
   page?: number
   perPage?: number
   skip?: boolean
@@ -539,13 +543,19 @@ export function useListManualRequestDeliveriesQuery(options?: {
 }) {
   const page = options?.page
   const perPage = options?.perPage
+  const state = options?.state
+  const search = options?.search
   const load = useCallback(async () => {
     const params = new URLSearchParams()
+    if (state) params.set('state', state)
+    if (search) params.set('search', search)
     if (page != null) params.set('page', String(page))
     if (perPage != null) params.set('perPage', String(perPage))
     const query = params.toString() ? `?${params}` : ''
-    return manualRequestFetch<PartnerDeliveryPaginatedDto>(`/deliveries${query}`)
-  }, [page, perPage])
+    const answer = await manualRequestFetch<PartnerDeliveryPaginatedDto>(`/deliveries${query}`)
+    // What was asked goes with the answer, so the page never takes one tab's answer for another's.
+    return { ...answer, asked: { state, search, page } }
+  }, [state, search, page, perPage])
 
   return usePolledFetch(load, { enabled: !options?.skip, intervalMs: options?.pollMs })
 }

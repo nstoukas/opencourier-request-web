@@ -14,6 +14,7 @@ import { OpenCourierSign } from './OpenCourierSign'
 import { PageFailed } from './PageState'
 import { RestaurantStrips } from './RestaurantStrips'
 import { SignInScreen } from './SignInScreen'
+import { OrderSearchMemory } from '../../orders/orderSearchMemory'
 import { DispatchChatProvider } from '../../chat/DispatchChatProvider'
 import { MessageDispatch } from '../../chat/MessageDispatch'
 import { LanguageButton, LanguageSwitch } from '../../../i18n/LanguageSwitch'
@@ -242,7 +243,9 @@ export function PortalFrame({ children }: { children: ReactNode }) {
           <RestaurantStrips />
           {/* tabIndex -1 lets the skip link move keyboard focus here, not only the scroll. */}
           <main id="main" tabIndex={-1} className={cn('mx-auto w-full px-4 py-6 outline-none sm:py-8', WIDE_PAGES.includes(router.pathname) ? 'max-w-[1120px]' : 'max-w-3xl')}>
-            <PortalSignedInContext.Provider value>{children}</PortalSignedInContext.Provider>
+            <PortalSignedInContext.Provider value>
+              <OrderSearchMemory>{children}</OrderSearchMemory>
+            </PortalSignedInContext.Provider>
           </main>
           {/* Spec 0078 (AC-25): the privacy notice is always one link away. */}
           <footer className="border-t px-4 py-2 text-sm md:px-6">

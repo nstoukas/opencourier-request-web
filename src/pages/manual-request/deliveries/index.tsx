@@ -1,42 +1,54 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import Head from 'next/head'
 import Link from 'next/link'
+import { useRouter } from 'next/router'
 import { useTranslation } from 'react-i18next'
-import { CaretLeft, CaretRight, Receipt } from '@phosphor-icons/react'
+import { CaretLeft, CaretRight, MagnifyingGlass, Receipt } from '@phosphor-icons/react'
 import { Button, toast } from '../../../admin-web-components'
-import { fetchPartnerDelivery, useListManualRequestDeliveriesQuery } from '../../../api/manualRequestApi'
-import { PartnerDeliveryDto } from '../../../modules/manual-request/types'
+import { fetchPartnerDelivery } from '../../../api/manualRequestApi'
+import { PartnerDeliveryDto, type PartnerDeliveryState } from '../../../modules/manual-request/types'
 import { serverMessage } from '../../../i18n/serverText'
 import { keyMessage, showMessage, textMessage, type ShownMessage } from '../../../i18n/shownMessage'
 import { PauseAndBusy } from '../../../modules/availability/PauseAndBusy'
 import { WaitRecordCard } from '../../../modules/availability/WaitRecordCard'
 import { CancelDeliveryDialog } from '../../../modules/cancel/CancelDeliveryDialog'
 import { EditDeliveryDialog } from '../../../modules/edit/EditDeliveryDialog'
+import { CancelOrderLegsDialog } from '../../../modules/legs/CancelOrderLegsDialog'
 import { OrderLegsCard } from '../../../modules/legs/OrderLegsCard'
 import { groupHistory } from '../../../modules/manual-request/utils/legs'
 import { OrderCard } from '../../../modules/orders/OrderCard'
+import { OrderSearch } from '../../../modules/orders/OrderSearch'
+import { OrderTabs, TAB_HREF } from '../../../modules/orders/OrderTabs'
+import { SearchResultStatus } from '../../../modules/orders/SearchResultStatus'
 import { useFocusAfterAction } from '../../../modules/orders/useFocusAfterAction'
+import { useOrderList } from '../../../modules/orders/useOrderList'
+import { focusPageHeading } from '../../../modules/portal/focusHeading'
 import { PageFailed, PageLoading, PageMessage, PageStale } from '../../../modules/portal/components/PageState'
 import { PageHeader } from '../../../modules/portal/components/PortalFrame'
-
-const PER_PAGE = 20
 
 // One column on a phone, two from a 768 px window, three from 1280 px (spec 0096, AC-4).
 const CARD_GRID = 'grid gap-4 md:grid-cols-2 xl:grid-cols-3'
 
 export default function DeliveriesPage() {
   const { t, i18n } = useTranslation()
-  const [page, setPage] = useState(1)
+  const router = useRouter()
+  // The tab is in the address (spec 0097, AC-9). Anything but "finished" is In progress.
+  const tab: PartnerDeliveryState = router.query.show === 'finished' ? 'ended' : 'open'
+  const otherTab: PartnerDeliveryState = tab === 'open' ? 'ended' : 'open'
   // The frame (PortalFrame) shows this page only once the restaurant is signed in, and handles a session
   // that ends mid visit (spec 0017, AC-5). The list refreshes every 30 s while the tab is visible (AC-4).
-  const { data, isLoading, error, refetch } = useListManualRequestDeliveriesQuery({
-    page,
-    perPage: PER_PAGE,
-  })
-  const focus = useFocusAfterAction(data)
+  const { text, changeText, search, listKey, setPage, answer, error, refetch, counts, historyDays } = useOrderList(tab)
+  const searchField = useRef<HTMLInputElement>(null)
+  const clearSearch = () => {
+    changeText('')
+    searchField.current?.focus()
+  }
+  const focus = useFocusAfterAction(answer)
 
   // The delivery whose cancel dialog is open (spec 0015: it asks first, and who wanted it).
   const [cancelingId, setCancelingId] = useState<string | null>(null)
+  // The boxes of the order whose Cancel all dialog is open.
+  const [cancelingLegs, setCancelingLegs] = useState<PartnerDeliveryDto[] | null>(null)
   const [editingDelivery, setEditingDelivery] = useState<PartnerDeliveryDto | null>(null)
   const [loadingEditId, setLoadingEditId] = useState<string | null>(null)
   // Which order's Edit did not open, and why. It stands on that order's own card until the next try.
@@ -55,11 +67,52 @@ export default function DeliveriesPage() {
     }
   }
 
-  const pagination = data?.pagination
-  const deliveries = data?.data ?? []
+  const pagination = answer?.pagination
+  const deliveries = answer?.data ?? []
+  // The tab's own number, so a page that holds no rows is not taken for an empty tab.
+  const isEmpty = answer !== undefined && (answer.counts?.[tab] ?? deliveries.length) === 0
+  const foundElsewhere = search && isEmpty ? answer?.counts?.[otherTab] ?? 0 : 0
+  const elsewhere = t(otherTab === 'open' ? 'orders.foundInOpen' : 'orders.foundInEnded', { count: foundElsewhere })
+  const resultSentence = () => {
+    if (!answer || !search) return null
+    if (!isEmpty) return t('orders.found', { count: answer.counts?.[tab] ?? deliveries.length })
+    return foundElsewhere > 0 ? `${t('orders.noneHere')}. ${elsewhere}` : t('orders.noMatch')
+  }
+
+  const emptyList = () => {
+    if (foundElsewhere > 0) {
+      return (
+        <PageMessage icon={MagnifyingGlass} title={t('orders.noneHere')}>
+          {/* The link goes with this message, so the focus moves to the page's title (AC-13). */}
+          <Button asChild size="xl" variant="outline">
+            <Link href={TAB_HREF[otherTab]} scroll={false} shallow onClick={focusPageHeading}>
+              {elsewhere}
+            </Link>
+          </Button>
+        </PageMessage>
+      )
+    }
+    if (search) {
+      return (
+        <PageMessage icon={MagnifyingGlass} title={t('orders.noMatch')} line={t('orders.noMatchLine')}>
+          <Button type="button" size="xl" variant="outline" onClick={clearSearch}>
+            {t('orders.clearSearch')}
+          </Button>
+        </PageMessage>
+      )
+    }
+    if (tab === 'ended') return <PageMessage icon={Receipt} title={t('orders.emptyEnded')} />
+    return (
+      <PageMessage icon={Receipt} title={t('orders.emptyOpen')}>
+        <Button asChild size="xl">
+          <Link href="/manual-request">{t('orderPage.newOrder')}</Link>
+        </Button>
+      </PageMessage>
+    )
+  }
 
   const list = () => {
-    if (error && !data) {
+    if (error && !answer) {
       return (
         // Try again goes once the orders are here, and the focus with it: then it moves to the page's heading.
         <div onClickCapture={focus.onClickCapture}>
@@ -74,22 +127,16 @@ export default function DeliveriesPage() {
         </div>
       )
     }
-    if (isLoading && !data) return <PageLoading blocks={6} className={CARD_GRID} />
-    if (deliveries.length === 0) {
-      return (
-        <PageMessage icon={Receipt} title={t('orders.empty')}>
-          <Button asChild size="xl">
-            <Link href="/manual-request">{t('orderPage.newOrder')}</Link>
-          </Button>
-        </PageMessage>
-      )
-    }
+    // During a search only its result is said, not "Loading" at every pause in typing.
+    if (!answer) return <PageLoading blocks={6} className={CARD_GRID} silent={search !== ''} />
+    if (isEmpty) return emptyList()
     return (
-      <div className={CARD_GRID}>
+      // An order that is cancelled leaves In progress, and its button with it: the focus then moves to the page's title.
+      <div className={CARD_GRID} onClickCapture={focus.onClickCapture}>
         {groupHistory(deliveries).map((item) =>
           // Spec 0046 (AC-6): the legs of one order show together, in one card.
           item.kind === 'order' ? (
-            <OrderLegsCard key={item.key} order={item} onChanged={refetch} />
+            <OrderLegsCard key={item.key} order={item} onChanged={refetch} onCancelAll={setCancelingLegs} />
           ) : (
             <OrderCard
               key={item.delivery.id}
@@ -115,15 +162,19 @@ export default function DeliveriesPage() {
       <div className="space-y-6">
         <PageHeader
           title={t('orders.title')}
-          description={
-            data?.historyDays ? t('orders.historyDays', { count: data.historyDays }) : t('orders.onlyYours')
-          }
+          description={tab === 'ended' && historyDays ? t('orders.period', { count: historyDays }) : undefined}
           // Busy mode and pause (specs 0029, 0095).
           actions={<PauseAndBusy />}
         />
 
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <OrderTabs current={tab} counts={counts} />
+          <OrderSearch text={text} onChange={changeText} onClear={clearSearch} fieldRef={searchField} />
+        </div>
+        <SearchResultStatus listKey={listKey} isSearching={search !== ''} sentence={resultSentence()} />
+
         {/* A poll that fails keeps the list on screen and says so; only a first load that fails shows the error alone. */}
-        <PageStale text={error && data ? t('orders.refreshFailed') : null} />
+        <PageStale text={error && answer ? t('orders.refreshFailed') : null} />
 
         {list()}
 
@@ -183,10 +234,16 @@ export default function DeliveriesPage() {
           onClose={() => setCancelingId(null)}
           onCancelled={() => {
             setCancelingId(null)
+            focus.onActed()
             toast({ title: t('orders.cancelled') })
             refetch()
           }}
         />
+      ) : null}
+
+      {/* On the page and not in the card, so its answers stay on screen when the order leaves the list. */}
+      {cancelingLegs ? (
+        <CancelOrderLegsDialog legs={cancelingLegs} onClose={() => setCancelingLegs(null)} onDone={refetch} />
       ) : null}
     </>
   )

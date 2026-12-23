@@ -14,6 +14,7 @@ import { OrderLegsSection } from '../../../modules/legs/OrderLegsSection'
 import type { PartnerDeliveryDto } from '../../../modules/manual-request/types'
 import { estimateShown } from '../../../modules/manual-request/utils/orderTimes'
 import { OrderActions } from '../../../modules/orders/OrderActions'
+import { TAB_HREF } from '../../../modules/orders/OrderTabs'
 import { OrderContents } from '../../../modules/orders/OrderContents'
 import { OrderCustomer } from '../../../modules/orders/OrderCustomer'
 import { OrderHeading } from '../../../modules/orders/OrderHeading'
@@ -96,7 +97,8 @@ function OrderPage({ deliveryId, customerSave }: OrderPageProps) {
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
-            href="/manual-request/deliveries"
+            // An ended order stands in the Finished tab (spec 0097, AC-22).
+            href={TAB_HREF[data && !estimateShown(data.status) ? 'ended' : 'open']}
             className="inline-flex min-h-12 items-center gap-2 underline underline-offset-2"
           >
             <ArrowLeft className="size-5 shrink-0" />
