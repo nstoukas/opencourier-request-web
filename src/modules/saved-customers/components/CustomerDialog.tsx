@@ -14,7 +14,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   Form,
@@ -116,6 +115,9 @@ function loadedPin(customer: SavedCustomer | null): ConfirmedPin | null {
   return { latitude: customer.latitude, longitude: customer.longitude, pinKey: pinKey(initialValues(customer)) }
 }
 
+// 48 px high and 16 px text at every width (spec 0096, AC-1), as on the order form.
+const CONTROL_48 = 'h-12 text-base md:text-base'
+
 function optional(value: string | undefined): string | null {
   const trimmed = value?.trim() ?? ''
   return trimmed === '' ? null : trimmed
@@ -167,7 +169,7 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
   useEffect(() => {
     pointPinKeyRef.current = pinKey(form.getValues())
   }, [latitude, longitude, form])
-  // The street, city or postcode changed after the point was set: the point belonged to the old address.
+  // The street or city changed after the point was set: the point belonged to the old address.
   useEffect(() => {
     if (currentPinKey === pointPinKeyRef.current) return
     if (!hasValidCoordinates(form.getValues('dropoffLatitude'), form.getValues('dropoffLongitude'))) return
@@ -298,14 +300,15 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
   return (
     // onOpenChange(false) is Radix closing the dialog (Escape, the X, a click outside).
     <Dialog open onOpenChange={(open) => !open && !isSaving && onClose()}>
-      <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{isEdit ? t('customerDialog.editTitle') : t('customerDialog.addTitle')}</DialogTitle>
-          <DialogDescription>{t('customerDialog.description')}</DialogDescription>
+      {/* Less padding on a phone, so the fields keep their room. */}
+      <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto p-4 sm:p-6">
+        <DialogHeader className="pr-6 text-left">
+          <DialogTitle className="text-xl">{isEdit ? t('customerDialog.editTitle') : t('customerDialog.addTitle')}</DialogTitle>
+          <DialogDescription className="text-base">{t('customerDialog.description')}</DialogDescription>
         </DialogHeader>
 
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(save)} className="space-y-4" noValidate>
+          <form onSubmit={form.handleSubmit(save)} className="min-w-0 space-y-4" noValidate>
             <FormField
               control={form.control}
               name="name"
@@ -313,7 +316,7 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
                 <FormItem>
                   <FormLabel>{t('customerDialog.name')}</FormLabel>
                   <FormControl>
-                    <Input autoComplete="off" {...field} />
+                    <Input autoComplete="off" className={CONTROL_48} {...field} />
                   </FormControl>
                   <LimitCounter length={field.value?.trim().length ?? 0} limit={CUSTOMER_NAME_MAX} />
                   <FormMessage />
@@ -327,7 +330,13 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
                 <FormItem>
                   <FormLabel>{t('form.phone')}</FormLabel>
                   <FormControl>
-                    <Input type="tel" autoComplete="off" placeholder={t('form.phonePlaceholder')} {...field} />
+                    <Input
+                      type="tel"
+                      autoComplete="off"
+                      placeholder={t('form.phonePlaceholder')}
+                      className={CONTROL_48}
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -351,15 +360,16 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
                 onMove={movePin}
                 onConfirm={confirmPin}
                 message={pinMessage ? t(pinMessage) : null}
+                large
               />
             ) : (
               <div className="space-y-2">
                 {pinMessage ? (
-                  <p role="alert" className="text-sm text-destructive">
+                  <p role="alert" className="text-destructive">
                     {t(pinMessage)}
                   </p>
                 ) : null}
-                <Button type="button" variant="outline" className="w-full" onClick={showOnMap} disabled={isLocating}>
+                <Button type="button" variant="outline" size="xl" className="w-full" onClick={showOnMap} disabled={isLocating}>
                   {isLocating ? t('form.findingAddress') : t('form.showOnMap')}
                 </Button>
               </div>
@@ -378,7 +388,7 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
                       {t('form.floor')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
                     </FormLabel>
                     <FormControl>
-                      <Input autoComplete="off" placeholder={t('form.floorPlaceholder')} {...field} />
+                      <Input autoComplete="off" placeholder={t('form.floorPlaceholder')} className={CONTROL_48} {...field} />
                     </FormControl>
                     <LimitCounter length={field.value?.length ?? 0} limit={FLOOR_MAX} />
                     <FormMessage />
@@ -394,7 +404,7 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
                       {t('form.doorbell')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
                     </FormLabel>
                     <FormControl>
-                      <Input autoComplete="off" placeholder={t('form.doorbellPlaceholder')} {...field} />
+                      <Input autoComplete="off" placeholder={t('form.doorbellPlaceholder')} className={CONTROL_48} {...field} />
                     </FormControl>
                     <LimitCounter length={field.value?.length ?? 0} limit={DOORBELL_MAX} />
                     <FormMessage />
@@ -412,7 +422,12 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
                     {t('customerDialog.riderNotes')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
                   </FormLabel>
                   <FormControl>
-                    <Textarea rows={2} className="resize-none" placeholder={t('customerDialog.riderNotesPlaceholder')} {...field} />
+                    <Textarea
+                      rows={2}
+                      className="resize-none md:text-base"
+                      placeholder={t('customerDialog.riderNotesPlaceholder')}
+                      {...field}
+                    />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -421,20 +436,21 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
 
             {error ? (
               <Alert variant="destructive">
-                <WarningCircle className="size-4" aria-hidden="true" />
-                <AlertDescription>{showMessage(error, t)}</AlertDescription>
+                <WarningCircle className="size-5" aria-hidden="true" />
+                <AlertDescription className="text-base">{showMessage(error, t)}</AlertDescription>
               </Alert>
             ) : null}
 
-            <DialogFooter className="gap-2">
-              <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
-                {t('common.cancel')}
-              </Button>
-              <Button type="submit" disabled={isSaving}>
+            {/* Spec 0096 (AC-32): full width, one under the other, the action first. */}
+            <div className="grid gap-2">
+              <Button type="submit" size="xl" disabled={isSaving}>
                 {isSaving ? <Spinner className="mr-2" label={t('common.saving')} /> : null}
                 {isSaving ? t('common.saving') : t('common.save')}
               </Button>
-            </DialogFooter>
+              <Button type="button" variant="outline" size="xl" onClick={onClose} disabled={isSaving}>
+                {t('common.cancel')}
+              </Button>
+            </div>
           </form>
         </Form>
       </DialogContent>

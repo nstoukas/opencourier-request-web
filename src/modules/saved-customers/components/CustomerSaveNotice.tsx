@@ -20,8 +20,8 @@ export function CustomerSaveNotice({ code }: { code: unknown }) {
   if (!isFailure(code)) return null
   return (
     <Alert variant="warning">
-      <Warning className="size-4" aria-hidden="true" />
-      <AlertDescription>{t(CUSTOMER_SAVE_NOTICES[code])}</AlertDescription>
+      <Warning className="size-5" aria-hidden="true" />
+      <AlertDescription className="text-base">{t(CUSTOMER_SAVE_NOTICES[code])}</AlertDescription>
     </Alert>
   )
 }

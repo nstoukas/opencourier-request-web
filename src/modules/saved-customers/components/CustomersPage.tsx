@@ -1,32 +1,31 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
-import { AddressBook, MagnifyingGlass, Plus, WarningCircle } from '@phosphor-icons/react'
+import { AddressBook, MagnifyingGlass, Plus } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import {
-  Alert,
-  AlertDescription,
   Button,
   Input,
-  Skeleton,
   Spinner,
   useToast,
 } from '../../../admin-web-components'
 import { PageHeader } from '../../portal/components/PortalFrame'
+import { PageFailed, PageLoading, PageMessage, PageStale } from '../../portal/components/PageState'
 import { listSavedCustomers } from '../../../api/savedCustomersApi'
 import { MIN_SEARCH_LENGTH, SEARCH_PAUSE_MS } from '../hooks/useSavedCustomerSearch'
-import type { SavedCustomer } from '../types'
+import type { SavedCustomer, SavedCustomerError } from '../types'
 import { CustomerCard } from './CustomerCard'
 import { CustomerDialog } from './CustomerDialog'
 import { DeleteCustomerDialog } from './DeleteCustomerDialog'
-import { isTooManyRequests } from '../../../i18n/serverText'
+import { isTooManyRequests, serverMessage } from '../../../i18n/serverText'
 
 // Customers per page of the list (spec 0005, request-web design).
 export const CUSTOMERS_PAGE_SIZE = 20
 
 type ListState =
   | { status: 'loading' }
-  // `tooManyRequests`: refused for too many requests in a minute (spec 0065), said as such.
-  | { status: 'error'; tooManyRequests?: boolean }
-  | { status: 'ready'; items: SavedCustomer[]; total: number; page: number }
+  // The error itself, worded where it is shown, so a language switch rewords it.
+  | { status: 'error'; error: SavedCustomerError }
+  // `search`: what these customers were searched with. `stale`: reading them again failed (spec 0096, AC-3).
+  | { status: 'ready'; items: SavedCustomer[]; total: number; page: number; search: string; stale: boolean }
 
 /**
  * The restaurant's saved customers (spec 0005, AC-2): search, add, edit and delete, most recently
@@ -34,7 +33,7 @@ type ListState =
  * restaurant's customers ever come back from the backend.
  */
 export function CustomersPage() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { toast } = useToast()
   const [query, setQuery] = useState('')
   // The search actually sent: the typed text after a 300 ms pause, or '' under 2 characters.
@@ -48,8 +47,8 @@ export function CustomersPage() {
   const [reloadCount, setReloadCount] = useState(0)
   const listRef = useRef<HTMLDivElement>(null)
   const countRef = useRef<HTMLParagraphElement>(null)
-  // Bumped by every first page load. A Show more answer that arrives after a newer search (or a
-  // reload) belongs to another list and is dropped.
+  // Bumped when a first page load starts and again when its answer arrives. A Show more answer that arrives after a newer
+  // search (or a reload) belongs to another list and is dropped.
   const listVersion = useRef(0)
 
   useEffect(() => {
@@ -58,17 +57,22 @@ export function CustomersPage() {
     return () => clearTimeout(timer)
   }, [query])
 
-  // The first page for the current search. Only the latest load counts: a change aborts the one before.
+  // The first page for the current search. Only the latest load counts: a change aborts the one before. Reading the same
+  // search again (after an Add) keeps the list on screen meanwhile, and also when it fails (spec 0096, AC-3).
   useEffect(() => {
     const controller = new AbortController()
     listVersion.current += 1
-    setList({ status: 'loading' })
+    const isShown = (current: ListState) => current.status === 'ready' && current.search === search
+    setList((current) => (isShown(current) ? current : { status: 'loading' }))
     listSavedCustomers({ q: search || undefined, page: 1, perPage: CUSTOMERS_PAGE_SIZE }, controller.signal)
       .then((result) => {
-        if (!controller.signal.aborted) setList({ status: 'ready', items: result.items, total: result.total, page: 1 })
+        if (controller.signal.aborted) return
+        listVersion.current += 1
+        setList({ status: 'ready', items: result.items, total: result.total, page: 1, search, stale: false })
       })
       .catch((err) => {
-        if (!controller.signal.aborted) setList({ status: 'error', tooManyRequests: isTooManyRequests(err) })
+        if (controller.signal.aborted) return
+        setList((current) => (isShown(current) ? { ...current, stale: true } : { status: 'error', error: err }))
       })
     return () => controller.abort()
   }, [search, reloadCount])
@@ -88,7 +92,7 @@ export function CustomersPage() {
         const items = [...current.items, ...added]
         // The last page: the Show more button goes away while it has focus, so focus moves to the count.
         if (items.length >= next.total) setTimeout(() => countRef.current?.focus(), 0)
-        return { status: 'ready', items, total: next.total, page: current.page + 1 }
+        return { ...current, items, total: next.total, page: current.page + 1 }
       })
     } catch (err) {
       toast({
@@ -138,16 +142,16 @@ export function CustomersPage() {
         title={t('customers.title')}
         description={t('customers.description')}
         actions={
-          <Button type="button" onClick={() => setEditing('add')}>
-            <Plus className="mr-1.5 size-4" aria-hidden="true" />
-            {t('customers.add')}
+          <Button type="button" size="xl" onClick={() => setEditing('add')}>
+            <Plus className="mr-2" aria-hidden="true" />
+            {t('customers.addCustomer')}
           </Button>
         }
       />
 
       <div className="relative">
         <MagnifyingGlass
-          className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
         />
         <Input
@@ -156,47 +160,30 @@ export function CustomersPage() {
           onChange={(event) => setQuery(event.target.value)}
           placeholder={t('customers.searchPlaceholder')}
           aria-label={t('customers.searchLabel')}
-          className="pl-9"
+          className="h-12 pl-10 text-base md:text-base"
         />
       </div>
 
+      {list.status === 'ready' && list.stale ? <PageStale text={t('customers.refreshFailed')} /> : null}
+
       {/* tabIndex -1: focus can be moved here after a delete, without adding a tab stop. */}
-      <div ref={listRef} tabIndex={-1} className="space-y-3 outline-none" aria-busy={list.status === 'loading'}>
+      <div ref={listRef} tabIndex={-1} className="outline-none" aria-busy={list.status === 'loading'}>
         {list.status === 'loading' ? (
-          <div className="space-y-3" aria-label={t('customers.loading')}>
-            {[0, 1, 2].map((key) => (
-              <Skeleton key={key} className="h-24 w-full rounded-xl" />
-            ))}
-          </div>
+          <PageLoading blocks={4} />
         ) : list.status === 'error' ? (
-          <Alert variant="destructive">
-            <WarningCircle className="size-4" aria-hidden="true" />
-            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-              <span>{t(list.tooManyRequests ? 'common.tooManyRequests' : 'customers.loadFailed')}</span>
-              <Button type="button" variant="outline" size="sm" onClick={() => setReloadCount((count) => count + 1)}>
-                {t('common.tryAgain')}
-              </Button>
-            </AlertDescription>
-          </Alert>
+          <PageFailed
+            title={t('customers.loadFailed')}
+            line={serverMessage(list.error, i18n) ?? t('common.checkConnection')}
+            onRetry={() => setReloadCount((count) => count + 1)}
+          />
         ) : list.items.length === 0 ? (
           isSearching ? (
-            <p className="rounded-xl border border-dashed p-8 text-center text-sm text-muted-foreground">
-              {t('customers.noMatch')}
-            </p>
+            <PageMessage icon={MagnifyingGlass} title={t('customers.noMatch')} />
           ) : (
-            <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed p-10 text-center">
-              <AddressBook className="size-10 text-muted-foreground" aria-hidden="true" />
-              <p className="max-w-sm text-sm text-muted-foreground">
-                {t('customers.empty')}
-              </p>
-              <Button type="button" variant="outline" onClick={() => setEditing('add')}>
-                <Plus className="mr-1.5 size-4" aria-hidden="true" />
-                {t('customers.addCustomer')}
-              </Button>
-            </div>
+            <PageMessage icon={AddressBook} title={t('customers.empty')} line={t('customers.emptyLine')} />
           )
         ) : (
-          <ul className="space-y-3">
+          <ul className="divide-y border-b">
             {list.items.map((customer) => (
               <li key={customer.id}>
                 <CustomerCard customer={customer} onEdit={setEditing} onDelete={setDeleting} />
@@ -207,17 +194,17 @@ export function CustomersPage() {
       </div>
 
       {list.status === 'ready' && list.items.length > 0 ? (
-        <div className="flex flex-col items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          {/* aria-live: a screen reader hears the new count after Show more, without moving focus. */}
+          <p ref={countRef} tabIndex={-1} className="tabular-nums text-muted-foreground outline-none" aria-live="polite">
+            {t('customers.countOf', { shown: list.items.length, total: list.total })}
+          </p>
           {list.items.length < list.total ? (
-            <Button type="button" variant="outline" onClick={showMore} disabled={isLoadingMore}>
+            <Button type="button" variant="outline" size="xl" onClick={showMore} disabled={isLoadingMore}>
               {isLoadingMore ? <Spinner className="mr-2" label={t('customers.loadingMore')} /> : null}
               {t('customers.showMore')}
             </Button>
           ) : null}
-          {/* aria-live: a screen reader hears the new count after Show more, without moving focus. */}
-          <p ref={countRef} tabIndex={-1} className="text-sm text-muted-foreground outline-none" aria-live="polite">
-            {t('customers.countOf', { shown: list.items.length, total: list.total })}
-          </p>
         </div>
       ) : null}
 

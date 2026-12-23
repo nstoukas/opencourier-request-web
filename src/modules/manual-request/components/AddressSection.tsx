@@ -1,8 +1,9 @@
 /**
  * The drop off address, in two places: the order form (spec 0006: one search box, with a typed fallback
  * behind "Can't find it? Type it") and, `compact`, the saved customer dialog (spec 0005: search plus
- * the street, city and ZIP fields; floor and doorbell are the dialog's own fields since spec 0016). Picking a search result fills the address
- * fields and the map point.
+ * the street and city fields; floor and doorbell are the dialog's own fields since spec 0016). Picking a search
+ * result fills the address fields and the map point. The postal code has no box (spec 0096, AC-26): a result sets it,
+ * a new typed street or town clears it.
  */
 import React, { useEffect, useId, useRef, useState } from 'react'
 import { Control, FieldValues, Path, useController, useFormContext, useFormState } from 'react-hook-form'
@@ -45,8 +46,8 @@ interface AddressSectionProps<T extends FieldValues> {
   control: Control<T>
   prefix: AddressFieldPrefix
   label: string
-  // `?` = optional. Compact (the saved customer dialog, spec 0005): the typed fields always show, with
-  // floor and doorbell, city and ZIP. Without it, the order form's search box and typed fallback.
+  // `?` = optional. Compact (the saved customer dialog, spec 0005): the typed fields always show.
+  // Without it, the order form's search box and typed fallback.
   compact?: boolean
   // What the search box starts with, e.g. a saved customer's address when editing it.
   initialQuery?: string
@@ -71,7 +72,8 @@ export function AddressSection<T extends FieldValues>({
 }: AddressSectionProps<T>) {
   const { t } = useTranslation()
   const { setValue, getValues, getFieldState } = useFormContext<T>()
-  const field = (name: string) => `${prefix}Address.${name}` as Path<T>
+  const address = `${prefix}Address` as Path<T>
+  const field = (name: string) => `${address}.${name}` as Path<T>
   const coord = (name: string) => `${prefix}${name.charAt(0).toUpperCase()}${name.slice(1)}` as Path<T>
   const searchId = useId()
   const streetErrorId = `${searchId}-street-error`
@@ -106,6 +108,16 @@ export function AddressSection<T extends FieldValues>({
   const streetError = getFieldState(field('streetAddress.0'), streetState).error
   const cityState = useFormState({ control, name: field('city') })
   const cityError = getFieldState(field('city'), cityState).error
+
+  // Spec 0096 (AC-26): a new street or town typed by hand clears the postal code, because nobody sees it and an old
+  // code must not go with a new address. "New" is the pin's own rule (addressPinKey), so the code goes exactly when the
+  // pin does: a tap into a field, a space at the end or a capital letter keeps both.
+  const typeAddress = (change: () => void) => {
+    const keyBefore = addressPinKey(getValues(address))
+    change()
+    if (addressPinKey(getValues(address)) === keyBefore) return
+    setValue(field('zipCode'), '' as any, { shouldDirty: true })
+  }
 
   const openTyping = () => {
     setTyping(true)
@@ -207,8 +219,8 @@ export function AddressSection<T extends FieldValues>({
     set(coord('Longitude'), 0)
   }
 
-  // 48 px and 16 px text at every width in the order form (spec 0006, AC-3); the dialog keeps its own sizes.
-  const control48 = compact ? '' : 'h-12 text-base md:text-base'
+  // 48 px and 16 px text at every width (spec 0006, AC-3; spec 0096, AC-1).
+  const control48 = 'h-12 text-base md:text-base'
   const searchShowsStreetError = !compact && streetError
 
   return (
@@ -232,7 +244,7 @@ export function AddressSection<T extends FieldValues>({
               type="text"
               placeholder={compact ? t('address.searchPlaceholder') : t('address.streetPlaceholder')}
               value={query}
-              className={cn('pl-8', compact ? 'pr-8' : 'pr-12', control48)}
+              className={cn('pl-8 pr-12', control48)}
               aria-invalid={searchShowsStreetError ? true : undefined}
               aria-describedby={searchShowsStreetError ? streetErrorId : undefined}
               onChange={(e) => {
@@ -247,10 +259,7 @@ export function AddressSection<T extends FieldValues>({
                 onClick={handleClear}
                 // The button shows only an icon, so this is the name a screen reader says.
                 aria-label={t('address.clearSearch')}
-                className={cn(
-                  'absolute right-0 top-1/2 -translate-y-1/2 inline-flex items-center justify-center text-muted-foreground hover:text-foreground',
-                  compact ? 'right-2' : 'size-12',
-                )}
+                className="absolute right-0 top-1/2 inline-flex size-12 -translate-y-1/2 items-center justify-center text-muted-foreground hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -260,15 +269,14 @@ export function AddressSection<T extends FieldValues>({
             type="button"
             onClick={handleSearch}
             disabled={isSearching || !query.trim()}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-md border border-border-strong px-3 py-2 text-sm font-medium bg-background shadow-sm hover:bg-accent disabled:opacity-50 transition-colors',
-              compact ? 'h-9' : 'h-12 px-4 text-base',
-            )}
+            className="inline-flex h-12 items-center gap-1.5 rounded-md border border-border-strong bg-background px-4 py-2 text-base font-medium shadow-sm transition-colors hover:bg-accent disabled:opacity-50"
           >
             {isSearching
               ? <Spinner label={t('address.searching')} />
               : <MagnifyingGlass className="h-4 w-4" />}
-            {t('address.search')}
+            {/* The dialog is narrower than the page: on a phone its button shows the glass alone, or the box would have
+                no room for an address. The word stays for a screen reader. */}
+            <span className={compact ? 'sr-only sm:not-sr-only' : undefined}>{t('address.search')}</span>
           </button>
         </div>
 
@@ -276,15 +284,12 @@ export function AddressSection<T extends FieldValues>({
             on a phone or in a scrolling dialog). */}
         <div ref={answerRef}>
           {showResults && results.length > 0 && (
-            <ul className="relative mt-1 w-full rounded-md border bg-popover max-h-72 overflow-auto text-sm">
+            <ul className="relative mt-1 w-full rounded-md border bg-popover max-h-72 overflow-auto">
               {results.map((r) => (
                 <li key={r.place_id}>
                   <button
                     type="button"
-                    className={cn(
-                      'flex w-full items-center gap-3 break-words px-3 py-2 text-left transition-colors hover:bg-accent',
-                      compact ? '' : 'min-h-12 text-base',
-                    )}
+                    className="flex min-h-12 w-full items-center gap-3 break-words px-3 py-2 text-left text-base transition-colors hover:bg-accent"
                     onClick={() => handleSelect(r)}
                   >
                     <MapPin className="size-5 shrink-0 text-muted-foreground" />
@@ -299,9 +304,7 @@ export function AddressSection<T extends FieldValues>({
               ))}
             </ul>
           )}
-          {searchErrorKey && (
-            <p className={cn('mt-1 text-destructive', compact ? 'text-sm' : 'text-base')}>{t(searchErrorKey)}</p>
-          )}
+          {searchErrorKey && <p className="mt-1 text-base text-destructive">{t(searchErrorKey)}</p>}
         </div>
         {searchShowsStreetError && (
           <p id={streetErrorId} className="mt-1 text-base font-medium text-destructive">
@@ -311,15 +314,20 @@ export function AddressSection<T extends FieldValues>({
       </div>
 
       {compact ? (
-        <div className="grid grid-cols-1 sm:grid-cols-6 gap-3">
+        <div className="space-y-3">
           <FormField
             control={control}
             name={field('streetAddress.0')}
             render={({ field: f }) => (
-              <FormItem className="sm:col-span-6">
+              <FormItem>
                 <FormLabel>{t('address.streetAndNumber')}</FormLabel>
                 <FormControl>
-                  <Input placeholder={t('address.streetPlaceholder')} {...f} />
+                  <Input
+                    placeholder={t('address.streetPlaceholder')}
+                    className={control48}
+                    {...f}
+                    onChange={(event) => typeAddress(() => f.onChange(event))}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -330,24 +338,15 @@ export function AddressSection<T extends FieldValues>({
             control={control}
             name={field('city')}
             render={({ field: f }) => (
-              <FormItem className="sm:col-span-4">
+              <FormItem>
                 <FormLabel>{t('address.city')}</FormLabel>
                 <FormControl>
-                  <Input placeholder={t('address.cityPlaceholder')} {...f} />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          <FormField
-            control={control}
-            name={field('zipCode')}
-            render={({ field: f }) => (
-              <FormItem className="sm:col-span-2">
-                <FormLabel>{t('address.postcode')}</FormLabel>
-                <FormControl>
-                  <Input placeholder={t('address.postcodePlaceholder')} {...f} />
+                  <Input
+                    placeholder={t('address.cityPlaceholder')}
+                    className={control48}
+                    {...f}
+                    onChange={(event) => typeAddress(() => f.onChange(event))}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -363,7 +362,7 @@ export function AddressSection<T extends FieldValues>({
               ref={street.field.ref}
               name={street.field.name}
               value={street.field.value ?? ''}
-              onChange={street.field.onChange}
+              onChange={(event) => typeAddress(() => street.field.onChange(event))}
               onBlur={street.field.onBlur}
               placeholder={t('address.streetPlaceholder')}
               autoComplete="off"
@@ -379,7 +378,12 @@ export function AddressSection<T extends FieldValues>({
               <FormItem>
                 <FormLabel>{t('address.town')}</FormLabel>
                 <FormControl>
-                  <Input autoComplete="off" className={control48} {...f} />
+                  <Input
+                    autoComplete="off"
+                    className={control48}
+                    {...f}
+                    onChange={(event) => typeAddress(() => f.onChange(event))}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
