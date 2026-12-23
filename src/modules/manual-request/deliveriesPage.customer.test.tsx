@@ -122,11 +122,9 @@ function orderPageDropoffSection(lang: Lang = 'en'): HTMLElement {
   return section
 }
 
-// Helper to get the Dropoff block inside a single-order card on My Orders.
-function listDropoffBlock(lang: Lang = 'en'): HTMLElement {
-  const block = screen.getByText(WORDS[lang].dropoff).parentElement
-  if (!block) throw new Error('Dropoff block not found on My Orders')
-  return block
+// The block under a single order's code and badge: who it is for and where (spec 0096, AC-5: no "Dropoff" label).
+function listDropoffBlock(): HTMLElement {
+  return screen.getByTestId('order-code').closest('h2')!.parentElement!.nextElementSibling as HTMLElement
 }
 
 beforeEach(() => {
@@ -163,10 +161,10 @@ describe('Row 325: My Orders shows who each order is for', () => {
 
       // 1. Check My Orders
       const listView = renderMyOrders([order], 'en')
-      const listDropoff = listDropoffBlock('en')
+      const listDropoff = listDropoffBlock()
       const listLines = Array.from(listDropoff.children).map((el) => el.textContent)
-      expect(listLines).toEqual(['Dropoff', 'Ελένη Παπαδοπούλου', expectedAddress])
-      const listAddressText = listLines[2]
+      expect(listLines).toEqual(['Ελένη Παπαδοπούλου', expectedAddress])
+      const listAddressText = listLines[1]
       listView.unmount()
 
       // 2. Check the order's own page for the exact same order
@@ -178,13 +176,12 @@ describe('Row 325: My Orders shows who each order is for', () => {
       expect(listAddressText).toBe(pageAddressText)
     })
 
-    it('shows only customer name and address under Dropoff on My Orders (nothing extra beyond the order page)', () => {
+    it('shows only customer name and address for the customer on My Orders (nothing extra beyond the order page)', () => {
       const order = singleOrder()
       const { container } = renderMyOrders([order], 'en')
 
-      const dropoff = listDropoffBlock('en')
+      const dropoff = listDropoffBlock()
       expect(Array.from(dropoff.children).map((el) => el.textContent)).toEqual([
-        'Dropoff',
         'Ελένη Παπαδοπούλου',
         'Ιάσονος 12, 38221 Βόλος, Θεσσαλία',
       ])
@@ -217,7 +214,7 @@ describe('Row 325: My Orders shows who each order is for', () => {
         })
 
         const listView = renderMyOrders([order], 'en')
-        expect(within(listDropoffBlock('en')).getByText(expectedAddress)).toBeInTheDocument()
+        expect(within(listDropoffBlock()).getByText(expectedAddress)).toBeInTheDocument()
         listView.unmount()
 
         await renderOrderPage(order, 'en')
@@ -259,9 +256,9 @@ describe('Row 325: My Orders shows who each order is for', () => {
     it('shows the erased sentence and the remaining town, with no empty name, no "undefined", and no stray comma', () => {
       const { container } = renderMyOrders([erasedOrder('Βόλος')], lang)
 
-      const dropoff = listDropoffBlock(lang)
+      const dropoff = listDropoffBlock()
       const lines = Array.from(dropoff.children).map((el) => el.textContent)
-      expect(lines).toEqual([words.dropoff, words.erased, 'Βόλος'])
+      expect(lines).toEqual([words.erased, 'Βόλος'])
       // No stray comma around the town, no empty text, no "undefined" or "null".
       expect(dropoff.textContent).not.toContain(',')
       expect(container.textContent).not.toMatch(/undefined|null/)
@@ -273,9 +270,9 @@ describe('Row 325: My Orders shows who each order is for', () => {
     it('shows only the erased sentence when no town is left (no dash, no stray comma, no empty line)', () => {
       const { container } = renderMyOrders([erasedOrder(null)], lang)
 
-      const dropoff = listDropoffBlock(lang)
+      const dropoff = listDropoffBlock()
       const lines = Array.from(dropoff.children).map((el) => el.textContent)
-      expect(lines).toEqual([words.dropoff, words.erased])
+      expect(lines).toEqual([words.erased])
       expect(dropoff.textContent).not.toContain('—')
       expect(dropoff.textContent).not.toContain(',')
       expect(container.textContent).not.toMatch(/undefined|null/)
@@ -289,7 +286,8 @@ describe('Row 325: My Orders shows who each order is for', () => {
 
       expect(screen.getByTestId('order-code')).toHaveTextContent('#-325-1')
       expect(screen.getByText('Your reference: ORD-325')).toBeInTheDocument()
-      expect(screen.queryByText('Dropoff')).not.toBeInTheDocument()
+      expect(screen.queryByText('Ελένη Παπαδοπούλου')).not.toBeInTheDocument()
+      expect(screen.queryByText(/Ιάσονος/)).not.toBeInTheDocument()
       expect(container.textContent).not.toMatch(/undefined|null/)
     })
 
@@ -307,7 +305,7 @@ describe('Row 325: My Orders shows who each order is for', () => {
   describe('very long customer name with no spaces keeps wrapping classes', () => {
     const LONG_NAME = 'ΠαπαδοπουλοκωνσταντινοπουλοςΧωριςΚεναΓιαΤριακοσιαΕξηνταΠιξελ'
 
-    it('single-order dropoff column keeps min-w-0 and break-words so it wraps inside the grid', () => {
+    it('single-order card keeps min-w-0 and break-words so it wraps inside the grid', () => {
       const order = singleOrder({
         dropoff: {
           ...singleOrder().dropoff!,
@@ -316,10 +314,12 @@ describe('Row 325: My Orders shows who each order is for', () => {
       })
       renderMyOrders([order], 'el')
 
-      const dropoff = listDropoffBlock('el')
+      const dropoff = listDropoffBlock()
       expect(within(dropoff).getByText(LONG_NAME)).toBeInTheDocument()
-      expect(dropoff).toHaveClass('min-w-0')
-      expect(dropoff).toHaveClass('break-words')
+      // The classes moved from the old drop off column to the card itself.
+      const card = dropoff.parentElement!
+      expect(card).toHaveClass('min-w-0')
+      expect(card).toHaveClass('break-words')
     })
 
     it('multi-leg card customer line keeps break-words so a long unbroken name wraps', () => {
@@ -341,9 +341,9 @@ describe('Row 325: My Orders shows who each order is for', () => {
       renderMyOrders(legs, 'el')
 
       const card = screen.getByTestId('order-legs-card')
-      const customerParagraph = within(card).getByText(new RegExp(LONG_NAME)).closest('p')
-      expect(customerParagraph).not.toBeNull()
-      expect(customerParagraph).toHaveClass('break-words')
+      const customerParagraph = within(card).getByText(new RegExp(LONG_NAME))
+      expect(customerParagraph.closest('.break-words')).toBe(card)
+      expect(card).toHaveClass('min-w-0')
     })
   })
 
@@ -369,8 +369,11 @@ describe('Row 325: My Orders shows who each order is for', () => {
       // 1. My Orders legs card
       const listView = renderMyOrders(legs, 'en')
       const card = screen.getByTestId('order-legs-card')
-      const customerLineEl = within(card).getByText(/Ελένη Παπαδοπούλου/)
-      expect(customerLineEl.textContent).toBe('Ελένη Παπαδοπούλου · Πάροδος 3 3, 38221 Βόλος')
+      const block = within(card).getByText('Ελένη Παπαδοπούλου').parentElement!
+      expect(Array.from(block.children).map((el) => el.textContent)).toEqual([
+        'Ελένη Παπαδοπούλου',
+        'Πάροδος 3 3, 38221 Βόλος',
+      ])
       listView.unmount()
 
       // 2. Order's own page for leg 1 prints the exact same address string
@@ -405,21 +408,24 @@ describe('Row 325: My Orders shows who each order is for', () => {
             }),
           )
 
+        // The customer and the town are two lines of one block.
+        const linesOfErased = () => {
+          const block = within(screen.getByTestId('order-legs-card')).getByText(words.erased).parentElement!
+          return Array.from(block.children).map((el) => el.textContent)
+        }
+
         // With town left
         const withTown = renderMyOrders(erasedLegs('Βόλος'), lang)
-        const cardWithTown = screen.getByTestId('order-legs-card')
-        const lineWithTown = within(cardWithTown).getByText(new RegExp(words.erased))
-        expect(lineWithTown.textContent).toBe(`${words.erased} · Βόλος`)
-        expect(lineWithTown.textContent).not.toContain(',')
+        expect(linesOfErased()).toEqual([words.erased, 'Βόλος'])
+        expect(within(screen.getByTestId('order-legs-card')).getByText(words.erased).parentElement!.textContent).not.toContain(',')
         withTown.unmount()
 
-        // Without town left: no " · " and no "—"
+        // Without town left: the sentence alone, no " · " and no "—"
         const withoutTown = renderMyOrders(erasedLegs(null), lang)
-        const cardWithoutTown = screen.getByTestId('order-legs-card')
-        const lineWithoutTown = within(cardWithoutTown).getByText(new RegExp(words.erased))
-        expect(lineWithoutTown.textContent).toBe(words.erased)
-        expect(lineWithoutTown.textContent).not.toContain('·')
-        expect(lineWithoutTown.textContent).not.toContain('—')
+        expect(linesOfErased()).toEqual([words.erased])
+        const block = within(screen.getByTestId('order-legs-card')).getByText(words.erased).parentElement!
+        expect(block.textContent).not.toContain('·')
+        expect(block.textContent).not.toContain('—')
         expect(withoutTown.container.textContent).not.toMatch(/undefined|null/)
       },
     )

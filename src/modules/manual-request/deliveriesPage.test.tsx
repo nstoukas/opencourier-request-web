@@ -2,6 +2,7 @@ import React from 'react'
 import '@testing-library/jest-dom'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import DeliveriesPage from '../../pages/manual-request/deliveries/index'
+import { Toaster } from '../../admin-web-components'
 import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../../i18n/createI18n'
 import { TOO_MANY_REQUESTS_CODE } from '../../i18n/serverText'
@@ -17,6 +18,9 @@ import {
 } from '../../api/manualRequestApi'
 
 // Mock next/head
+// The code itself; the View link says it too, for a screen reader.
+const ORDER_CODE = '[data-testid="order-code"]'
+
 jest.mock('next/head', () => ({
   __esModule: true,
   default: ({ children }: { children: Array<React.ReactElement> }) => <>{children}</>,
@@ -54,7 +58,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
     ;(useWaitRecordQuery as jest.Mock).mockReturnValue({ data: undefined, error: undefined, isLoading: false, refetch: jest.fn() })
   })
 
-  it('renders "Loading deliveries..." on initial load when data is not yet loaded', () => {
+  it('shows grey blocks, not a list or the empty words, while the first answer is on its way (spec 0096, AC-3)', () => {
     ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
       data: undefined,
       isLoading: true,
@@ -64,7 +68,13 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
 
     render(<DeliveriesPage />)
 
-    expect(screen.getByText('Loading deliveries...')).toBeInTheDocument()
+    // "Loading" is said once, in a status a screen reader hears; the blocks themselves are hidden from it.
+    expect(screen.getAllByText('Loading')).toHaveLength(1)
+    expect(screen.getByRole('status')).toHaveTextContent(/^Loading$/)
+    const blocks = screen.getByTestId('page-loading').querySelector('[aria-hidden="true"]') as HTMLElement
+    expect(blocks.children.length).toBeGreaterThan(0)
+    expect(blocks).toHaveTextContent('')
+    expect(screen.queryByText('No orders yet')).not.toBeInTheDocument()
     expect(useListManualRequestDeliveriesQuery).toHaveBeenCalledWith({
       page: 1,
       perPage: 20,
@@ -167,10 +177,10 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
     // Case 14 assertion: Both deliveries render (nothing filtered in browser)
     // Row 241: each card shows its 6-character order code (#el-001, #el-002), never the full internal id,
     // and the restaurant's own reference on its own labelled line.
-    expect(screen.getByText('#el-001')).toBeInTheDocument()
+    expect(screen.getByText('#el-001', { selector: ORDER_CODE })).toBeInTheDocument()
     expect(screen.queryByText('del-001')).not.toBeInTheDocument()
     expect(screen.getByText('Your reference: ORD-999')).toBeInTheDocument()
-    expect(screen.getByText('#el-002')).toBeInTheDocument()
+    expect(screen.getByText('#el-002', { selector: ORDER_CODE })).toBeInTheDocument()
     expect(screen.queryByText('del-002')).not.toBeInTheDocument()
     expect(screen.getByText('Your reference: ORD-1000')).toBeInTheDocument()
     expect(screen.getByText('Customer A')).toBeInTheDocument()
@@ -242,7 +252,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
     render(<DeliveriesPage />)
 
     // List is kept on screen
-    expect(screen.getByText('#el-001')).toBeInTheDocument()
+    expect(screen.getByText('#el-001', { selector: ORDER_CODE })).toBeInTheDocument()
     expect(screen.getByText('Your reference: ORD-999')).toBeInTheDocument()
 
     // Refresh failure notice is shown with role="status"
@@ -288,15 +298,15 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
 
     const { container } = render(<DeliveriesPage />)
 
-    // Verify DROPPED_OFF renders as "Dropped Off" on default variant (bg-primary)
-    expect(screen.getByText('Dropped Off')).toBeInTheDocument()
+    // Verify DROPPED_OFF renders as "Delivered" on default variant (bg-primary)
+    expect(screen.getByText('Delivered')).toBeInTheDocument()
     const droppedOffBadge = container.querySelector('[data-status="DROPPED_OFF"]')
     expect(droppedOffBadge).toBeInTheDocument()
     expect(droppedOffBadge).toHaveClass('bg-primary')
     expect(screen.queryByText('DROPPED_OFF')).not.toBeInTheDocument()
 
-    // Verify CANCELED renders as "Canceled" on destructive variant (bg-destructive)
-    expect(screen.getByText('Canceled')).toBeInTheDocument()
+    // Verify CANCELED renders as "Cancelled" on destructive variant (bg-destructive)
+    expect(screen.getByText('Cancelled')).toBeInTheDocument()
     const canceledBadge = container.querySelector('[data-status="CANCELED"]')
     expect(canceledBadge).toBeInTheDocument()
     expect(canceledBadge).toHaveClass('bg-destructive')
@@ -383,7 +393,12 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       refetch: mockRefetch,
     })
 
-    render(<DeliveriesPage />)
+    render(
+      <>
+        <DeliveriesPage />
+        <Toaster />
+      </>,
+    )
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     const dialog = screen.getByRole('alertdialog')
@@ -398,7 +413,8 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
         cancelledBy: 'RESTAURANT',
       })
       expect(mockRefetch).toHaveBeenCalled()
-      expect(screen.getByText('Delivery cancelled.')).toBeInTheDocument()
+      // The toast (the Toaster also copies it into a live region, so it can be found twice).
+      expect(screen.getAllByText('Delivery cancelled.').length).toBeGreaterThan(0)
     })
 
     await waitFor(() => {

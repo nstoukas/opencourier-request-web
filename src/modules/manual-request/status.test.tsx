@@ -93,8 +93,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
 
     const { container } = render(<DeliveryStatusPage />)
 
-    // Clause 2 assertion: StatusBadge renders "Accepted" with data-status="ACCEPTED" and secondary variant
-    expect(screen.getByText('Accepted')).toBeInTheDocument()
+    // Clause 2 assertion: StatusBadge renders "Rider coming" with data-status="ACCEPTED" and secondary variant
+    expect(screen.getByText('Rider coming')).toBeInTheDocument()
     const badge = container.querySelector('[data-status="ACCEPTED"]')
     expect(badge).toBeInTheDocument()
     expect(badge).toHaveClass('bg-secondary')
@@ -159,10 +159,9 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
 
     const { container } = render(<DeliveryStatusPage />)
 
-    // StatusBadge renders "Dropped Off" with bg-primary (default variant)
-    expect(screen.getByText('Dropped Off')).toBeInTheDocument()
+    // StatusBadge renders "Delivered" with bg-primary (default variant)
     const badge = container.querySelector('[data-status="DROPPED_OFF"]')
-    expect(badge).toBeInTheDocument()
+    expect(badge).toHaveTextContent('Delivered')
     expect(badge).toHaveClass('bg-primary')
 
     // Terminal status message and disabled button
@@ -186,7 +185,7 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
 
     const { container } = render(<DeliveryStatusPage />)
 
-    expect(screen.getByText('Canceled')).toBeInTheDocument()
+    expect(screen.getByText('Cancelled')).toBeInTheDocument()
     const badge = container.querySelector('[data-status="CANCELED"]')
     expect(badge).toBeInTheDocument()
     expect(badge).toHaveClass('bg-destructive')
@@ -537,7 +536,7 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       render(<DeliveryStatusPage />)
 
       // Order details remain on screen
-      expect(screen.getByText('Accepted')).toBeInTheDocument()
+      expect(screen.getByText('Rider coming')).toBeInTheDocument()
       expect(screen.getByText('Taverna Volos')).toBeInTheDocument()
       expect(screen.getAllByText('Elena K.').length).toBeGreaterThanOrEqual(1)
 

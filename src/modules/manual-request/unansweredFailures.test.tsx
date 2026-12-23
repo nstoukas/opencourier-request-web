@@ -89,7 +89,8 @@ describe('Unanswered failures in Greek (Row 151)', () => {
         </I18nextProvider>,
       )
 
-      expect(screen.getByText('Οι διανομές δεν φόρτωσαν. Ελέγξτε τα στοιχεία σύνδεσης και δοκιμάστε ξανά.')).toBeInTheDocument()
+      expect(screen.getByText('Οι παραγγελίες δεν φόρτωσαν')).toBeInTheDocument()
+      expect(screen.getByText('Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.')).toBeInTheDocument()
       assertNoDeveloperWords()
     })
 
@@ -112,7 +113,8 @@ describe('Unanswered failures in Greek (Row 151)', () => {
         </I18nextProvider>,
       )
 
-      expect(screen.getByText('Οι διανομές δεν φόρτωσαν. Ελέγξτε τα στοιχεία σύνδεσης και δοκιμάστε ξανά.')).toBeInTheDocument()
+      expect(screen.getByText('Οι παραγγελίες δεν φόρτωσαν')).toBeInTheDocument()
+      expect(screen.getByText('Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.')).toBeInTheDocument()
       assertNoDeveloperWords()
     })
 

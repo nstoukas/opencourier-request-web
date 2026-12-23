@@ -704,3 +704,33 @@ describe('PageHeader component', () => {
     expect(screen.getByRole('link', { name: 'All deliveries' })).toBeInTheDocument()
   })
 })
+
+describe('spec 0096 (AC-2): how wide the page is, by its address', () => {
+  const mainAt = (pathname: string) => {
+    mockRouter.pathname = pathname
+    ;(usePartnerSession as jest.Mock).mockReturnValue({
+      isSignedIn: true,
+      email: 'restaurant@volos.test',
+      isLoading: false,
+      refresh: jest.fn(),
+    })
+    render(
+      <PortalFrame>
+        <div />
+      </PortalFrame>,
+    )
+    return screen.getByRole('main')
+  }
+
+  it.each(['/manual-request/deliveries', '/manual-request/[deliveryId]/status'])('%s is up to 1120 px wide', (pathname) => {
+    const main = mainAt(pathname)
+    expect(main).toHaveClass('w-full', 'max-w-[1120px]')
+    expect(main).not.toHaveClass('max-w-3xl')
+  })
+
+  it.each(['/manual-request', '/manual-request/customers', '/privacy'])('%s stays at 768 px', (pathname) => {
+    const main = mainAt(pathname)
+    expect(main).toHaveClass('w-full', 'max-w-3xl')
+    expect(main).not.toHaveClass('max-w-[1120px]')
+  })
+})

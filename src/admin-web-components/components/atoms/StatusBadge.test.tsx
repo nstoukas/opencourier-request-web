@@ -43,17 +43,17 @@ describe('StatusBadge (/src/admin-web-components/components/atoms/StatusBadge.ts
 
   describe('Delivery status mappings and variants', () => {
     const expectedMappings: Record<string, { label: string; variantClass: string }> = {
-      CREATED: { label: 'Created', variantClass: 'bg-secondary' },
-      ASSIGNING_COURIER: { label: 'Assigning Courier', variantClass: 'bg-secondary' },
-      ACCEPTED: { label: 'Accepted', variantClass: 'bg-secondary' },
-      DISPATCHED: { label: 'Dispatched', variantClass: 'bg-secondary' },
-      COURIER_ARRIVED_AT_PICKUP_LOCATION: { label: 'Courier at Pickup', variantClass: 'bg-secondary' },
-      PICKED_UP: { label: 'Picked Up', variantClass: 'bg-secondary' },
-      ON_THE_WAY: { label: 'On the Way', variantClass: 'bg-secondary' },
-      COURIER_ARRIVED_AT_DROPOFF_LOCATION: { label: 'Courier at Dropoff', variantClass: 'bg-secondary' },
-      DROPPED_OFF: { label: 'Dropped Off', variantClass: 'bg-primary' },
-      CANCELED: { label: 'Canceled', variantClass: 'bg-destructive' },
-      FAILED: { label: 'Failed', variantClass: 'bg-destructive' },
+      CREATED: { label: 'Looking for a rider', variantClass: 'bg-secondary' },
+      ASSIGNING_COURIER: { label: 'Looking for a rider', variantClass: 'bg-secondary' },
+      ACCEPTED: { label: 'Rider coming', variantClass: 'bg-secondary' },
+      DISPATCHED: { label: 'Rider coming', variantClass: 'bg-secondary' },
+      COURIER_ARRIVED_AT_PICKUP_LOCATION: { label: 'Rider at your shop', variantClass: 'bg-secondary' },
+      PICKED_UP: { label: 'On its way', variantClass: 'bg-secondary' },
+      ON_THE_WAY: { label: 'On its way', variantClass: 'bg-secondary' },
+      COURIER_ARRIVED_AT_DROPOFF_LOCATION: { label: "At the customer's door", variantClass: 'bg-secondary' },
+      DROPPED_OFF: { label: 'Delivered', variantClass: 'bg-primary' },
+      CANCELED: { label: 'Cancelled', variantClass: 'bg-destructive' },
+      FAILED: { label: 'Not delivered', variantClass: 'bg-destructive' },
     }
 
     Object.keys(expectedMappings).forEach((status) => {
@@ -74,17 +74,17 @@ describe('StatusBadge (/src/admin-web-components/components/atoms/StatusBadge.ts
       const { container } = render(<StatusBadge status="DROPPED_OFF" />)
       const badge = container.querySelector('[data-status="DROPPED_OFF"]')
       expect(badge).toHaveClass('bg-primary')
-      expect(badge).toHaveTextContent('Dropped Off')
+      expect(badge).toHaveTextContent('Delivered')
     })
 
     it('CANCELED and FAILED map to destructive variant (bg-destructive)', () => {
       const { container: c1 } = render(<StatusBadge status="CANCELED" />)
       expect(c1.querySelector('[data-status="CANCELED"]')).toHaveClass('bg-destructive')
-      expect(c1.querySelector('[data-status="CANCELED"]')).toHaveTextContent('Canceled')
+      expect(c1.querySelector('[data-status="CANCELED"]')).toHaveTextContent('Cancelled')
 
       const { container: c2 } = render(<StatusBadge status="FAILED" />)
       expect(c2.querySelector('[data-status="FAILED"]')).toHaveClass('bg-destructive')
-      expect(c2.querySelector('[data-status="FAILED"]')).toHaveTextContent('Failed')
+      expect(c2.querySelector('[data-status="FAILED"]')).toHaveTextContent('Not delivered')
     })
   })
 

@@ -173,6 +173,13 @@ async function showOrderPage(order: PartnerDeliveryDto, lang: Lang = 'en') {
   return view
 }
 
+// The block under a single order's code and badge: who it is for and where (spec 0096, AC-5: no "Dropoff" label).
+function listCustomerBlock(): HTMLElement {
+  return screen.getByTestId('order-code').closest('h2')!.parentElement!.nextElementSibling as HTMLElement
+}
+
+const linesOf = (block: HTMLElement) => Array.from(block.children).map((line) => line.textContent)
+
 // The section of the order's page under this heading.
 function section(heading: string): HTMLElement {
   const found = screen.getByRole('heading', { name: heading }).closest('section')
@@ -206,19 +213,19 @@ describe.each<Lang>(['en', 'el'])('an order whose customer was erased (spec 0078
   const words = WORDS[lang]
 
   describe('My Orders', () => {
-    it('says so under Dropoff, with the town when the answer has one', () => {
+    it('says so where the customer stands, with the town when the answer has one', () => {
       const { container } = showMyOrders([erase(heldOrder())], lang)
 
-      const dropoff = screen.getByText(words.dropoff).parentElement as HTMLElement
-      expect(Array.from(dropoff.children).map((line) => line.textContent)).toEqual([words.dropoff, words.erased, 'Volos'])
+      const dropoff = listCustomerBlock()
+      expect(Array.from(dropoff.children).map((line) => line.textContent)).toEqual([words.erased, 'Volos'])
       expectNoHoles(container)
     })
 
     it('says so when the answer has no drop off at all, as the list is today', () => {
       const { container } = showMyOrders([withoutDropoff(erase(heldOrder()))], lang)
 
-      const dropoff = screen.getByText(words.dropoff).parentElement as HTMLElement
-      expect(Array.from(dropoff.children).map((line) => line.textContent)).toEqual([words.dropoff, words.erased])
+      const dropoff = listCustomerBlock()
+      expect(Array.from(dropoff.children).map((line) => line.textContent)).toEqual([words.erased])
       expectNoHoles(container)
     })
 
@@ -243,8 +250,9 @@ describe.each<Lang>(['en', 'el'])('an order whose customer was erased (spec 0078
       const { container } = showMyOrders(legs, lang)
 
       const card = screen.getByTestId('order-legs-card')
-      const line = within(card).getByText(new RegExp(words.erased))
-      expect(line.textContent).toBe(townShown ? `${words.erased} · Volos` : words.erased)
+      // The customer and the town are two lines of one block.
+      const block = within(card).getByText(words.erased).parentElement!
+      expect(linesOf(block)).toEqual(townShown ? [words.erased, 'Volos'] : [words.erased])
       expectNoHoles(container)
     })
 
@@ -256,7 +264,7 @@ describe.each<Lang>(['en', 'el'])('an order whose customer was erased (spec 0078
       })
       const list = showMyOrders(legs, lang)
       const card = screen.getByTestId('order-legs-card')
-      expect(within(card).getByText(new RegExp(words.erased)).textContent).toBe(`${words.erased} · Volos`)
+      expect(linesOf(within(card).getByText(words.erased).parentElement!)).toEqual([words.erased, 'Volos'])
       expect(card).not.toHaveTextContent('Spanoulis')
       list.unmount()
 
@@ -266,8 +274,8 @@ describe.each<Lang>(['en', 'el'])('an order whose customer was erased (spec 0078
 
     it('with no town left there is no dash after the line, on an order or on the card of legs', () => {
       const single = showMyOrders([withoutTown(erase(heldOrder()))], lang)
-      const dropoff = screen.getByText(words.dropoff).parentElement as HTMLElement
-      expect(Array.from(dropoff.children).map((line) => line.textContent)).toEqual([words.dropoff, words.erased])
+      const dropoff = listCustomerBlock()
+      expect(Array.from(dropoff.children).map((line) => line.textContent)).toEqual([words.erased])
       single.unmount()
 
       showMyOrders(
@@ -275,7 +283,7 @@ describe.each<Lang>(['en', 'el'])('an order whose customer was erased (spec 0078
         lang,
       )
       const card = screen.getByTestId('order-legs-card')
-      expect(within(card).getByText(new RegExp(words.erased)).textContent).toBe(words.erased)
+      expect(linesOf(within(card).getByText(words.erased).parentElement!)).toEqual([words.erased])
     })
   })
 
@@ -370,9 +378,8 @@ describe.each<[string, Partial<PartnerDeliveryDto>]>([
   it('My Orders names the customer and the address', () => {
     showMyOrders([heldOrder(field)])
 
-    const dropoff = screen.getByText('Dropoff').parentElement as HTMLElement
+    const dropoff = listCustomerBlock()
     expect(Array.from(dropoff.children).map((line) => line.textContent)).toEqual([
-      'Dropoff',
       'Vassilis Spanoulis',
       'Iasonos 80, Volos',
     ])
@@ -396,20 +403,22 @@ describe.each<[string, Partial<PartnerDeliveryDto>]>([
       }),
     ])
 
-    expect(screen.getByText('Dropoff').parentElement?.lastElementChild?.textContent).toBe('—')
+    expect(listCustomerBlock().lastElementChild?.textContent).toBe('—')
   })
 
-  it('My Orders shows no Dropoff at all when the answer has none', () => {
-    showMyOrders([withoutDropoff(heldOrder(field))])
+  it('My Orders shows no customer at all when the answer has no drop off', () => {
+    const { container } = showMyOrders([withoutDropoff(heldOrder(field))])
 
-    expect(screen.getByText('Pickup')).toBeInTheDocument()
-    expect(screen.queryByText('Dropoff')).not.toBeInTheDocument()
+    expect(screen.getByTestId('order-code')).toBeInTheDocument()
+    expect(container).not.toHaveTextContent('Spanoulis')
+    expect(container).not.toHaveTextContent('Iasonos')
+    expect(container).not.toHaveTextContent('—')
   })
 
   it("the legs' card names the customer, or nobody when the answer has no drop off", () => {
     const legs = [1, 2].map((number) => legFixture(`del-${number}`, number, { status: 'DROPPED_OFF', ...field }))
     const list = showMyOrders(legs)
-    expect(screen.getByText(/Vassilis Spanoulis/).textContent).toBe('Vassilis Spanoulis · Iasonos 80, Volos')
+    expect(linesOf(screen.getByText('Vassilis Spanoulis').parentElement!)).toEqual(['Vassilis Spanoulis', 'Iasonos 80, Volos'])
     list.unmount()
 
     showMyOrders(legs.map(withoutDropoff))

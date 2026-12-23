@@ -12,6 +12,9 @@ import {
 } from '../../api/manualRequestApi'
 import { legFixture } from '../legs/legFixtures'
 
+// The code itself; the View link says it too, for a screen reader.
+const ORDER_CODE = '[data-testid="order-code"]'
+
 jest.mock('next/head', () => ({
   __esModule: true,
   default: ({ children }: { children: Array<React.ReactElement> }) => <>{children}</>,
@@ -83,7 +86,7 @@ describe('My Orders with a multi leg order (spec 0046, AC-6)', () => {
     showList([legFixture('del-leg-1', 1), legFixture('del-leg-2', 2), single])
 
     // Row 241: the single delivery card shows its 6-char order code (#000001), never its full id.
-    const codeLine = screen.getByText('#000001')
+    const codeLine = screen.getByText('#000001', { selector: ORDER_CODE })
     expect(codeLine).toBeInTheDocument()
     expect(screen.getByTestId('order-legs-card')).not.toContainElement(codeLine)
     expect(screen.queryByText('del-single-000001')).not.toBeInTheDocument()
