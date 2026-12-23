@@ -354,7 +354,6 @@ export const en = {
   orderPage: {
     // Spec 0078 (AC-5): in place of the customer's details, once the co-op's period has passed.
     customerErased: 'Customer details erased',
-    deadline: 'Deadline',
     pickupDeadline: 'Pickup deadline',
     dropoffEta: 'Estimated delivery',
     pickedUp: 'Picked up',
@@ -395,6 +394,7 @@ export const en = {
     undeliverableAction: 'If the customer is not there',
     undeliverableReason: 'Why it was not delivered',
     requiresId: 'Requires ID',
+    deadline: 'Deadline',
     unassigned: 'Unassigned',
     assigned: 'Assigned',
     createdAt: 'Created {{time}}',

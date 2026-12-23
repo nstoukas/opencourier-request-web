@@ -330,7 +330,6 @@ export const el: Translations = {
   orderPage: {
     // Spec 0078 (AC-5): in place of the customer's details, once the co-op's period has passed.
     customerErased: 'Τα στοιχεία του πελάτη διαγράφηκαν',
-    deadline: 'Προθεσμία',
     pickupDeadline: 'Προθεσμία παραλαβής',
     dropoffEta: 'Εκτιμώμενη ώρα παράδοσης',
     pickedUp: 'Παραλήφθηκε',
@@ -367,6 +366,7 @@ export const el: Translations = {
     undeliverableAction: 'Αν ο πελάτης δεν είναι εκεί',
     undeliverableReason: 'Γιατί δεν παραδόθηκε',
     requiresId: 'Απαιτείται ταυτότητα',
+    deadline: 'Προθεσμία',
     unassigned: 'Χωρίς διανομέα',
     assigned: 'Με διανομέα',
     createdAt: 'Δημιουργήθηκε {{time}}',

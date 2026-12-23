@@ -8,7 +8,8 @@
 //   pickup, the pickup moment plus the route minutes after it (the backend keeps it current since row 242).
 // The labels match adminweb's (its `deliveryTimes.ts`).
 
-// The statuses in which the rider has the food, as the backend spells them (this repo has no status enum). `: string[]` lets `.includes` take the plain string the API sends.
+// The statuses in which the rider has the food, as the backend spells them (this repo has no status enum).
+// `: string[]` lets `.includes` take the plain string the API sends.
 const PICKED_UP_STATUSES: string[] = ['PICKED_UP', 'ON_THE_WAY', 'COURIER_ARRIVED_AT_DROPOFF_LOCATION']
 
 // An order that is over: nothing is on its way any more, so there is no estimate to show.
@@ -25,7 +26,7 @@ export function pickupProven(status: string, cancelledFromStatus?: string | null
 }
 
 // The i18n keys under `orderPage` a time line can be named by. A union of the exact keys (a "string literal
-// union"), so a misspelt one fails typecheck instead of showing the raw key on the page.
+// union") keeps the function below to these two names; that both languages have them is checked by the tests.
 export type TimeLabelKey = 'dropoffAsked' | 'delivered'
 
 // Which line a time field is shown as.
