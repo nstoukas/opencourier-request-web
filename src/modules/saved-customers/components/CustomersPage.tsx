@@ -50,6 +50,9 @@ export function CustomersPage() {
   // Bumped when a first page load starts and again when its answer arrives. A Show more answer that arrives after a newer
   // search (or a reload) belongs to another list and is dropped.
   const listVersion = useRef(0)
+  // Whether a first page load is running. The list stays on screen during one, so a customer can be deleted or edited
+  // meanwhile, and the answer on its way would undo that on screen (see reloadIfReading).
+  const isReading = useRef(false)
 
   useEffect(() => {
     const trimmed = query.trim()
@@ -62,16 +65,19 @@ export function CustomersPage() {
   useEffect(() => {
     const controller = new AbortController()
     listVersion.current += 1
+    isReading.current = true
     const isShown = (current: ListState) => current.status === 'ready' && current.search === search
     setList((current) => (isShown(current) ? current : { status: 'loading' }))
     listSavedCustomers({ q: search || undefined, page: 1, perPage: CUSTOMERS_PAGE_SIZE }, controller.signal)
       .then((result) => {
         if (controller.signal.aborted) return
+        isReading.current = false
         listVersion.current += 1
         setList({ status: 'ready', items: result.items, total: result.total, page: 1, search, stale: false })
       })
       .catch((err) => {
         if (controller.signal.aborted) return
+        isReading.current = false
         setList((current) => (isShown(current) ? { ...current, stale: true } : { status: 'error', error: err }))
       })
     return () => controller.abort()
@@ -106,7 +112,13 @@ export function CustomersPage() {
     // `t` too: the toast after a language switch is worded in the new language (row 129 review).
   }, [list, search, toast, t])
 
+  // The running load may have been answered before the change just made: drop it and read again.
+  const reloadIfReading = () => {
+    if (isReading.current) setReloadCount((count) => count + 1)
+  }
+
   const removeFromList = (id: string) => {
+    reloadIfReading()
     setList((current) =>
       current.status === 'ready'
         ? { ...current, items: current.items.filter((item) => item.id !== id), total: Math.max(0, current.total - 1) }
@@ -123,6 +135,7 @@ export function CustomersPage() {
       setReloadCount((count) => count + 1)
       toast({ title: t('customers.saved'), description: saved.name })
     } else {
+      reloadIfReading()
       // An edit is not a use, so the order stays; replace the card where it is.
       setList((current) =>
         current.status === 'ready'
@@ -174,7 +187,11 @@ export function CustomersPage() {
           <PageFailed
             title={t('customers.loadFailed')}
             line={serverMessage(list.error, i18n) ?? t('common.checkConnection')}
-            onRetry={() => setReloadCount((count) => count + 1)}
+            onRetry={() => {
+              setReloadCount((count) => count + 1)
+              // Try again goes away while it has the focus: move the focus to the list, never lose it.
+              listRef.current?.focus()
+            }}
           />
         ) : list.items.length === 0 ? (
           isSearching ? (

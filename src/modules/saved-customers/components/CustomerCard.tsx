@@ -27,7 +27,8 @@ export function CustomerCard({ customer, onEdit, onDelete }: CustomerCardProps) 
       <div className="min-w-0 flex-1 break-words">
         <h2 className="font-semibold">{customer.name}</h2>
         <p>
-          <span className="whitespace-nowrap">{customer.phone}</span>
+          {/* inline-block: the phone moves to the next line whole, and only one wider than the row breaks. */}
+          <span className="inline-block max-w-full">{customer.phone}</span>
           {' · '}
           <span>{customerStreet(customer)}</span>
         </p>
