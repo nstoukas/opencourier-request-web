@@ -6,7 +6,7 @@ import { act } from '@testing-library/react'
 import { RouterContext } from 'next/dist/shared/lib/router-context.shared-runtime'
 import { legFixture } from '../modules/legs/legFixtures'
 import type { PartnerDeliveryDto } from '../modules/manual-request/types'
-import { deferred, ok } from './fakePartnerBackend'
+import { deferred, ok, refused } from './fakePartnerBackend'
 
 export const LIST = '/manual-request/deliveries'
 const ENDED = ['DROPPED_OFF', 'CANCELED', 'FAILED']
@@ -37,6 +37,16 @@ export function ordersBackend(orders: PartnerDeliveryDto[] = []) {
       })
     },
     signedIn: true,
+    // A list read this says true for is refused.
+    failIf: null as null | ((asked: Asked) => boolean),
+    // What the read of an order's boxes does: answers, is refused, or waits for `releaseLegs`.
+    legsRead: 'answers' as 'answers' | 'fails' | 'held',
+    heldLegs: [] as (() => void)[],
+    async releaseLegs() {
+      await act(async () => {
+        server.heldLegs.splice(0).forEach((release) => release())
+      })
+    },
   }
 
   const answerFor = (asked: Asked) => {
@@ -74,7 +84,7 @@ export function ordersBackend(orders: PartnerDeliveryDto[] = []) {
         server.held.push({ asked, release: () => wait.resolve() })
         await wait.promise
       }
-      return answerFor(asked)
+      return server.failIf?.(asked) ? refused(500, '') : answerFor(asked)
     }
     server.calls.push({ key: `${method} ${path}`, body })
     const raw = (value: unknown) => ({ ok: true, status: 200, json: async () => value }) as unknown as Response
@@ -86,6 +96,15 @@ export function ordersBackend(orders: PartnerDeliveryDto[] = []) {
     if (path === '/api/partner-auth/login') {
       server.signedIn = true
       return raw({ email: 'kitchen@example.test', language: null })
+    }
+    if (/^\/deliveries\/[^/]+\/order-legs$/.test(path)) {
+      if (server.legsRead === 'fails') return refused(500, '')
+      if (server.legsRead === 'held') {
+        const wait = deferred<void>()
+        server.heldLegs.push(() => wait.resolve())
+        await wait.promise
+      }
+      return ok({ legs: server.orders.filter((o) => o.legCount), missingLegNumbers: [] })
     }
     const [, id, verb] = /^\/deliveries\/([^/]+)(\/cancel)?$/.exec(path) ?? []
     const found = server.orders.find((o) => o.id === id)

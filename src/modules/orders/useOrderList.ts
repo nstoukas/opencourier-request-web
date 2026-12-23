@@ -8,7 +8,7 @@ const SEARCH_PAUSE_MS = 300
 const MIN_SEARCH_LENGTH = 2
 
 // What is sent for a typed text: nothing below two characters, where the "#" of a code does not count (AC-11).
-export function searchFor(text: string): string {
+function searchFor(text: string): string {
   const trimmed = text.trim()
   return trimmed.replace(/^#/, '').trim().length >= MIN_SEARCH_LENGTH ? trimmed : ''
 }

@@ -365,6 +365,58 @@ describe('an answer for another tab, text or page (AC-19)', () => {
   })
 })
 
+describe("a failure belongs to what was asked (AC-19)", () => {
+  const NOT_REFRESHED = /Could not refresh the list just now/
+  const NOT_LOADED = 'Your orders did not load'
+
+  // A list on screen, then a 30 s refresh that fails.
+  async function afterAFailedRefresh() {
+    const server = ordersBackend([order('a-000001', 'Spanou'), order('a-000002', 'Spanos'), done('a-000009', 'Spanidis')])
+    server.perPage = 1
+    const shown = await show()
+    server.failIf = () => true
+    await tick(30_000)
+    expect(screen.getByText(NOT_REFRESHED)).toBeInTheDocument()
+    server.failIf = null
+    // The new read stays on its way, so what the page commits meanwhile is what is seen.
+    server.holdIf = () => true
+    return { server, ...shown }
+  }
+
+  it.each([
+    ['another tab', () => openTab(1)],
+    ['a new search text', () => type('Spa')],
+    ['another page', () => press(button('Next'))],
+  ])('%s never commits the "did not load" alert of the earlier read', async (_what, change) => {
+    const { server, frames } = await afterAFailedRefresh()
+    const before = frames.length
+    const asked = server.asked.length
+
+    await change()
+
+    expect(server.asked).toHaveLength(asked + 1)
+    const after = frames.slice(before)
+    expect(after.some((frame) => frame.loading)).toBe(true)
+    expect(after.filter((frame) => frame.text.includes(NOT_LOADED))).toEqual([])
+    expect(screen.queryByText(NOT_REFRESHED)).not.toBeInTheDocument()
+  })
+
+  it('a failure of the new read still shows, and Try again reads it again', async () => {
+    const { server } = await afterAFailedRefresh()
+    await openTab(1)
+
+    server.failIf = () => true
+    await server.release()
+    expect(screen.getByRole('alert')).toHaveTextContent(NOT_LOADED)
+
+    server.failIf = null
+    server.holdIf = null
+    await press(button('Try again'))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(codes()).toEqual(['#000009'])
+  })
+})
+
 describe('the numbers on the tabs (AC-12)', () => {
   const orders = () => [order('a-000001', 'Spanou'), order('a-000002', 'Spanos'), done('a-000009', 'Spanidis')]
 
@@ -817,5 +869,63 @@ describe("the order page's link back (AC-22)", () => {
     await tick()
 
     expect(screen.getByRole('link', { name: 'My Orders' })).toHaveAttribute('href', href)
+  })
+})
+
+describe("the back link of one box of an order (AC-22)", () => {
+  const box = (n: number, state: string) =>
+    legFixture(`leg-00000${n}`, n, { status: state, createdAt: new Date(Date.now() - 600_000).toISOString() })
+  async function boxPage(mine: string, other: string, legsRead: 'answers' | 'fails' | 'held' = 'answers') {
+    const server = ordersBackend([box(1, mine), box(2, other)])
+    server.legsRead = legsRead
+    const { Provider } = fakeRouter('/manual-request/leg-000001/status')
+    render(
+      <I18nextProvider i18n={createI18n('en')}>
+        <Provider>
+          <DeliveryStatusPage />
+        </Provider>
+      </I18nextProvider>,
+    )
+    await tick()
+    return server
+  }
+  const back = () => screen.getByRole('link', { name: 'My Orders' }).getAttribute('href')
+
+  it.each([
+    ['DROPPED_OFF', 'ACCEPTED', LIST],
+    ['CANCELED', 'ASSIGNING_COURIER', LIST],
+    ['ACCEPTED', 'DROPPED_OFF', LIST],
+    ['DROPPED_OFF', 'DROPPED_OFF', FINISHED],
+    ['CANCELED', 'FAILED', FINISHED],
+  ])('this box %s, the other %s: %s', async (mine, other, href) => {
+    await boxPage(mine, other)
+
+    expect(screen.getByTestId('order-legs')).toBeInTheDocument()
+    expect(back()).toBe(href)
+  })
+
+  it('goes to In progress while the boxes are not read yet, to Finished once they show all ended', async () => {
+    const server = await boxPage('DROPPED_OFF', 'DROPPED_OFF', 'held')
+    expect(back()).toBe(LIST)
+
+    await server.releaseLegs()
+
+    expect(back()).toBe(FINISHED)
+  })
+
+  it('stays on In progress when the boxes could not be read', async () => {
+    await boxPage('DROPPED_OFF', 'DROPPED_OFF', 'fails')
+
+    expect(back()).toBe(LIST)
+  })
+
+  it('follows the other box when it ends while the page is open', async () => {
+    const server = await boxPage('DROPPED_OFF', 'ACCEPTED')
+    expect(back()).toBe(LIST)
+
+    server.orders[1]!.status = 'DROPPED_OFF'
+    await tick(30_000)
+
+    expect(back()).toBe(FINISHED)
   })
 })

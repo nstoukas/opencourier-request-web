@@ -561,4 +561,59 @@ describe('usePolledFetch hook (spec 0017, AC-4)', () => {
       expect(result.current.error).toBe(rateLimitErr)
     })
   })
+
+  describe('a failure belongs to the request function it came from (spec 0097, AC-19)', () => {
+    // A hook whose caller can ask for something else; every render's answer is written down.
+    function renderWith(first: () => Promise<string>) {
+      const renders: { load: () => Promise<string>; error: unknown }[] = []
+      const view = renderHook(
+        ({ load }) => {
+          const result = usePolledFetch(load, { enabled: true })
+          renders.push({ load, error: result.error })
+          return result
+        },
+        { initialProps: { load: first } },
+      )
+      return { renders, ...view }
+    }
+    const flush = () =>
+      act(async () => {
+        await Promise.resolve()
+      })
+    const failed = new Error('the old read failed')
+
+    it('is gone in the very render that brings a new load', async () => {
+      const old = jest.fn().mockResolvedValueOnce('rows').mockRejectedValueOnce(failed)
+      const next = jest.fn(() => new Promise<string>(() => {}))
+      const { result, rerender, renders } = renderWith(old)
+      await flush()
+      await act(async () => {
+        jest.advanceTimersByTime(30_000)
+      })
+      expect(result.current.error).toBe(failed)
+
+      rerender({ load: next })
+
+      const ofNew = renders.filter((one) => one.load === next)
+      expect(ofNew.length).toBeGreaterThan(0)
+      expect(ofNew.map((one) => one.error)).toEqual(ofNew.map(() => undefined))
+    })
+
+    it("shows the new load's own failure, and Try again reads once more", async () => {
+      const own = new Error('the new read failed')
+      const next = jest.fn().mockRejectedValueOnce(own).mockResolvedValueOnce('new rows')
+      const { result, rerender } = renderWith(jest.fn().mockRejectedValue(failed))
+      await flush()
+
+      rerender({ load: next })
+      await flush()
+      expect(result.current.error).toBe(own)
+
+      await act(async () => {
+        await result.current.refetch()
+      })
+      expect(result.current.error).toBeUndefined()
+      expect(result.current.data).toBe('new rows')
+    })
+  })
 })

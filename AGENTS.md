@@ -112,5 +112,6 @@ strings and attributes such as `placeholder` or `aria-label` (`jsx-only` flags a
   The backend counts them per caller address and per email (spec 0065), so every call to the backend passes the caller's
   address on with `forwardedForHeader` (`src/utils/forwardedFor.ts`); a new route that calls the backend does the same.
   A 429 is worded by status (`TOO_MANY_REQUESTS_CODE`, `isTooManyRequests`), never by the throttler's English.
+- My Orders (spec 0097): `useOrderList` holds tab, text and page. Each answer carries `asked`, and one for another tab, text or page counts as none; the page number is kept with the list it was chosen for. `usePolledFetch` keeps an error with the `load` it came from, so pass a stable `load`.
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
