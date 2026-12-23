@@ -22,6 +22,9 @@ const BUTTON_TEXT: Record<BarPhase, string> = {
   sending: 'bar.sending',
 }
 
+// How long the count of refused fields stands still before a screen reader hears it.
+const COUNT_SETTLE_MS = 300
+
 interface PriceSendBarProps {
   phase: BarPhase
   // The price shown, with the drop off address it was made for.
@@ -82,10 +85,17 @@ export function PriceSendBar({
   // The hint is for a bar with nothing else to say.
   const showsHint = phase === 'needs-price' && !reason && !shownError && !showsCount
 
-  // Read out when it appears, not at each field put right: the words the screen reader gets are set once.
+  // Read out when it appears, not at each field put right: the words the screen reader gets are set once. It waits
+  // until the count stands still, because Get price can open the typed address and fill its town a moment later,
+  // and the ear would then hear one field more than the eye sees.
   const [announcedCount, setAnnouncedCount] = useState(0)
   useEffect(() => {
-    setAnnouncedCount((current) => (showsCount ? current || refusedCount : 0))
+    if (!showsCount) {
+      setAnnouncedCount(0)
+      return
+    }
+    const timer = setTimeout(() => setAnnouncedCount((current) => current || refusedCount), COUNT_SETTLE_MS)
+    return () => clearTimeout(timer)
   }, [showsCount, refusedCount])
 
   return (
