@@ -935,7 +935,7 @@ export function CreateDeliveryForm({
 
   // How many of them are refused right now (spec 0095, AC-24). `formState.errors` changes as they are put right, and
   // reading it here is what makes react-hook-form draw this again. Nothing is counted before the first try.
-  const { errors, isSubmitted } = form.formState
+  const { errors, isSubmitted, submitCount } = form.formState
   const refusedCount = isSubmitted ? fieldsInOrder().filter((name) => get(errors, name)).length : 0
 
   // The first field Get price refused: shown (Edit opens for a picked customer's fields), scrolled to the
@@ -1305,6 +1305,7 @@ export function CreateDeliveryForm({
           // pickup is not yet known to be unusable (review of 248). The button stays off meanwhile.
           disabledReason={blockedMessage && !isProfileLoading ? showMessage(blockedMessage, t) : null}
           refusedCount={refusedCount}
+          tries={submitCount}
           onSend={handleSend}
           onHeightChange={showBarHeight}
         />

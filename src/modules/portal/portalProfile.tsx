@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react'
 import { fetchPartnerProfile } from '../../api/manualRequestApi'
 import { usePolledFetch } from '../../hooks/usePolledFetch'
+import { serverNow } from '../../utils/serverClock'
 import type { PartnerAvailability, PartnerProfileDto } from '../manual-request/types'
 
 interface PortalProfile {
@@ -17,8 +18,9 @@ const NOT_KNOWN: PortalProfile = { profile: undefined, availability: undefined, 
 
 const PortalProfileContext = createContext<PortalProfile>(NOT_KNOWN)
 
-// A pause's end is on the server's clock; a second more keeps this from asking just before it.
-const AFTER_PAUSE_MS = 1_000
+// A pause's end is on the server's clock, which we know to about a second. Asked a second after it, and once more in
+// case the server was still a moment behind.
+const AFTER_PAUSE_MS = [1_000, 6_000]
 
 export function PortalProfileProvider({ children }: { children: ReactNode }) {
   const { data: profile, refetch, replace } = usePolledFetch(fetchPartnerProfile, { enabled: true })
@@ -37,10 +39,11 @@ export function PortalProfileProvider({ children }: { children: ReactNode }) {
   const pausedUntil = availability?.pausedUntil ?? null
   useEffect(() => {
     if (!pausedUntil) return
-    const left = new Date(pausedUntil).getTime() - Date.now()
+    const left = new Date(pausedUntil).getTime() - serverNow()
     if (!(left > 0)) return
-    const timer = setTimeout(() => void refetch(), left + AFTER_PAUSE_MS)
-    return () => clearTimeout(timer)
+    // The first read that says the pause is over changes `pausedUntil`, and that clears the second timer.
+    const timers = AFTER_PAUSE_MS.map((after) => setTimeout(() => void refetch(), left + after))
+    return () => timers.forEach(clearTimeout)
   }, [pausedUntil, refetch])
 
   // useMemo keeps the same object while nothing in it changed, so its readers don't redraw for nothing.

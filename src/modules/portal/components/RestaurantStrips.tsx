@@ -1,6 +1,6 @@
 // Spec 0095 (AC-4 to AC-6): what stops or changes new orders, right under the header on every page. All that hold are
 // shown, the most serious first: "paused by you" and "stopped by the storm" are two facts, and each ends by itself.
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 import { ClockCountdown, Fire, Pause, Prohibit, StopCircle } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../admin-web-components'
@@ -34,7 +34,6 @@ export function RestaurantStrips() {
 // order gets, worded from its code in the reader's language.
 function AvailabilityStrips({ availability }: { availability: PartnerAvailability }) {
   const { t, i18n } = useTranslation()
-  const resume = useStripAction(resumePartner)
   const line = availability.notAcceptingReason
     ? codedSentenceText(
         i18n,
@@ -48,7 +47,13 @@ function AvailabilityStrips({ availability }: { availability: PartnerAvailabilit
   if (availability.disabledAt !== null) {
     return <Strip tone="red" icon={Prohibit} title={t('availability.disabled')} line={line} testId="strip-disabled" />
   }
-  if (availability.pausedUntil === null) return null
+  return availability.pausedUntil === null ? null : <PausedStrip line={line} />
+}
+
+// Its own component, so a Resume that failed is forgotten with the strip and does not come back with the next pause.
+function PausedStrip({ line }: { line: string | null }) {
+  const { t } = useTranslation()
+  const resume = useStripAction(resumePartner)
   return (
     <Strip
       tone="yellow"
@@ -124,12 +129,15 @@ function useStripAction(request: () => Promise<PartnerAvailability>) {
   const [sending, setSending] = useState(false)
   const [failure, setFailure] = useState<ShownMessage | null>(null)
 
-  const run = async () => {
+  const run = async (event: MouseEvent<HTMLButtonElement>) => {
+    const button = event.currentTarget
     setSending(true)
     setFailure(null)
     try {
       const availability = await request()
-      focusPageHeading()
+      // Only when the focus is still on the button (or nowhere: some browsers drop it when a button goes off). A
+      // restaurant that went on typing in the form keeps its field.
+      if (document.activeElement === button || document.activeElement === document.body) focusPageHeading()
       applyAvailability(availability)
     } catch (error) {
       setFailure(availabilityFailure(error, i18n))

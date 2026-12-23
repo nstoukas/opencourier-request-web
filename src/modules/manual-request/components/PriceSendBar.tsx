@@ -22,8 +22,9 @@ const BUTTON_TEXT: Record<BarPhase, string> = {
   sending: 'bar.sending',
 }
 
-// How long the count of refused fields stands still before a screen reader hears it.
+// How long the count of refused fields stands still before a screen reader hears it, and how long the words stay.
 const COUNT_SETTLE_MS = 300
+const COUNT_SAID_MS = 2_000
 
 interface PriceSendBarProps {
   phase: BarPhase
@@ -42,6 +43,8 @@ interface PriceSendBarProps {
   disabledReason?: string | null
   // Spec 0095 (AC-24): how many fields Get price refused and are still wrong. 0 says nothing.
   refusedCount?: number
+  // How often Get price was pressed: each refused press says the count again.
+  tries?: number
   onSend: () => void
   // The bar's height, so the form can keep its last field clear of a fixed bar.
   onHeightChange: (height: number) => void
@@ -56,6 +59,7 @@ export function PriceSendBar({
   disabled,
   disabledReason = null,
   refusedCount = 0,
+  tries = 0,
   onSend,
   onHeightChange,
 }: PriceSendBarProps) {
@@ -81,22 +85,10 @@ export function PriceSendBar({
   // stale, and pressing Enter on the blocked form gives the same sentence (row 248).
   const reason = disabled && disabledReason ? disabledReason : null
   const shownError = reason ? null : error
-  const showsCount = !reason && refusedCount > 0 && phase === 'needs-price'
+  // Beside a price too: an item without a name is refused at Send, and the price stays.
+  const showsCount = !reason && refusedCount > 0 && !busy
   // The hint is for a bar with nothing else to say.
   const showsHint = phase === 'needs-price' && !reason && !shownError && !showsCount
-
-  // Read out when it appears, not at each field put right: the words the screen reader gets are set once. It waits
-  // until the count stands still, because Get price can open the typed address and fill its town a moment later,
-  // and the ear would then hear one field more than the eye sees.
-  const [announcedCount, setAnnouncedCount] = useState(0)
-  useEffect(() => {
-    if (!showsCount) {
-      setAnnouncedCount(0)
-      return
-    }
-    const timer = setTimeout(() => setAnnouncedCount((current) => current || refusedCount), COUNT_SETTLE_MS)
-    return () => clearTimeout(timer)
-  }, [showsCount, refusedCount])
 
   return (
     <div
@@ -119,20 +111,13 @@ export function PriceSendBar({
           </p>
         ) : null}
 
-        {/* The first is for the eye and follows each step down; the second is read out once. */}
-        {showsCount ? (
-          <p aria-hidden="true" className="text-base font-medium text-destructive" data-testid="price-bar-count">
-            {t('bar.checkFields', { count: refusedCount })}
-          </p>
-        ) : null}
-        <p role="status" className="sr-only">
-          {announcedCount > 0 ? t('bar.checkFields', { count: announcedCount }) : ''}
-        </p>
+        <RefusedCount count={showsCount ? refusedCount : 0} tries={tries} />
 
         {showsHint ? <p className="text-base text-muted-foreground">{t('bar.fillIn')}</p> : null}
 
-        {/* aria-live: a screen reader says the price when it arrives, and says when it expired. */}
-        <div aria-live="polite" className="min-w-0 empty:hidden md:flex-1">
+        {/* aria-live: a screen reader says the price when it arrives, and says when it expired. Empty, it takes no room
+            but stays in the page: a region that was not there is not always listened to. */}
+        <div aria-live="polite" className="min-w-0 empty:sr-only md:flex-1">
           {phase === 'expired' ? (
             <>
               {/* The old price stays, struck through, so the restaurant sees what it was. */}
@@ -162,6 +147,49 @@ export function PriceSendBar({
         </Button>
       </div>
     </div>
+  )
+}
+
+// "Check 5 fields": the line follows each field put right. A screen reader can read it there, but is told only when the
+// count appears and at each refused press, not at each step down; that is the second line, empty again once it is said.
+function RefusedCount({ count, tries }: { count: number; tries: number }) {
+  const { t } = useTranslation()
+  const [said, setSaid] = useState(0)
+  const saidForTry = useRef<number | null>(null)
+
+  // It waits until the count stands still, because Get price can open the typed address and fill its town a moment
+  // later, and the ear would then hear one field more than the eye sees.
+  useEffect(() => {
+    if (count === 0) {
+      saidForTry.current = null
+      setSaid(0)
+      return
+    }
+    if (saidForTry.current === tries) return
+    const timer = setTimeout(() => {
+      saidForTry.current = tries
+      setSaid(count)
+    }, COUNT_SETTLE_MS)
+    return () => clearTimeout(timer)
+  }, [count, tries])
+
+  useEffect(() => {
+    if (said === 0) return
+    const timer = setTimeout(() => setSaid(0), COUNT_SAID_MS)
+    return () => clearTimeout(timer)
+  }, [said])
+
+  return (
+    <>
+      {count > 0 ? (
+        <p className="text-base font-medium text-destructive" data-testid="price-bar-count">
+          {t('bar.checkFields', { count })}
+        </p>
+      ) : null}
+      <p role="status" className="sr-only">
+        {said > 0 ? t('bar.checkFields', { count: said }) : ''}
+      </p>
+    </>
   )
 }
 

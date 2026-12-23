@@ -36,6 +36,7 @@ export function ChoiceDialog({ open, onClose, onClosed, ...rest }: ChoiceDialogP
         className="max-w-md"
         onCloseAutoFocus={(event) => {
           event.preventDefault()
+          setSending(false)
           onClosed()
         }}
       >
@@ -65,6 +66,8 @@ function ChoiceBody({
     setSending(true)
     setFailure(null)
     const problem = await onAct(value)
+    // After a yes the buttons stay off: the dialog is still there while it fades, and a second tap would send again.
+    if (!problem) return
     setSending(false)
     setFailure(problem)
   }

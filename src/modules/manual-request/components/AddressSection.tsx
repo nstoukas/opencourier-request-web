@@ -214,8 +214,9 @@ export function AddressSection<T extends FieldValues>({
   return (
     <div className="space-y-3">
       {/* Row 250: a label like every other field's in both places (the dialog's used to be an all capitals heading),
-          tied to the search box so a screen reader names the box by it. */}
-      <label htmlFor={searchId} className={cn('block font-medium', compact ? 'text-sm leading-none' : 'text-base leading-snug')}>
+          tied to the search box so a screen reader names the box by it. On the order form the part's own heading
+          already says the same word right above, so there it is for screen readers only. */}
+      <label htmlFor={searchId} className={compact ? 'block text-sm font-medium leading-none' : 'sr-only'}>
         {label}
       </label>
 
