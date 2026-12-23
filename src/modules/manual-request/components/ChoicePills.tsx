@@ -63,12 +63,13 @@ export const ChoicePills = React.forwardRef<ChoicePillsHandle, ChoicePillsProps>
             key={option.value}
             value={option.value}
             className={cn(
-              'inline-flex h-12 min-w-[3rem] items-center justify-center rounded-md border border-input bg-background px-4 text-base font-medium transition',
+              // A smallest height: a long choice (an item's name) breaks onto a second line instead of leaving the screen.
+              'inline-flex min-h-12 min-w-[3rem] max-w-full items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-base font-medium transition',
               'hover:bg-accent hover:text-accent-foreground focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
               'data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground data-[state=checked]:hover:bg-primary/90',
             )}
           >
-            {option.label}
+            <span className="min-w-0 break-words">{option.label}</span>
           </RadioGroupPrimitive.Item>
         ))}
       </RadioGroupPrimitive.Root>

@@ -17,6 +17,7 @@ export const COMPLAINT_TEXT = {
   listFailed: 'complaints.listFailed',
   filedOn: 'complaints.filedOn',
   statusOpen: 'complaints.statusOpen',
+  openNote: 'complaints.openNote',
   statusDecided: 'complaints.statusDecided',
   statusWithdrawn: 'complaints.statusWithdrawn',
   // Spec 0078 (AC-7): in place of words that were erased.

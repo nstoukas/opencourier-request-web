@@ -5,7 +5,6 @@ import {
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
-  AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
@@ -15,12 +14,8 @@ import { cancelDelivery, type PartnerCancelledBy } from '../../api/manualRequest
 import { PartnerDeliveryDto } from '../manual-request/types'
 import { legLabel } from '../manual-request/utils/legs'
 import { serverMessage } from '../../i18n/serverText'
-
-// Who wants to cancel, each with its label's translation key (the same two as a single delivery's dialog).
-const CHOICES: { value: PartnerCancelledBy; labelKey: string }[] = [
-  { value: 'RESTAURANT', labelKey: 'cancel.byRestaurant' },
-  { value: 'CUSTOMER', labelKey: 'cancel.byCustomer' },
-]
+import { WhoCancels } from '../cancel/WhoCancels'
+import { useReturnFocus } from '../portal/useReturnFocus'
 
 type Props = {
   // The legs still to cancel (legsToCancel: one delivered, cancelled or failed is left out).
@@ -41,6 +36,7 @@ export function CancelOrderLegsDialog({ legs, onClose, onDone }: Props) {
   // The legs as the dialog opened: the page reads the legs again after the cancels (row 10 review).
   const [openedWith] = useState(legs)
   const [running, setRunning] = useState(false)
+  const returnFocus = useReturnFocus()
   const [results, setResults] = useState<{ label: string; ok: boolean; message: string }[] | null>(null)
 
   const confirm = async () => {
@@ -62,13 +58,14 @@ export function CancelOrderLegsDialog({ legs, onClose, onDone }: Props) {
 
   return (
     <AlertDialog open onOpenChange={(open) => !open && !running && onClose()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
+      {/* Never higher than the screen: on a small phone the dialog scrolls inside. */}
+      <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto" onCloseAutoFocus={returnFocus}>
+        <AlertDialogHeader className="text-left">
           <AlertDialogTitle>{t('cancelLegs.title', { count: openedWith.length })}</AlertDialogTitle>
-          <AlertDialogDescription>{t('cancelLegs.description')}</AlertDialogDescription>
+          <AlertDialogDescription className="text-base">{t('cancelLegs.description')}</AlertDialogDescription>
         </AlertDialogHeader>
         {results ? (
-          <ul className="space-y-1 text-sm" data-testid="cancel-results">
+          <ul role="status" className="space-y-1" data-testid="cancel-results">
             {results.map((result) => (
               <li key={result.label} className={result.ok ? '' : 'text-destructive'}>
                 {result.label}: {result.message}
@@ -76,36 +73,26 @@ export function CancelOrderLegsDialog({ legs, onClose, onDone }: Props) {
             ))}
           </ul>
         ) : (
-          <fieldset className="space-y-2">
-            <legend className="mb-1 text-sm font-medium">{t('cancel.whoWants')}</legend>
-            {CHOICES.map((choice) => (
-              <label key={choice.value} className="flex items-center gap-2 text-sm">
-                <input
-                  type="radio"
-                  name="cancelledBy"
-                  value={choice.value}
-                  checked={cancelledBy === choice.value}
-                  onChange={() => setCancelledBy(choice.value)}
-                />
-                {t(choice.labelKey)}
-              </label>
-            ))}
-          </fieldset>
+          <WhoCancels value={cancelledBy} onChange={setCancelledBy} disabled={running} />
         )}
-        <AlertDialogFooter>
+        <div className="grid gap-2">
           {results ? (
-            <Button onClick={onClose}>{t('common.close')}</Button>
+            <Button type="button" size="xl" onClick={onClose}>
+              {t('common.close')}
+            </Button>
           ) : (
             <>
-              <AlertDialogCancel disabled={running}>{t('cancelLegs.keepThem')}</AlertDialogCancel>
               {/* A plain Button, so the dialog stays open until every leg has answered. */}
-              <Button variant="destructive" onClick={confirm} disabled={running}>
+              <Button type="button" variant="destructive" size="xl" onClick={confirm} disabled={running}>
                 {running ? <Spinner className="mr-2" label={t('cancelLegs.cancelling')} /> : null}
                 {t('orderLegs.cancelAll')}
               </Button>
+              <AlertDialogCancel className="h-12 text-base font-semibold" disabled={running}>
+                {t('cancelLegs.keepThem')}
+              </AlertDialogCancel>
             </>
           )}
-        </AlertDialogFooter>
+        </div>
       </AlertDialogContent>
     </AlertDialog>
   )

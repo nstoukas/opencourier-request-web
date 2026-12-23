@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button, Textarea } from '../../admin-web-components'
+import { Badge, Button, Textarea } from '../../admin-web-components'
 import { fetchDeliveryProductReports, reportDeliveryProduct } from '../../api/manualRequestApi'
 import { PartnerDeliveryOrderItemDto, PartnerProductReportDto } from '../manual-request/types'
 import { useFormat } from '../../i18n/useFormat'
 import { serverMessage } from '../../i18n/serverText'
 import { ChoicePills } from '../manual-request/components/ChoicePills'
+import { useFormFocus } from '../orders/useFormFocus'
 
 type Kind = 'WRONG_ITEM' | 'MISSING_ITEM'
 
@@ -33,25 +34,29 @@ function SentReports({ reports }: { reports: PartnerProductReportDto[] }) {
   const format = useFormat()
   const headingId = useId()
   return (
-    <div className="space-y-2">
-      <h3 id={headingId} className="text-sm font-medium">
+    <div className="min-w-0 space-y-2 break-words">
+      <h2 id={headingId} className="text-lg font-semibold">
         {t('productReport.sentListLabel')}
-      </h3>
-      <ul aria-labelledby={headingId} className="space-y-1">
+      </h2>
+      <ul aria-labelledby={headingId} className="divide-y border-y">
         {reports.map((report) => (
-          <li key={report.id} className="text-sm" data-testid="sent-product-report">
-            {report.kind === 'MISSING_ITEM' ? t('productReport.missingItem') : t('productReport.wrongItem')}
-            {report.itemName ? ` · ${report.itemName}` : null}
-            <span className="text-muted-foreground">
-              {' · '}
-              {t('productReport.sentOn', { time: format.dateTime(report.createdAt) })}
-            </span>
-            {report.resolved ? (
-              <span className="text-muted-foreground">
-                {' · '}
-                {t('productReport.resolved')}
-              </span>
-            ) : null}
+          <li
+            key={report.id}
+            className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2"
+            data-testid="sent-product-report"
+          >
+            <div className="min-w-0">
+              <p className="font-medium">
+                {report.kind === 'MISSING_ITEM' ? t('productReport.missingItem') : t('productReport.wrongItem')}
+                {report.itemName ? ` · ${report.itemName}` : null}
+              </p>
+              <p className="text-sm text-muted-foreground">
+                {t('productReport.sentOn', { time: format.dateTime(report.createdAt) })}
+              </p>
+            </div>
+            <Badge variant={report.resolved ? 'success' : 'secondary'} className="text-sm">
+              {report.resolved ? t('productReport.resolved') : t('productReport.withCoop')}
+            </Badge>
           </li>
         ))}
       </ul>
@@ -73,6 +78,7 @@ export function ReportProductCard({ deliveryId, orderItems, canReport = true }: 
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const [sent, setSent] = useState(false)
+  const { openButton, firstField, sentLine } = useFormFocus(open, sent)
   // Row 247: the reports already sent on this order. A failed read leaves the list as it was (empty at
   // first), so it never blocks the form.
   const [reports, setReports] = useState<PartnerProductReportDto[]>([])
@@ -106,14 +112,16 @@ export function ReportProductCard({ deliveryId, orderItems, canReport = true }: 
         {list}
         {/* role="status": a screen reader reads the thanks out when it replaces the form (row 247). */}
         {sent ? (
-          <p role="status" className="text-sm font-medium">
+          <p ref={sentLine} tabIndex={-1} role="status" className="font-medium outline-none">
             {t('productReport.thanks')}
           </p>
         ) : null}
         <Button
+          ref={openButton}
           type="button"
           variant="outline"
-          size="sm"
+          size="xl"
+          className="px-4"
           onClick={() => {
             setSent(false)
             setOpen(true)
@@ -153,11 +161,13 @@ export function ReportProductCard({ deliveryId, orderItems, canReport = true }: 
   }
 
   return (
-    <div className="space-y-3" data-testid="report-product">
+    <div className="min-w-0 space-y-3 break-words" data-testid="report-product">
       {list}
+      <h2 className="text-lg font-semibold">{t('productReport.open')}</h2>
       {/* Row 247 (test round F13): each choice is the order form's radio group, under a visible label, so a
           screen reader says which one is chosen. */}
       <ChoicePills
+        ref={firstField}
         label={t('productReport.kindLabel')}
         options={[
           { value: 'WRONG_ITEM', label: t('productReport.wrongItem') },
@@ -184,28 +194,46 @@ export function ReportProductCard({ deliveryId, orderItems, canReport = true }: 
         placeholder={t('productReport.notePlaceholder')}
         value={note}
         maxLength={500}
+        className="min-h-24 md:text-base"
         onChange={(event) => setNote(event.target.value)}
       />
       {error ? (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-destructive">
           {error}
         </p>
       ) : null}
       {/* Row 247: Send says why it is greyed. An order that lists no items can only be reported with a note. */}
       {canSend ? null : (
-        <p id={needsId} className="text-sm text-muted-foreground">
+        <p id={needsId} className="text-muted-foreground">
           {orderItems.length === 0 ? t('productReport.needsNoteNoItems') : t('productReport.needsItemOrNote')}
         </p>
       )}
-      <Button
-        type="button"
-        size="sm"
-        disabled={sending || !canSend}
-        aria-describedby={canSend ? undefined : needsId}
-        onClick={send}
-      >
-        {t('productReport.send')}
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button
+          type="button"
+          size="xl"
+          className="px-4"
+          disabled={sending || !canSend}
+          aria-describedby={canSend ? undefined : needsId}
+          onClick={send}
+        >
+          {t('productReport.send')}
+        </Button>
+        {/* As in the complaint's form: what was typed stays for the next time it opens. */}
+        <Button
+          type="button"
+          size="xl"
+          variant="outline"
+          className="px-4"
+          disabled={sending}
+          onClick={() => {
+            setOpen(false)
+            setError('')
+          }}
+        >
+          {t('common.cancel')}
+        </Button>
+      </div>
     </div>
   )
 }
