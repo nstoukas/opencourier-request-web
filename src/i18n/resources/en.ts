@@ -54,8 +54,7 @@ export const en = {
   privacy: {
     pageTitle: 'Privacy · OpenCourier',
     title: 'Privacy notice',
-    loading: 'Loading the notice',
-    loadFailed: "The notice couldn't be loaded. Try again in a moment.",
+    loadFailed: "The notice couldn't be loaded.",
     draft: 'Draft: the co-op has not approved this text yet.',
     approved: 'Approved {{date}}',
     once: {
@@ -70,7 +69,7 @@ export const en = {
       copy: 'Copy',
       copied: 'Copied',
       copyFailed: "Couldn't copy. Select the text and copy it yourself.",
-      loadFailed: "The sentence for your customers couldn't be loaded. Try again in a moment.",
+      loadFailed: "The sentence for your customers couldn't be loaded.",
     },
   },
   signIn: {
@@ -91,6 +90,7 @@ export const en = {
   },
   // Row 153: a forgotten password reset by an emailed code (the riders' flow, spec 0039).
   reset: {
+    title: 'Reset your password',
     intro: 'Enter your sign in email. If it has a restaurant login, we email you a code.',
     sendCode: 'Email me a code',
     emailMissing: 'Enter your sign in email, then press Email me a code.',
@@ -659,6 +659,9 @@ export const en = {
     dispatch: 'Dispatch',
     description: "Write to the co-op's dispatch about an order or anything else.",
     loading: 'Loading messages…',
+    today: 'Today',
+    aboutOrder: 'About order #{{code}}',
+    removeOrder: 'Remove order #{{code}} from the message',
     unreachable: "Messages can't be reached right now. They will load again on their own.",
     empty: 'No messages yet. Dispatch reads every message here.',
     notSentRetry: 'Not sent, tap to retry',

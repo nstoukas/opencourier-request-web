@@ -1,19 +1,15 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Head from 'next/head'
 import Link from 'next/link'
-import { XCircle } from '@phosphor-icons/react'
+import { Info } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import {
   Alert,
   AlertDescription,
-  AlertTitle,
   Button,
   Card,
   CardContent,
-  CardDescription,
-  CardHeader,
   Field,
-  FieldDescription,
   FieldGroup,
   FieldLabel,
   Input,
@@ -24,7 +20,10 @@ import { loginPartner, saveAccountLanguage, type SignInError } from '../../../ap
 import { LanguageSwitch } from '../../../i18n/LanguageSwitch'
 import { toLanguage } from '../../../i18n/language'
 import { applyLanguage, forgetChosenBeforeSignIn, wasChosenBeforeSignIn } from '../../../i18n/languageChoice'
+import { focusPageHeading } from '../focusHeading'
+import { OpenCourierSign } from './OpenCourierSign'
 import { EMAIL_PATTERN, PasswordReset } from './PasswordReset'
+import { SignInFailed } from './SignInFailed'
 
 /**
  * Turns a failed sign in into plain words for the restaurant, as the translation key of the words
@@ -61,7 +60,7 @@ interface SignInScreenProps {
 
 /**
  * The restaurant's sign in: the design system's Card and Field pattern on the muted ground,
- * after the admin "Sign in" board. The error Alert appears only after a failed attempt.
+ * after the admin "Sign in" board. The error box appears only after a failed attempt (spec 0096, AC-27).
  */
 export function SignInScreen({ onSignedIn, notice }: SignInScreenProps) {
   const { t, i18n } = useTranslation()
@@ -73,6 +72,12 @@ export function SignInScreen({ onSignedIn, notice }: SignInScreenProps) {
   const [isSigningIn, setIsSigningIn] = useState(false)
   // Row 153: the card shows the password reset steps instead of the sign in form.
   const [resetting, setResetting] = useState(false)
+  // Back from the reset, the button that was pressed is gone, so the focus goes to the title. Not on the first show.
+  const cameFromReset = useRef(false)
+  useEffect(() => {
+    if (!resetting && cameFromReset.current) focusPageHeading()
+    cameFromReset.current = resetting
+  }, [resetting])
 
   // `FormEvent` is the type of the event a <form> passes to onSubmit.
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -114,33 +119,32 @@ export function SignInScreen({ onSignedIn, notice }: SignInScreenProps) {
     }
   }
 
+  // What stands under the title, one thing at a time: why the last try failed, why this screen came up, or what to type.
+  const top = errorKey ? (
+    <SignInFailed title={t('signIn.failedTitle')} text={t(errorKey)} noAnswer={errorKey === 'signIn.serverDown'} />
+  ) : notice ? (
+    <Alert variant="info" role="status">
+      <Info className="size-5" />
+      <AlertDescription className="text-base">{notice}</AlertDescription>
+    </Alert>
+  ) : (
+    <p className="text-muted-foreground">{t('signIn.intro')}</p>
+  )
+
   return (
     <>
       <Head>
         <title>{t('signIn.title')}</title>
       </Head>
-      <main className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-muted px-4 py-10">
-        <Card className="w-full max-w-sm rounded-xl">
-          <CardHeader className="space-y-2 p-4 sm:p-6">
+      <main id="main" className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-muted px-4 py-8">
+        <Card className="w-full max-w-sm">
+          <CardContent className="space-y-6 p-4 sm:p-6">
             {/* The design system's mark (black ink, for white or muted grounds, 48px tall or more), and the
                 language switch, so a restaurant can read the sign in in English before signing in. */}
             <div className="flex items-start justify-between gap-4">
-              <img src="/opencourier-sign.png" alt={t('common.appName')} width={42} height={48} className="h-12 w-auto" />
+              <OpenCourierSign label={t('common.appName')} className="h-12" />
               <LanguageSwitch />
             </div>
-            <h1 className="pt-2 text-2xl font-semibold tracking-tight">{t('signIn.heading')}</h1>
-            <CardDescription className="text-base sm:text-sm">
-              {t('signIn.intro')}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="p-4 pt-0 sm:p-6 sm:pt-0">
-            {/* noValidate: we show our own message in the Alert instead of the browser's bubble,
-                which would follow the computer's language and look different on every phone. */}
-            {notice ? (
-              <Alert className="mb-6">
-                <AlertDescription role="status">{notice}</AlertDescription>
-              </Alert>
-            ) : null}
             {resetting ? (
               <PasswordReset
                 initialEmail={email}
@@ -151,39 +155,61 @@ export function SignInScreen({ onSignedIn, notice }: SignInScreenProps) {
                 }}
               />
             ) : (
-            <form onSubmit={handleSubmit} noValidate className="space-y-6">
-              <FieldGroup>
-                <Field>
-                  <FieldLabel htmlFor="partner-email">{t('signIn.email')}</FieldLabel>
-                  <Input
-                    id="partner-email"
-                    type="email"
-                    autoComplete="username"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    required
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    className="h-12 text-base md:text-base"
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="partner-password">{t('signIn.password')}</FieldLabel>
-                  <Input
-                    id="partner-password"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    className="h-12 text-base md:text-base"
-                  />
-                  {/* Row 153: the restaurant resets it itself, by an emailed code. */}
-                  <FieldDescription>
+              <>
+                <h1 tabIndex={-1} className="text-2xl font-semibold tracking-tight outline-none">
+                  {t('signIn.heading')}
+                </h1>
+                {top}
+                {/* noValidate: we show our own message in the box above instead of the browser's bubble,
+                    which would follow the computer's language and look different on every phone. */}
+                <form onSubmit={handleSubmit} noValidate className="space-y-6">
+                  <FieldGroup>
+                    <Field>
+                      <FieldLabel htmlFor="partner-email">{t('signIn.email')}</FieldLabel>
+                      <Input
+                        id="partner-email"
+                        type="email"
+                        autoComplete="username"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        required
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        className="h-12 text-base md:text-base"
+                      />
+                    </Field>
+                    <Field>
+                      <FieldLabel htmlFor="partner-password">{t('signIn.password')}</FieldLabel>
+                      <Input
+                        id="partner-password"
+                        type="password"
+                        autoComplete="current-password"
+                        required
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        className="h-12 text-base md:text-base"
+                      />
+                    </Field>
+                  </FieldGroup>
+                  <div className="space-y-2">
+                    {/* disabled:opacity-100: it is disabled only while it sends, and it keeps its full strength then. */}
+                    <Button type="submit" size="xl" className="w-full disabled:opacity-100" disabled={isSigningIn}>
+                      {isSigningIn ? (
+                        <>
+                          {/* The button's own words say "Signing in…", so the spinner stays silent here. */}
+                          <Spinner className="mr-2" aria-hidden />
+                          {t('signIn.signingIn')}
+                        </>
+                      ) : (
+                        t('signIn.submit')
+                      )}
+                    </Button>
+                    {/* Row 153: the restaurant resets it itself, by an emailed code. */}
                     <Button
                       type="button"
                       variant="link"
-                      className="min-h-0 p-0"
+                      size="xl"
+                      className="h-auto min-h-12 w-full px-2 py-2"
                       onClick={() => {
                         setErrorKey('')
                         setResetting(true)
@@ -191,35 +217,14 @@ export function SignInScreen({ onSignedIn, notice }: SignInScreenProps) {
                     >
                       {t('signIn.forgotPassword')}
                     </Button>
-                  </FieldDescription>
-                </Field>
-              </FieldGroup>
-
-              {errorKey ? (
-                <Alert variant="destructive">
-                  <XCircle className="size-4" />
-                  <AlertTitle>{t('signIn.failedTitle')}</AlertTitle>
-                  <AlertDescription>{t(errorKey)}</AlertDescription>
-                </Alert>
-              ) : null}
-
-              <Button type="submit" size="xl" className="w-full" disabled={isSigningIn}>
-                {isSigningIn ? (
-                  <>
-                    {/* The button's own words say "Signing in…", so the spinner stays silent here. */}
-                    <Spinner className="mr-2" aria-hidden />
-                    {t('signIn.signingIn')}
-                  </>
-                ) : (
-                  t('signIn.submit')
-                )}
-              </Button>
-            </form>
+                  </div>
+                </form>
+              </>
             )}
           </CardContent>
         </Card>
         {/* Spec 0078 (AC-25): the privacy notice can be read before signing in. */}
-        <Link href="/privacy" className="text-sm underline underline-offset-2">
+        <Link href="/privacy" className="inline-flex min-h-12 items-center px-2 underline underline-offset-2">
           {t('frame.privacy')}
         </Link>
       </main>

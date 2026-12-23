@@ -57,8 +57,8 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
       <SheetOverlay />
       <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
         {children}
-        <SheetPrimitive.Close className="absolute right-4 top-4 rounded-[4px] border border-transparent p-0.5 opacity-70 transition-opacity hover:opacity-100 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none">
-          <X className="h-4 w-4" />
+        <SheetPrimitive.Close className="absolute right-2 top-2 flex size-12 items-center justify-center rounded-md border border-transparent opacity-70 transition-opacity hover:opacity-100 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none">
+          <X className="size-5" />
           <SrOnlyClose />
         </SheetPrimitive.Close>
       </SheetPrimitive.Content>

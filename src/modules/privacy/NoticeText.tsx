@@ -23,7 +23,7 @@ function Inlines({ inlines }: { inlines: Inline[] }) {
 // h2, since the page around it has its h1.
 export function NoticeText({ markdown }: { markdown: string }) {
   return (
-    <div className="space-y-4 text-base leading-relaxed">
+    <div className="space-y-4 break-words text-base leading-relaxed">
       {readNotice(markdown).map((block, index) => {
         if (block.kind === 'heading') {
           const className = block.level === 1 ? 'text-2xl font-semibold' : block.level === 2 ? 'pt-2 text-xl font-semibold' : 'text-lg font-semibold'

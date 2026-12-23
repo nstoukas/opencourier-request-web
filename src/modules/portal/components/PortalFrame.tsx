@@ -10,8 +10,11 @@ import { logoutPartner } from '../../../api/manualRequestApi'
 import { onPartnerUnauthorized } from '../../../api/partnerSessionEvents'
 import { usePartnerSession } from '../../../hooks/usePartnerSession'
 import { PortalProfileProvider, usePortalProfile } from '../portalProfile'
+import { OpenCourierSign } from './OpenCourierSign'
+import { PageFailed } from './PageState'
 import { RestaurantStrips } from './RestaurantStrips'
 import { SignInScreen } from './SignInScreen'
+import { DispatchChatProvider } from '../../chat/DispatchChatProvider'
 import { MessageDispatch } from '../../chat/MessageDispatch'
 import { LanguageButton, LanguageSwitch } from '../../../i18n/LanguageSwitch'
 import { forgetChosenBeforeSignIn } from '../../../i18n/languageChoice'
@@ -54,7 +57,7 @@ function PortalHeader({ email, onSignOut }: PortalHeaderProps) {
           title={name}
           className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-md font-semibold lg:max-w-xs lg:flex-none"
         >
-          <img src="/opencourier-sign.png" alt="" className="h-10 w-auto shrink-0" />
+          <OpenCourierSign className="h-10" />
           <span className="truncate">{name}</span>
         </Link>
 
@@ -185,10 +188,13 @@ export function PortalFrame({ children }: { children: ReactNode }) {
     return (
       <div className="min-h-dvh bg-background">
         <header className="border-b">
-          <div className="mx-auto flex h-14 w-full max-w-3xl items-center justify-between gap-4 px-4">
-            {/* The name only: the icon is drawn with <img>, and the lint baseline allows the two there already are. */}
-            <Link href="/manual-request" className="rounded-md font-semibold">
-              {t('common.appName')}
+          <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-4 px-4 py-2">
+            {/* The sign leads back to sign in, which stands at every page's address while signed out. */}
+            <Link
+              href="/manual-request"
+              className="flex min-h-12 min-w-12 items-center rounded-md focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+            >
+              <OpenCourierSign label={t('common.appName')} className="h-10" />
             </Link>
             <LanguageSwitch />
           </div>
@@ -202,13 +208,8 @@ export function PortalFrame({ children }: { children: ReactNode }) {
 
   if (checkFailed && !isSignedIn) {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-muted px-4 text-center">
-        <p role="alert" className="max-w-sm text-base">
-          {t(SESSION_CHECK_FAILED)}
-        </p>
-        <Button type="button" className="h-12 px-6 text-base" onClick={() => void refresh()}>
-          {t('common.tryAgain')}
-        </Button>
+      <div className="flex min-h-dvh items-center justify-center bg-muted">
+        <PageFailed title={t(SESSION_CHECK_FAILED)} line={null} onRetry={() => void refresh()} />
       </div>
     )
   }
@@ -219,38 +220,40 @@ export function PortalFrame({ children }: { children: ReactNode }) {
 
   return (
     <PortalProfileProvider>
-      {/* The bottom room is the order form's fixed price bar (it sets the height), so the footer is never under it. */}
-      <div className="min-h-dvh bg-background pb-[var(--price-bar-height,0px)] md:pb-0">
-        {/* For keyboard users: the first Tab press offers a jump past the header. */}
-        <a
-          href="#main"
-          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-30 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:shadow-sm"
-        >
-          {t('frame.skipToContent')}
-        </a>
-        <PortalHeader email={email} onSignOut={handleSignOut} />
-        {/* A sign out that failed, said in words right under the header (spec 0017, AC-6). */}
-        {signOutError ? (
-          <p role="alert" className="border-b bg-destructive/10 px-4 py-2 text-center text-sm text-destructive">
-            {t(signOutError)}
-          </p>
-        ) : null}
-        {/* Paused, disabled, dispatch stopped, busy: under the header of every page (spec 0095, AC-4). */}
-        <RestaurantStrips />
-        {/* tabIndex -1 lets the skip link move keyboard focus here, not only the scroll. */}
-        <main id="main" tabIndex={-1} className={cn('mx-auto w-full px-4 py-6 outline-none sm:py-8', WIDE_PAGES.includes(router.pathname) ? 'max-w-[1120px]' : 'max-w-3xl')}
-        >
-          <PortalSignedInContext.Provider value>{children}</PortalSignedInContext.Provider>
-        </main>
-        {/* Spec 0078 (AC-25): the privacy notice is always one link away. */}
-        <footer className="border-t px-4 py-2 text-sm md:px-6">
-          <Link href="/privacy" className="inline-flex min-h-12 items-center text-muted-foreground underline underline-offset-2 hover:text-foreground">
-            {t('frame.privacy')}
-          </Link>
-        </footer>
-        {/* AC-24: shown once after an approval, never over a form. */}
-        <PrivacyNoticeOnce />
-      </div>
+      {/* Around the header and the pages both: a page's button opens the chat panel in the header (spec 0096, AC-15). */}
+      <DispatchChatProvider>
+        {/* The bottom room is the order form's fixed price bar (it sets the height), so the footer is never under it. */}
+        <div className="min-h-dvh bg-background pb-[var(--price-bar-height,0px)] md:pb-0">
+          {/* For keyboard users: the first Tab press offers a jump past the header. */}
+          <a
+            href="#main"
+            className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-30 focus:rounded-md focus:bg-background focus:p-3 focus:shadow-sm"
+          >
+            {t('frame.skipToContent')}
+          </a>
+          <PortalHeader email={email} onSignOut={handleSignOut} />
+          {/* A sign out that failed, said in words right under the header (spec 0017, AC-6). */}
+          {signOutError ? (
+            <p role="alert" className="border-b bg-destructive/10 px-4 py-2 text-center text-destructive">
+              {t(signOutError)}
+            </p>
+          ) : null}
+          {/* Paused, disabled, dispatch stopped, busy: under the header of every page (spec 0095, AC-4). */}
+          <RestaurantStrips />
+          {/* tabIndex -1 lets the skip link move keyboard focus here, not only the scroll. */}
+          <main id="main" tabIndex={-1} className={cn('mx-auto w-full px-4 py-6 outline-none sm:py-8', WIDE_PAGES.includes(router.pathname) ? 'max-w-[1120px]' : 'max-w-3xl')}>
+            <PortalSignedInContext.Provider value>{children}</PortalSignedInContext.Provider>
+          </main>
+          {/* Spec 0078 (AC-25): the privacy notice is always one link away. */}
+          <footer className="border-t px-4 py-2 text-sm md:px-6">
+            <Link href="/privacy" className="inline-flex min-h-12 items-center text-muted-foreground underline underline-offset-2 hover:text-foreground">
+              {t('frame.privacy')}
+            </Link>
+          </footer>
+          {/* AC-24: shown once after an approval, never over a form. */}
+          <PrivacyNoticeOnce />
+        </div>
+      </DispatchChatProvider>
     </PortalProfileProvider>
   )
 }

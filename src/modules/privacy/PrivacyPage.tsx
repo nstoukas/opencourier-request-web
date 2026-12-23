@@ -1,10 +1,13 @@
 import { useContext, useEffect, useState } from 'react'
 import Head from 'next/head'
 import { useTranslation } from 'react-i18next'
-import { Spinner } from '../../admin-web-components'
+import { Warning } from '@phosphor-icons/react'
+import { Alert, AlertDescription } from '../../admin-web-components'
 import { fetchPublicRestaurantNotice, type PublicNotice } from '../../api/privacyNoticeApi'
 import { useFormat } from '../../i18n/useFormat'
 import { PageHeader, PortalSignedInContext } from '../portal/components/PortalFrame'
+import { PageFailed, PageLoading } from '../portal/components/PageState'
+import { focusPageHeading } from '../portal/focusHeading'
 import { CustomerNoticeCard } from './CustomerNoticeCard'
 import { NoticeText } from './NoticeText'
 
@@ -17,6 +20,8 @@ export function PrivacyPage() {
   const language = i18n.language === 'en' ? 'en' : 'el'
   const [notice, setNotice] = useState<PublicNotice | null>(null)
   const [failed, setFailed] = useState(false)
+  // Goes up by one at each Try again, which makes the effect below read the notice again.
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     // AbortController cancels the read when the language changes again or the page is left.
@@ -28,7 +33,13 @@ export function PrivacyPage() {
         if (!controller.signal.aborted) setFailed(true)
       })
     return () => controller.abort()
-  }, [language])
+  }, [language, attempt])
+
+  const tryAgain = () => {
+    setAttempt((count) => count + 1)
+    // Try again goes away while the notice loads, so the focus moves to the page's title.
+    focusPageHeading()
+  }
 
   return (
     <>
@@ -37,16 +48,14 @@ export function PrivacyPage() {
       </Head>
       <div className="space-y-6">
         <PageHeader title={t('privacy.title')} />
-        {signedIn ? <CustomerNoticeCard /> : null}
         {failed ? (
-          <p role="alert" className="text-sm text-destructive">
-            {t('privacy.loadFailed')}
-          </p>
+          <PageFailed title={t('privacy.loadFailed')} line={null} onRetry={tryAgain} />
         ) : notice ? (
           <NoticeArticle notice={notice} language={language} />
         ) : (
-          <Spinner className="size-6 text-muted-foreground" label={t('privacy.loading')} />
+          <PageLoading />
         )}
+        {signedIn ? <CustomerNoticeCard /> : null}
       </div>
     </>
   )
@@ -56,12 +65,16 @@ function NoticeArticle({ notice, language }: { notice: PublicNotice; language: '
   const { t } = useTranslation()
   const { date } = useFormat()
   return (
-    <article lang={language} className="space-y-4">
+    // max-w-prose is about 65 letters a line, a width that reads well.
+    <article lang={language} className="max-w-prose space-y-4">
       {/* AC-22: a draft says so; an approved notice shows the day it was approved. */}
       {notice.isDraft ? (
-        <p className="rounded-md border border-warning bg-warning/10 p-3 text-sm font-medium">{t('privacy.draft')}</p>
+        <Alert variant="warning" role="note">
+          <Warning className="size-5" />
+          <AlertDescription className="text-base">{t('privacy.draft')}</AlertDescription>
+        </Alert>
       ) : notice.approvedAt ? (
-        <p className="text-sm text-muted-foreground">{t('privacy.approved', { date: date(notice.approvedAt) })}</p>
+        <p className="text-muted-foreground">{t('privacy.approved', { date: date(notice.approvedAt) })}</p>
       ) : null}
       <NoticeText markdown={notice.content} />
     </article>

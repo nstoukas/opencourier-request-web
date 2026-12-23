@@ -24,6 +24,11 @@ export async function fetchChatMessages(): Promise<ChatMessage[]> {
   return answer.messages
 }
 
-export async function sendChatMessage(input: { body: string; clientMessageId: string }): Promise<ChatMessage> {
+export async function sendChatMessage(input: {
+  body: string
+  clientMessageId: string
+  // The order the message is about (spec 0096, AC-15). Left out when it is about none.
+  deliveryId?: string
+}): Promise<ChatMessage> {
   return manualRequestFetch<ChatMessage>('/chat/messages', { method: 'POST', body: JSON.stringify(input) })
 }
