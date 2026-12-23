@@ -20,6 +20,11 @@ const TIME: Record<Language, Intl.DateTimeFormat> = {
   el: timeFormat('el'),
   en: timeFormat('en'),
 }
+// The chat asks for a day once or twice per message at every key typed, so this one is built once too.
+const DATE: Record<Language, Intl.DateTimeFormat> = {
+  el: dateFormat('el'),
+  en: dateFormat('en'),
+}
 
 function dateTimeFormat(language: Language) {
   return new Intl.DateTimeFormat(LOCALES[language], {
@@ -38,6 +43,15 @@ function timeFormat(language: Language) {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
+    timeZone: TIME_ZONE,
+  })
+}
+
+function dateFormat(language: Language) {
+  return new Intl.DateTimeFormat(LOCALES[language], {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
     timeZone: TIME_ZONE,
   })
 }
@@ -99,10 +113,5 @@ export function formatDistance(
 /** A whole date with no time, for example "30/09/2026". Missing reads "—". */
 export function formatDate(iso: string | null | undefined, language: Language = DEFAULT_LANGUAGE): string {
   if (!iso) return '—'
-  return new Intl.DateTimeFormat(LOCALES[language], {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    timeZone: TIME_ZONE,
-  }).format(new Date(iso))
+  return DATE[language].format(new Date(iso))
 }

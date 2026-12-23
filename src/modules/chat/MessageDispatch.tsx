@@ -139,6 +139,8 @@ export function MessageDispatch({ email = null }: { email?: string | null }) {
     setOutgoing((list) => [...list, item])
     setText('')
     setAboutDeliveryId(null)
+    // The empty box switches the Send button off, and a button that is off loses the keyboard focus.
+    focusMessageBox()
     void deliver(item)
   }
 

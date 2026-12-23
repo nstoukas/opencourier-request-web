@@ -7,6 +7,7 @@ import { fetchPublicRestaurantNotice, type PublicNotice } from '../../api/privac
 import { useFormat } from '../../i18n/useFormat'
 import { PageHeader, PortalSignedInContext } from '../portal/components/PortalFrame'
 import { PageFailed, PageLoading } from '../portal/components/PageState'
+import { focusPageHeading } from '../portal/focusHeading'
 import { CustomerNoticeCard } from './CustomerNoticeCard'
 import { NoticeText } from './NoticeText'
 
@@ -34,6 +35,12 @@ export function PrivacyPage() {
     return () => controller.abort()
   }, [language, attempt])
 
+  const tryAgain = () => {
+    setAttempt((count) => count + 1)
+    // Try again goes away while the notice loads, so the focus moves to the page's title.
+    focusPageHeading()
+  }
+
   return (
     <>
       <Head>
@@ -42,7 +49,7 @@ export function PrivacyPage() {
       <div className="space-y-6">
         <PageHeader title={t('privacy.title')} />
         {failed ? (
-          <PageFailed title={t('privacy.loadFailed')} line={null} onRetry={() => setAttempt((count) => count + 1)} />
+          <PageFailed title={t('privacy.loadFailed')} line={null} onRetry={tryAgain} />
         ) : notice ? (
           <NoticeArticle notice={notice} language={language} />
         ) : (
