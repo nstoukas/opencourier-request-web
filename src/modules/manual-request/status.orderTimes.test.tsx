@@ -2,7 +2,7 @@
 // Written from the row's Done when, the review's request-web cases and decisions run9.50/run9.51, not from the code.
 // Through the path the app uses: the real order page, the real useGetManualRequestDeliveryQuery (usePolledFetch),
 // delayDeliveryReady and manualRequestFetch. Only `fetch` (the partner proxy) and Next's router, head and link are
-// faked, and the API mode is set through the same environment variable the app reads.
+// faked.
 // (Not under src/pages/: Next.js would treat it as a route.)
 import React from 'react'
 import '@testing-library/jest-dom'
@@ -13,7 +13,7 @@ import { createI18n } from '../../i18n/createI18n'
 import type { Language } from '../../i18n/language'
 import { formatDateTime } from '../../utils/format'
 import { legFixture } from '../legs/legFixtures'
-import type { ManualRequestDeliveryDto, PartnerDeliveryDto } from './types'
+import type { PartnerDeliveryDto } from './types'
 
 const mockRouter = { query: { deliveryId: 'del-1' } as Record<string, any> }
 jest.mock('next/router', () => ({
@@ -87,41 +87,6 @@ function partnerOrder(overrides: Partial<PartnerDeliveryDto> = {}): PartnerDeliv
   })
 }
 
-function adminOrder(overrides: Partial<ManualRequestDeliveryDto> = {}): ManualRequestDeliveryDto {
-  return {
-    id: 'del-1',
-    status: 'ACCEPTED',
-    pickupName: 'Nosh',
-    pickupPhoneNumber: '+302421012345',
-    pickupBusinessName: 'Nosh',
-    pickupNotes: null,
-    pickupLocationId: 'loc-p',
-    pickupReadyAt: PICKUP_READY_AT,
-    pickupDeadlineAt: PICKUP_DEADLINE,
-    dropoffName: 'Vassilis',
-    dropoffPhoneNumber: '+306911223344',
-    dropoffBusinessName: null,
-    dropoffNotes: null,
-    dropoffLocationId: 'loc-d',
-    dropoffReadyAt: DROPOFF_READY_AT,
-    dropoffEta: ETA,
-    dropoffDeadlineAt: DROPOFF_DEADLINE,
-    deliverableAction: 'HAND_TO_CUSTOMER',
-    undeliverableAction: null,
-    currencyCode: 'EUR',
-    totalCost: 356,
-    pay: 300,
-    fee: 56,
-    deliveryQuoteId: 'quote-1',
-    courierId: null,
-    partnerId: null,
-    orderReference: null,
-    createdAt: recentIso(),
-    updatedAt: recentIso(),
-    ...overrides,
-  }
-}
-
 function answer(status: number, body: unknown) {
   const text = JSON.stringify(body)
   return {
@@ -146,7 +111,7 @@ function fakeProxy(reads: unknown[], delayed?: unknown) {
     const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined
     calls.push({ url, method, body })
     const path = url.split('?')[0]
-    if (method === 'GET' && (path === '/api/partner-proxy/deliveries/del-1' || path === '/api/partner-proxy/delivery/del-1')) {
+    if (method === 'GET' && path === '/api/partner-proxy/deliveries/del-1') {
       const read = reads[Math.min(readIndex, reads.length - 1)]
       readIndex += 1
       return answer(200, { result: read })
@@ -193,17 +158,13 @@ function scheduleLabels(lang: Language): string[] {
 const at = (iso: string | null, lang: Language = 'en') => formatDateTime(iso, lang)
 
 const originalFetch = global.fetch
-const originalMode = process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
 
 beforeEach(() => {
   mockRouter.query = { deliveryId: 'del-1' }
-  process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'partner'
 })
 
 afterEach(() => {
   global.fetch = originalFetch
-  if (originalMode === undefined) delete process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
-  else process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = originalMode
 })
 
 async function openOrder(order: unknown, lang: Language = 'en') {
@@ -441,76 +402,5 @@ describe('row 242: the order page names each time for what it holds (restaurant 
       expect(labelsShown()).not.toContain('Estimated delivery')
       expect(labelsShown()).not.toContain('Drop off time asked')
     })
-  })
-})
-
-describe('row 242: 5. the older admin mode view uses the same names', () => {
-  beforeEach(() => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'admin'
-  })
-
-  async function openAdmin(order: ManualRequestDeliveryDto, lang: Language = 'en') {
-    const calls = fakeProxy([order])
-    showPage(lang)
-    await waitFor(() => expect(document.querySelectorAll('dt').length).toBeGreaterThan(0))
-    return calls
-  }
-
-  it('before pickup: "Pickup time" with pickupReadyAt, "Drop off time asked", "Estimated delivery"', async () => {
-    const calls = await openAdmin(adminOrder({ status: 'ACCEPTED' }))
-
-    expect(calls[0].url).toBe('/api/partner-proxy/delivery/del-1')
-    expect(valueOf('Pickup time')).toBe(at(PICKUP_READY_AT))
-    expect(labelsShown()).not.toContain('Picked up')
-    expect(valueOf('Drop off time asked')).toBe(at(DROPOFF_READY_AT))
-    expect(valueOf('Estimated delivery')).toBe(at(ETA))
-    expect(labelsShown()).not.toContain('Ready')
-    expect(labelsShown()).not.toContain('ETA')
-  })
-
-  it.each(['PICKED_UP', 'ON_THE_WAY', 'COURIER_ARRIVED_AT_DROPOFF_LOCATION'])(
-    '%s: "Picked up" with the pickup moment, the estimate still shown',
-    async (status) => {
-      await openAdmin(adminOrder({ status }))
-
-      expect(valueOf('Picked up')).toBe(at(PICKUP_READY_AT))
-      expect(labelsShown()).not.toContain('Pickup time')
-      expect(valueOf('Estimated delivery')).toBe(at(ETA))
-      expect(valueOf('Drop off time asked')).toBe(at(DROPOFF_READY_AT))
-    },
-  )
-
-  it('delivered: "Picked up", "Delivered" with the delivered moment, no estimate', async () => {
-    await openAdmin(adminOrder({ status: 'DROPPED_OFF' }))
-
-    expect(valueOf('Picked up')).toBe(at(PICKUP_READY_AT))
-    expect(valueOf('Delivered')).toBe(at(DROPOFF_READY_AT))
-    expect(labelsShown()).not.toContain('Estimated delivery')
-    expect(labelsShown()).not.toContain('Drop off time asked')
-  })
-
-  it.each(['CANCELED', 'FAILED'])('%s: the neutral "Pickup time", no estimate (this answer has no cancel status)', async (status) => {
-    await openAdmin(adminOrder({ status }))
-
-    expect(valueOf('Pickup time')).toBe(at(PICKUP_READY_AT))
-    expect(labelsShown()).not.toContain('Picked up')
-    expect(labelsShown()).not.toContain('Estimated delivery')
-    expect(valueOf('Drop off time asked')).toBe(at(DROPOFF_READY_AT))
-  })
-
-  it('in Greek, before pickup: «Ώρα παραλαβής», «Ζητούμενη ώρα παράδοσης», «Εκτιμώμενη ώρα παράδοσης»', async () => {
-    await openAdmin(adminOrder({ status: 'ACCEPTED' }), 'el')
-    expect(valueOf('Ώρα παραλαβής')).toBe(at(PICKUP_READY_AT, 'el'))
-    expect(valueOf('Ζητούμενη ώρα παράδοσης')).toBe(at(DROPOFF_READY_AT, 'el'))
-    expect(valueOf('Εκτιμώμενη ώρα παράδοσης')).toBe(at(ETA, 'el'))
-    expect(labelsShown()).not.toContain('Έτοιμο')
-    expect(labelsShown()).not.toContain('Εκτιμώμενη άφιξη')
-  })
-
-  it('in Greek, a delivered order: «Παραλήφθηκε» and «Παραδόθηκε», no estimate', async () => {
-    await openAdmin(adminOrder({ status: 'DROPPED_OFF' }), 'el')
-    expect(valueOf('Παραλήφθηκε')).toBe(at(PICKUP_READY_AT, 'el'))
-    expect(valueOf('Παραδόθηκε')).toBe(at(DROPOFF_READY_AT, 'el'))
-    expect(labelsShown()).not.toContain('Εκτιμώμενη ώρα παράδοσης')
   })
 })

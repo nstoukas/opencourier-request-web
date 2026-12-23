@@ -15,7 +15,6 @@ import {
   useWaitRecordQuery,
 } from '../../api/manualRequestApi'
 import { fetchOrderComplaints } from '../../api/complaintsApi'
-import { getManualRequestApiMode } from '../../utils/manualRequestAuth'
 import { createI18n } from '../../i18n/createI18n'
 import { legFixture } from '../legs/legFixtures'
 import type { PartnerDeliveryDropoffDto, PartnerDeliveryDto } from './types'
@@ -45,8 +44,6 @@ jest.mock('../../api/complaintsApi', () => ({
   ...jest.requireActual('../../api/complaintsApi'),
   fetchOrderComplaints: jest.fn(),
 }))
-
-jest.mock('../../utils/manualRequestAuth', () => ({ getManualRequestApiMode: jest.fn() }))
 
 type Lang = 'en' | 'el'
 
@@ -137,7 +134,6 @@ function listDropoffBlock(lang: Lang = 'en'): HTMLElement {
 beforeEach(() => {
   jest.resetAllMocks()
   mockRouter.query = { deliveryId: 'del-325-1' }
-  ;(getManualRequestApiMode as jest.Mock).mockReturnValue('partner')
   ;(usePartnerAvailabilityQuery as jest.Mock).mockReturnValue({ availability: undefined, refetch: jest.fn() })
   ;(useWaitRecordQuery as jest.Mock).mockReturnValue({ data: undefined, isLoading: false, refetch: jest.fn() })
   ;(fetchDeliveryProductReports as jest.Mock).mockResolvedValue([])

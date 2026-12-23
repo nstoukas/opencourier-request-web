@@ -5,7 +5,6 @@ import '@testing-library/jest-dom'
 import { render, screen } from '@testing-library/react'
 import DeliveryStatusPage from '../../pages/manual-request/[deliveryId]/status'
 import { fetchOrderLegs, useCancelManualRequestDeliveryMutation, useGetManualRequestDeliveryQuery } from '../../api/manualRequestApi'
-import { getManualRequestApiMode } from '../../utils/manualRequestAuth'
 import { legFixture } from '../legs/legFixtures'
 import { SPLIT_CHARGE_NOTE, SPLIT_LEG_COST_NOTE, SPLIT_LEG_ENDED_NOTE } from '../legs/splitOutcome'
 import { createI18n } from '../../i18n/createI18n'
@@ -42,10 +41,6 @@ jest.mock('../../api/manualRequestApi', () => ({
   requestQuote: jest.fn(),
 }))
 
-jest.mock('../../utils/manualRequestAuth', () => ({
-  getManualRequestApiMode: jest.fn(),
-}))
-
 jest.mock('../complaints/RiderComplaintSection', () => ({
   RiderComplaintSection: () => null,
 }))
@@ -63,7 +58,6 @@ describe('the order page after a split at pickup (spec 0047, AC-8, AC-10)', () =
     jest.resetAllMocks()
     mockRouter.query = { deliveryId: 'del-1' }
     ;(useCancelManualRequestDeliveryMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }])
-    ;(getManualRequestApiMode as jest.Mock).mockReturnValue('partner')
     ;(fetchOrderLegs as jest.Mock).mockResolvedValue({ legs: [], missingLegNumbers: [] })
   })
 

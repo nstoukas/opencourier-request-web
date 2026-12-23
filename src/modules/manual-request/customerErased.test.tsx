@@ -18,10 +18,9 @@ import {
   useWaitRecordQuery,
 } from '../../api/manualRequestApi'
 import { fetchOrderComplaints } from '../../api/complaintsApi'
-import { getManualRequestApiMode } from '../../utils/manualRequestAuth'
 import { createI18n } from '../../i18n/createI18n'
 import { legFixture } from '../legs/legFixtures'
-import type { ManualRequestDeliveryDto, PartnerDeliveryDto } from './types'
+import type { PartnerDeliveryDto } from './types'
 
 const mockRouter = { query: { deliveryId: 'del-1' } as Record<string, string> }
 jest.mock('next/router', () => ({ useRouter: () => mockRouter }))
@@ -48,8 +47,6 @@ jest.mock('../../api/complaintsApi', () => ({
   ...jest.requireActual('../../api/complaintsApi'),
   fetchOrderComplaints: jest.fn(),
 }))
-
-jest.mock('../../utils/manualRequestAuth', () => ({ getManualRequestApiMode: jest.fn() }))
 
 type Lang = 'en' | 'el'
 
@@ -166,7 +163,7 @@ function showMyOrders(orders: PartnerDeliveryDto[], lang: Lang = 'en') {
 }
 
 // The order's page. It waits for the reads an ended order starts, so nothing lands after the test looked.
-async function showOrderPage(order: PartnerDeliveryDto | ManualRequestDeliveryDto, lang: Lang = 'en') {
+async function showOrderPage(order: PartnerDeliveryDto, lang: Lang = 'en') {
   ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue({
     data: order,
     isLoading: false,
@@ -174,9 +171,7 @@ async function showOrderPage(order: PartnerDeliveryDto | ManualRequestDeliveryDt
     refetch: jest.fn(),
   })
   const view = show(<DeliveryStatusPage />, lang)
-  if (getManualRequestApiMode() === 'partner') {
-    await waitFor(() => expect(fetchOrderComplaints).toHaveBeenCalled())
-  }
+  await waitFor(() => expect(fetchOrderComplaints).toHaveBeenCalled())
   return view
 }
 
@@ -204,7 +199,6 @@ function expectNoHoles(container: HTMLElement) {
 beforeEach(() => {
   jest.resetAllMocks()
   mockRouter.query = { deliveryId: 'del-1' }
-  ;(getManualRequestApiMode as jest.Mock).mockReturnValue('partner')
   ;(usePartnerAvailabilityQuery as jest.Mock).mockReturnValue({ availability: undefined, refetch: jest.fn() })
   ;(useWaitRecordQuery as jest.Mock).mockReturnValue({ data: undefined, isLoading: false, refetch: jest.fn() })
   ;(fetchDeliveryProductReports as jest.Mock).mockResolvedValue([])
@@ -354,63 +348,8 @@ describe.each<Lang>(['en', 'el'])('an order whose customer was erased (spec 0078
       expectNoHoles(container)
     })
 
-    it('the admin view of this page says it in one row, in place of the name, business, phone and notes', async () => {
-      ;(getManualRequestApiMode as jest.Mock).mockReturnValue('admin')
-      await showOrderPage(
-        adminOrder({
-          customerErasedAt: ERASED_AT,
-          dropoffName: '',
-          dropoffPhoneNumber: '',
-          dropoffBusinessName: null,
-          dropoffNotes: null,
-        }),
-        lang,
-      )
-
-      const dropoff = section(words.dropoff)
-      expect(valueOf(dropoff, words.name)).toBe(words.erased)
-      expect(labelsOf(dropoff)).not.toContain(words.customerRows[1])
-      expect(labelsOf(dropoff)).not.toContain(words.notes)
-      // The pickup note is erased too: its row says the line, not a dash.
-      expect(valueOf(section(words.pickup), words.notes)).toBe(words.erased)
-    })
   })
 })
-
-function adminOrder(overrides: Partial<ManualRequestDeliveryDto> = {}): ManualRequestDeliveryDto {
-  return {
-    id: 'del-1',
-    status: 'DROPPED_OFF',
-    pickupName: 'Nosh',
-    pickupPhoneNumber: '+302421012345',
-    pickupBusinessName: 'Nosh',
-    pickupNotes: null,
-    pickupLocationId: 'loc-p',
-    pickupReadyAt: null,
-    pickupDeadlineAt: null,
-    dropoffName: 'Vassilis Spanoulis',
-    dropoffPhoneNumber: '+306911223344',
-    dropoffBusinessName: 'Spanoulis Books',
-    dropoffNotes: 'Ring twice',
-    dropoffLocationId: 'loc-d',
-    dropoffReadyAt: null,
-    dropoffEta: null,
-    dropoffDeadlineAt: null,
-    deliverableAction: 'MEET_AT_DOOR',
-    undeliverableAction: null,
-    currencyCode: 'EUR',
-    totalCost: 356,
-    pay: 300,
-    fee: 356,
-    deliveryQuoteId: 'quote-1',
-    courierId: null,
-    partnerId: null,
-    orderReference: 'ORD-77',
-    createdAt: '2026-05-01T18:00:00.000Z',
-    updatedAt: '2026-05-01T18:40:00.000Z',
-    ...overrides,
-  }
-}
 
 // Only a delivered order shows the product report, but a cancelled or failed one loses its customer too.
 it.each(['CANCELED', 'FAILED'])('AC-5: an erased order that ended as %s says it on both pages', async (status) => {
@@ -494,6 +433,15 @@ describe.each<[string, Partial<PartnerDeliveryDto>]>([
     expect(screen.getByRole('button', { name: 'Report a product' })).toBeInTheDocument()
   })
 
+  it('a drop off with a business is headed by the business, the person stays in Recipient', async () => {
+    const order = heldOrder(field)
+    await showOrderPage({ ...order, dropoff: { ...order.dropoff!, dropoffBusinessName: 'Spanoulis Books' } })
+
+    const dropoff = section('Dropoff')
+    expect(within(dropoff).getByText('Spanoulis Books')).toBeInTheDocument()
+    expect(valueOf(dropoff, 'Recipient')).toBe('Vassilis Spanoulis')
+  })
+
   it('a pickup with no note still reads as a dash', async () => {
     const order = heldOrder(field)
     await showOrderPage({ ...order, pickup: { ...order.pickup!, pickupNotes: null } })
@@ -511,15 +459,4 @@ describe.each<[string, Partial<PartnerDeliveryDto>]>([
     expect(within(missing).getByRole('button', { name: WORDS.en.retry })).toBeInTheDocument()
   })
 
-  it('the admin view keeps its rows', async () => {
-    ;(getManualRequestApiMode as jest.Mock).mockReturnValue('admin')
-    await showOrderPage(adminOrder(field as Partial<ManualRequestDeliveryDto>))
-
-    const dropoff = section('Dropoff')
-    expect(valueOf(dropoff, 'Name')).toBe('Vassilis Spanoulis')
-    expect(valueOf(dropoff, 'Business')).toBe('Spanoulis Books')
-    expect(valueOf(dropoff, 'Phone')).toBe('+306911223344')
-    expect(valueOf(dropoff, 'Notes')).toBe('Ring twice')
-    expect(valueOf(section('Pickup'), 'Notes')).toBe('—')
-  })
 })

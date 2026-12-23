@@ -6,7 +6,6 @@ import {
   useGetManualRequestDeliveryQuery,
   useCancelManualRequestDeliveryMutation,
 } from '../../api/manualRequestApi'
-import { getManualRequestApiMode } from '../../utils/manualRequestAuth'
 
 // Spec 0028 (row 103), AC-6: the order page shows each item's mark next to its name; unmarked items and
 // orders sent before row 103 look as today. Rendered from here, since no test lives under src/pages.
@@ -34,10 +33,6 @@ jest.mock('../../api/manualRequestApi', () => ({
   useCancelManualRequestDeliveryMutation: jest.fn(),
 }))
 
-jest.mock('../../utils/manualRequestAuth', () => ({
-  getManualRequestApiMode: jest.fn(),
-}))
-
 function renderWithItems(orderItems: unknown) {
   ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue({
     data: {
@@ -61,7 +56,6 @@ describe('order page item marks (spec 0028 AC-6)', () => {
   beforeEach(() => {
     jest.resetAllMocks()
     ;(useCancelManualRequestDeliveryMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }])
-    ;(getManualRequestApiMode as jest.Mock).mockReturnValue('partner')
   })
 
   it('shows a "Drink" badge after a drink and a "Side" badge after a side', () => {

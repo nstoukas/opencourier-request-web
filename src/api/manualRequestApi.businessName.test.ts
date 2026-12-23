@@ -14,18 +14,12 @@ import {
 // never the customer's name (which would expose the customer's name in offers before accept).
 describe('manualRequestApi dropoffBusinessName on the wire (row 140, decision 140.2)', () => {
   const originalFetch = global.fetch
-  const originalApiMode = process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
 
   beforeEach(() => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'partner'
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       text: jest.fn().mockResolvedValue(JSON.stringify({ result: { id: 'del-biz-test', status: 'ACCEPTED' } })),
     } as any)
-  })
-
-  afterEach(() => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = originalApiMode
   })
 
   afterAll(() => {

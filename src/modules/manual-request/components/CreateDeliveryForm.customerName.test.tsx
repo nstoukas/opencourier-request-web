@@ -162,23 +162,15 @@ async function clickGetPrice(lang: 'en' | 'el') {
 
 describe('CreateDeliveryForm: the customer name keeps to 100 characters (row 249)', () => {
   const originalFetch = global.fetch
-  const originalApiMode = process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
   const goToManualRequestStatus = jest.fn()
 
   beforeEach(() => {
     jest.resetAllMocks()
-    // Partner mode: quotes and deliveries go through /api/partner-proxy.
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'partner'
     ;(usePartnerProfileQuery as jest.Mock).mockReturnValue({ data: profile, isLoading: false, error: undefined })
     ;(useRequestPageNavigator as jest.Mock).mockReturnValue({ goToManualRequestStatus })
     ;(saveCustomerAfterOrder as jest.Mock).mockResolvedValue('none')
     ;(useSavedCustomerSearch as jest.Mock).mockReturnValue({ status: 'ready', items: [savedCustomer], total: 1 })
     mockProxy(() => okResponse({ id: 'del-249', status: 'WAITING_FOR_ACCEPT' }))
-  })
-
-  afterEach(() => {
-    if (originalApiMode === undefined) delete process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
-    else process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = originalApiMode
   })
 
   afterAll(() => {

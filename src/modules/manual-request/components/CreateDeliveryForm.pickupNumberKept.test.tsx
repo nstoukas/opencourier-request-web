@@ -56,11 +56,9 @@ const jsonAnswer = (body: unknown) =>
 
 describe('order form sends the pickup street with its number kept (ruling run9.61)', () => {
   const originalFetch = global.fetch
-  const originalMode = process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
   let fetchMock: jest.Mock
 
   beforeEach(() => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'partner'
     mockPush.mockReset()
     fetchMock = jest.fn((url: string, init?: RequestInit) => {
       const method = init?.method ?? 'GET'
@@ -94,7 +92,6 @@ describe('order form sends the pickup street with its number kept (ruling run9.6
 
   afterEach(() => {
     global.fetch = originalFetch
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = originalMode
   })
 
   const bodyOf = (path: string) => {

@@ -2,7 +2,7 @@
 // Written from the row's Done when, the review's request-web cases and decisions run9.50/run9.51, not from the code:
 // "Picked up" only when the status (or the status a cancel came from) proves it, the estimate only while the order is
 // on its way, "Delivered" only on a delivered order, otherwise "Drop off time asked".
-import { dropoffTimeLine, estimateShown, pickupProven, pickupTimeLine } from './orderTimes'
+import { dropoffTimeLine, estimateShown, pickupProven } from './orderTimes'
 
 // Every status the backend's partner answer can carry (its EnumDeliveryStatus), split by what each proves.
 const RIDER_HAS_THE_FOOD = ['PICKED_UP', 'ON_THE_WAY', 'COURIER_ARRIVED_AT_DROPOFF_LOCATION'] as const
@@ -47,23 +47,6 @@ describe('pickupProven (row 242, request-web)', () => {
 
   it('a cancelled order with no cancel status is never guessed as picked up (no events means no pickup line)', () => {
     expect(pickupProven('CANCELED')).toBe(false)
-  })
-})
-
-describe('pickupTimeLine (row 242, request-web)', () => {
-  it('names the pickup time "Picked up" once proven, carrying pickupReadyAt', () => {
-    expect(pickupTimeLine('2026-12-13T10:05:00Z', true)).toEqual({
-      labelKey: 'pickedUp',
-      value: '2026-12-13T10:05:00Z',
-    })
-  })
-
-  it('names it the neutral "Pickup time" when not proven, still carrying pickupReadyAt', () => {
-    expect(pickupTimeLine('2026-12-13T10:05:00Z', false)).toEqual({
-      labelKey: 'pickupTime',
-      value: '2026-12-13T10:05:00Z',
-    })
-    expect(pickupTimeLine(null, false)).toEqual({ labelKey: 'pickupTime', value: null })
   })
 })
 

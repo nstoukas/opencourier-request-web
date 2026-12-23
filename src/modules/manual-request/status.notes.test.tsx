@@ -4,7 +4,6 @@ import { render } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import DeliveryStatusPage from '../../pages/manual-request/[deliveryId]/status'
 import { useGetManualRequestDeliveryQuery, useCancelManualRequestDeliveryMutation } from '../../api/manualRequestApi'
-import { getManualRequestApiMode } from '../../utils/manualRequestAuth'
 import { createI18n } from '../../i18n/createI18n'
 
 // Row 235: the order page keeps a note's line breaks. The restaurant's note box takes Enter, and the note
@@ -38,8 +37,6 @@ jest.mock('../../api/manualRequestApi', () => ({
   delayDeliveryReady: jest.fn(),
   markDeliveryFoodReady: jest.fn(),
 }))
-
-jest.mock('../../utils/manualRequestAuth', () => ({ getManualRequestApiMode: jest.fn() }))
 
 jest.mock('../complaints/RiderComplaintSection', () => ({ RiderComplaintSection: () => null }))
 
@@ -98,7 +95,6 @@ describe('order page: notes keep their line breaks (row 235)', () => {
     jest.resetAllMocks()
     mockRouter.query = { deliveryId: 'del-notes-235' }
     ;(useCancelManualRequestDeliveryMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }])
-    ;(getManualRequestApiMode as jest.Mock).mockReturnValue('partner')
   })
 
   it.each([
@@ -145,33 +141,5 @@ describe('order page: notes keep their line breaks (row 235)', () => {
     expect(valueCell(container, '3').previousElementSibling?.textContent).toBe('Floor')
     expect(valueCell(container, 'Papadopoulou').previousElementSibling?.textContent).toBe('Doorbell')
     expect(container.textContent).not.toContain('Floor: 3')
-  })
-
-  it.each([
-    ['en', i18nEn, 'Notes'],
-    ['el', i18nEl, 'Σημειώσεις'],
-  ])('(%s) admin mode: the drop off note keeps its line break too', (_lang, i18n, notesLabel) => {
-    ;(getManualRequestApiMode as jest.Mock).mockReturnValue('admin')
-    ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue({
-      data: {
-        id: 'del-notes-235',
-        status: 'DISPATCHED',
-        pickupName: 'Nosh',
-        dropoffName: 'Elena K.',
-        dropoffNotes: ADMIN_LINE_AND_NOTE,
-        deliverableAction: 'MEET_AT_DOOR',
-        createdAt: '2026-12-13T10:00:00Z',
-        updatedAt: '2026-12-13T10:05:00Z',
-      },
-      isLoading: false,
-      error: undefined,
-      refetch: jest.fn(),
-    })
-
-    const { container } = renderIn(i18n)
-
-    const notes = valueCell(container, 'Floor: 3 · Doorbell: Papadopoulou\nRing twice')
-    expect(notes.previousElementSibling?.textContent).toBe(notesLabel)
-    expect(notes).toHaveClass('whitespace-pre-line')
   })
 })

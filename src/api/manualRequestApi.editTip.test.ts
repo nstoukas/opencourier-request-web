@@ -11,10 +11,8 @@ import {
 
 describe('manualRequestApi: portal edit sends no tip on the wire (Row 169, decision 169.1)', () => {
   const originalFetch = global.fetch
-  const originalApiMode = process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
 
   beforeEach(() => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'partner'
     // Default mock response: partner API returns standard wrapped delivery result.
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
@@ -25,7 +23,6 @@ describe('manualRequestApi: portal edit sends no tip on the wire (Row 169, decis
   })
 
   afterEach(() => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = originalApiMode
     jest.resetAllMocks()
   })
 
@@ -191,26 +188,6 @@ describe('manualRequestApi: portal edit sends no tip on the wire (Row 169, decis
     expect(result.current[1].isLoading).toBe(false)
   })
 
-  it('throws an error if apiMode is not partner', async () => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'direct'
-
-    const { result } = renderHook(() => useUpdateManualRequestDeliveryMutation())
-    const [updateDelivery] = result.current
-
-    let caughtError: any
-    await act(async () => {
-      try {
-        await updateDelivery(baseUpdateInput)
-      } catch (err) {
-        caughtError = err
-      }
-    })
-
-    expect(caughtError).toBeDefined()
-    expect(caughtError.message).toBe('Updating deliveries is only supported in partner API mode.')
-    expect(global.fetch).not.toHaveBeenCalled()
-  })
-
   it('propagates server refusal error from the proxy', async () => {
     global.fetch = jest.fn().mockResolvedValue({
       ok: false,
@@ -265,10 +242,8 @@ describe('manualRequestApi: portal edit sends no tip on the wire (Row 169, decis
 
 describe('manualRequestApi: portal edit sends only what changed on wire (Row 178)', () => {
   const originalFetch = global.fetch
-  const originalApiMode = process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
 
   beforeEach(() => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'partner'
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       text: jest.fn().mockResolvedValue(
@@ -278,7 +253,6 @@ describe('manualRequestApi: portal edit sends only what changed on wire (Row 178
   })
 
   afterEach(() => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = originalApiMode
     jest.resetAllMocks()
   })
 

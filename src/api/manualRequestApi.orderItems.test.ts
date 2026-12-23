@@ -6,18 +6,12 @@ import { ManualRequestDeliveryInput, ManualRequestPackageSize } from '../modules
 // "Package" item byte for byte; one with lines sends them as given.
 describe('manualRequestApi orderItems on the wire (spec 0028)', () => {
   const originalFetch = global.fetch
-  const originalApiMode = process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
 
   beforeEach(() => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'partner'
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       text: jest.fn().mockResolvedValue(JSON.stringify({ result: { id: 'del-103', status: 'ACCEPTED' } })),
     } as any)
-  })
-
-  afterEach(() => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = originalApiMode
   })
 
   afterAll(() => {

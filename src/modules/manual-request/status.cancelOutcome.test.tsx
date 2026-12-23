@@ -12,7 +12,6 @@ import {
   useCancelManualRequestDeliveryMutation,
   useGetManualRequestDeliveryQuery,
 } from '../../api/manualRequestApi'
-import { getManualRequestApiMode } from '../../utils/manualRequestAuth'
 import { createI18n } from '../../i18n/createI18n'
 import type { Language } from '../../i18n/language'
 import { legFixture } from '../legs/legFixtures'
@@ -45,10 +44,6 @@ jest.mock('../../api/manualRequestApi', () => ({
   cancelDelivery: jest.fn(),
   createDelivery: jest.fn(),
   requestQuote: jest.fn(),
-}))
-
-jest.mock('../../utils/manualRequestAuth', () => ({
-  getManualRequestApiMode: jest.fn(),
 }))
 
 // RiderComplaintSection fetches complaints on mount; stub it so these tests focus on row 243.
@@ -90,7 +85,6 @@ describe('order page cancel outcome and item placeholder (row 243)', () => {
     jest.resetAllMocks()
     mockRouter.query = { deliveryId: 'del-1' }
     ;(useCancelManualRequestDeliveryMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }])
-    ;(getManualRequestApiMode as jest.Mock).mockReturnValue('partner')
     ;(fetchOrderLegs as jest.Mock).mockResolvedValue({ legs: [], missingLegNumbers: [] })
   })
 

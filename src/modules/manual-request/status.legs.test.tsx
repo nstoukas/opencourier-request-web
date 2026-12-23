@@ -10,7 +10,6 @@ import {
   useGetManualRequestDeliveryQuery,
   useCancelManualRequestDeliveryMutation,
 } from '../../api/manualRequestApi'
-import { getManualRequestApiMode } from '../../utils/manualRequestAuth'
 import { legFixture } from '../legs/legFixtures'
 
 const mockRouter = { query: { deliveryId: 'del-leg-1' } as Record<string, any> }
@@ -43,10 +42,6 @@ jest.mock('../../api/manualRequestApi', () => ({
   requestQuote: jest.fn(),
 }))
 
-jest.mock('../../utils/manualRequestAuth', () => ({
-  getManualRequestApiMode: jest.fn(),
-}))
-
 jest.mock('../complaints/RiderComplaintSection', () => ({
   RiderComplaintSection: () => null,
 }))
@@ -62,7 +57,6 @@ describe('the order page of a leg (spec 0046)', () => {
     jest.resetAllMocks()
     mockRouter.query = { deliveryId: 'del-leg-1' }
     ;(useCancelManualRequestDeliveryMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }])
-    ;(getManualRequestApiMode as jest.Mock).mockReturnValue('partner')
     ;(markDeliveryFoodReady as jest.Mock).mockImplementation(async (id: string) => ({
       id,
       status: 'ASSIGNING_COURIER',

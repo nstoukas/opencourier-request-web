@@ -3,7 +3,6 @@ import '@testing-library/jest-dom'
 import { render, screen } from '@testing-library/react'
 import DeliveryStatusPage from '../../pages/manual-request/[deliveryId]/status'
 import { useGetManualRequestDeliveryQuery, useCancelManualRequestDeliveryMutation } from '../../api/manualRequestApi'
-import { getManualRequestApiMode } from '../../utils/manualRequestAuth'
 
 // Operator ruling run9.61 (13 Dec, row 250): "Losing the number should never happen, better to show it twice." The
 // order page's address lines (when there is no full address text or address line to show instead) always keep the
@@ -33,8 +32,6 @@ jest.mock('../../api/manualRequestApi', () => ({
   markDeliveryFoodReady: jest.fn(),
 }))
 
-jest.mock('../../utils/manualRequestAuth', () => ({ getManualRequestApiMode: jest.fn() }))
-
 jest.mock('../complaints/RiderComplaintSection', () => ({ RiderComplaintSection: () => null }))
 
 function renderWith(pickup: Record<string, unknown>, dropoff: Record<string, unknown>) {
@@ -57,7 +54,6 @@ describe('order page address lines, the number never dropped (ruling run9.61)', 
   beforeEach(() => {
     jest.resetAllMocks()
     ;(useCancelManualRequestDeliveryMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }])
-    ;(getManualRequestApiMode as jest.Mock).mockReturnValue('partner')
   })
 
   it('keeps the number of a street whose name ends in it: pickup "Πάροδος 3" at 3 and drop off "Ermou 120" at 120', () => {

@@ -8,7 +8,6 @@ import {
   useGetManualRequestDeliveryQuery,
   useCancelManualRequestDeliveryMutation,
 } from '../../api/manualRequestApi'
-import { getManualRequestApiMode } from '../../utils/manualRequestAuth'
 import { fetchOrderComplaints, PartnerComplaint } from '../../api/complaintsApi'
 import { createI18n } from '../../i18n/createI18n'
 import { COMPLAINT_TEXT as RAW_COMPLAINT_TEXT } from '../complaints/complaintText'
@@ -50,10 +49,6 @@ jest.mock('../../api/manualRequestApi', () => ({
   markDeliveryFoodReady: jest.fn(),
 }))
 
-jest.mock('../../utils/manualRequestAuth', () => ({
-  getManualRequestApiMode: jest.fn(),
-}))
-
 jest.mock('../../api/complaintsApi', () => ({
   ...jest.requireActual('../../api/complaintsApi'),
   fetchOrderComplaints: jest.fn(),
@@ -89,7 +84,6 @@ function setupDelivery(status: string) {
 describe('DeliveryStatusPage rider complaints (spec 0052, AC-3, AC-7)', () => {
   beforeEach(() => {
     jest.resetAllMocks()
-    ;(getManualRequestApiMode as jest.Mock).mockReturnValue('partner')
     mockUseCancelMutation.mockReturnValue([jest.fn(), { isLoading: false }])
     mockFetchOrderComplaints.mockResolvedValue([])
   })

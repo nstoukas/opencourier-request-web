@@ -648,15 +648,6 @@ describe('manualRequestApi helper functions', () => {
   })
 
   describe('useConfirmManualRequestDeliveryMutation', () => {
-    const originalApiMode = process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
-
-    beforeEach(() => {
-      process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'partner'
-    })
-
-    afterEach(() => {
-      process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = originalApiMode
-    })
 
     it('sends dropoffSellerNotes, dropoffNotes and orderTotalValue to the wire via partner proxy', async () => {
       global.fetch = jest.fn().mockResolvedValue({
@@ -781,15 +772,6 @@ describe('manualRequestApi helper functions', () => {
   })
 
   describe('useCreateManualRequestQuoteMutation (spec 0016, AC-2 & API table)', () => {
-    const originalApiMode = process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
-
-    beforeEach(() => {
-      process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'partner'
-    })
-
-    afterEach(() => {
-      process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = originalApiMode
-    })
 
     it('quote mapping never sends dropoffFloor or dropoffDoorbell on the wire', async () => {
       global.fetch = jest.fn().mockResolvedValue({
@@ -899,17 +881,8 @@ describe('manualRequestApi helper functions', () => {
   })
 
   describe('useCancelManualRequestDeliveryMutation (spec 0015, AC-5)', () => {
-    const originalApiMode = process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
 
-    beforeEach(() => {
-      process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'partner'
-    })
-
-    afterEach(() => {
-      process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = originalApiMode
-    })
-
-    it('in partner mode, sends POST to /deliveries/:id/cancel with body {"cancelledBy":"CUSTOMER"} for CUSTOMER', async () => {
+    it('sends POST to /deliveries/:id/cancel with body {"cancelledBy":"CUSTOMER"} for CUSTOMER', async () => {
       global.fetch = jest.fn().mockResolvedValue({
         ok: true,
         text: jest.fn().mockResolvedValue(JSON.stringify({ result: { id: 'del-123', status: 'CANCELED' } })),
@@ -935,7 +908,7 @@ describe('manualRequestApi helper functions', () => {
       expect(fetchCall[1].body).toBe(JSON.stringify({ cancelledBy: 'CUSTOMER' }))
     })
 
-    it('in partner mode, sends POST to /deliveries/:id/cancel with body {"cancelledBy":"RESTAURANT"} for RESTAURANT', async () => {
+    it('sends POST to /deliveries/:id/cancel with body {"cancelledBy":"RESTAURANT"} for RESTAURANT', async () => {
       global.fetch = jest.fn().mockResolvedValue({
         ok: true,
         text: jest.fn().mockResolvedValue(JSON.stringify({ result: { id: 'del-456', status: 'CANCELED' } })),
@@ -959,34 +932,6 @@ describe('manualRequestApi helper functions', () => {
 
       const fetchCall = (global.fetch as jest.Mock).mock.calls[0]
       expect(fetchCall[1].body).toBe(JSON.stringify({ cancelledBy: 'RESTAURANT' }))
-    })
-
-    it('in admin mode, sends POST to /delivery/:id/cancel with no body', async () => {
-      process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'admin'
-
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        text: jest.fn().mockResolvedValue(JSON.stringify({ result: { id: 'del-789', status: 'CANCELED' } })),
-      } as any)
-
-      const { result } = renderHook(() => useCancelManualRequestDeliveryMutation())
-      const [cancelDelivery] = result.current
-
-      let response: any
-      await act(async () => {
-        response = await cancelDelivery({ deliveryId: 'del-789', cancelledBy: 'CUSTOMER' })
-      })
-
-      expect(response).toEqual({ id: 'del-789', status: 'CANCELED' })
-      expect(global.fetch).toHaveBeenCalledWith(
-        '/api/partner-proxy/delivery/del-789/cancel',
-        expect.objectContaining({
-          method: 'POST',
-        }),
-      )
-
-      const fetchCall = (global.fetch as jest.Mock).mock.calls[0]
-      expect(fetchCall[1].body).toBeUndefined()
     })
 
     it('propagates server errors when cancel fails', async () => {

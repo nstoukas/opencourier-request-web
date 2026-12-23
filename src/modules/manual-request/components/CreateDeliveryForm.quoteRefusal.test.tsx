@@ -126,12 +126,9 @@ async function fillAndClickGetPrice(lang: 'el' | 'en', options?: { boxes?: numbe
 
 describe('CreateDeliveryForm Get price quote refusals in Greek and English (row 251)', () => {
   const originalFetch = global.fetch
-  const originalApiMode = process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
 
   beforeEach(() => {
     jest.resetAllMocks()
-    // Partner mode routes quotes through /api/partner-proxy/delivery-quotes.
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'partner'
     ;(usePartnerProfileQuery as jest.Mock).mockReturnValue({
       data: seededProfile,
       isLoading: false,
@@ -146,14 +143,6 @@ describe('CreateDeliveryForm Get price quote refusals in Greek and English (row 
       items: [sampleCustomer],
       total: 1,
     })
-  })
-
-  afterEach(() => {
-    if (originalApiMode === undefined) {
-      delete process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
-    } else {
-      process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = originalApiMode
-    }
   })
 
   afterAll(() => {

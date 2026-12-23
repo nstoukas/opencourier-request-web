@@ -7,7 +7,6 @@ import { render, screen } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import DeliveryStatusPage from '../../pages/manual-request/[deliveryId]/status'
 import { createI18n } from '../../i18n/createI18n'
-import { getManualRequestApiMode } from '../../utils/manualRequestAuth'
 
 const mockRouter = {
   query: { deliveryId: 'del-old-292' } as Record<string, unknown>,
@@ -29,11 +28,6 @@ jest.mock('next/link', () => ({
       {children}
     </a>
   ),
-}))
-
-jest.mock('../../utils/manualRequestAuth', () => ({
-  ...jest.requireActual('../../utils/manualRequestAuth'),
-  getManualRequestApiMode: jest.fn(),
 }))
 
 function mockOrderError(body: {
@@ -72,7 +66,6 @@ describe('DeliveryStatusPage: order older than history period (row 292)', () => 
   beforeEach(() => {
     jest.resetAllMocks()
     mockRouter.query = { deliveryId: 'del-old-292' }
-    ;(getManualRequestApiMode as jest.Mock).mockReturnValue('partner')
   })
 
   afterEach(() => {

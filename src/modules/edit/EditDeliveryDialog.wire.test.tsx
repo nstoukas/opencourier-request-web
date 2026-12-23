@@ -62,12 +62,10 @@ function mockDelivery(fields: Partial<PartnerDeliveryDto> = {}): PartnerDelivery
 
 describe('Row 178: EditDeliveryDialog with REAL hook on the wire (Requirement b raw body)', () => {
   const originalFetch = global.fetch
-  const originalApiMode = process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
   const onClose = jest.fn()
   const onSaved = jest.fn()
 
   beforeEach(() => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'partner'
     jest.resetAllMocks()
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
@@ -78,7 +76,6 @@ describe('Row 178: EditDeliveryDialog with REAL hook on the wire (Requirement b 
   })
 
   afterEach(() => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = originalApiMode
     jest.resetAllMocks()
   })
 

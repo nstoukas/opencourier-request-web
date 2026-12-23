@@ -11,7 +11,6 @@ import {
   fetchDeliveryProductReports,
   reportDeliveryProduct,
 } from '../../api/manualRequestApi'
-import { getManualRequestApiMode } from '../../utils/manualRequestAuth'
 
 // Mock next/router
 jest.mock('next/router', () => ({
@@ -52,10 +51,6 @@ jest.mock('../../api/manualRequestApi', () => ({
   reportDeliveryProduct: jest.fn(),
 }))
 
-jest.mock('../../utils/manualRequestAuth', () => ({
-  getManualRequestApiMode: jest.fn(),
-}))
-
 jest.mock('../complaints/RiderComplaintSection', () => ({
   RiderComplaintSection: () => null,
 }))
@@ -88,7 +83,6 @@ function setupDelivery(
 describe('DeliveryStatusPage product reporting (spec 0032 AC-9, row 247)', () => {
   beforeEach(() => {
     jest.resetAllMocks()
-    ;(getManualRequestApiMode as jest.Mock).mockReturnValue('partner')
     mockUseCancelMutation.mockReturnValue([jest.fn(), { isLoading: false }])
     mockFetchDeliveryProductReports.mockResolvedValue([])
   })

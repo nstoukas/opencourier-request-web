@@ -7,7 +7,6 @@ import {
   useCancelManualRequestDeliveryMutation,
   delayDeliveryReady,
 } from '../../api/manualRequestApi'
-import { getManualRequestApiMode } from '../../utils/manualRequestAuth'
 
 // Mock next/router
 const mockRouter = {
@@ -41,10 +40,6 @@ jest.mock('../../api/manualRequestApi', () => ({
   markDeliveryFoodReady: jest.fn(),
 }))
 
-jest.mock('../../utils/manualRequestAuth', () => ({
-  getManualRequestApiMode: jest.fn(),
-}))
-
 jest.mock('../complaints/RiderComplaintSection', () => ({
   RiderComplaintSection: () => null,
 }))
@@ -57,10 +52,9 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
     jest.resetAllMocks()
     mockRouter.query = { deliveryId: 'del-xyz-789' }
     ;(useCancelManualRequestDeliveryMutation as jest.Mock).mockReturnValue([mockCancel, { isLoading: false }])
-    ;(getManualRequestApiMode as jest.Mock).mockReturnValue('partner')
   })
 
-  it('renders status through StatusBadge and schedule facts through DetailList in partner mode', () => {
+  it('renders status through StatusBadge and schedule facts through DetailList', () => {
     ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue({
       data: {
         id: 'del-xyz-789',
@@ -217,32 +211,6 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
 
     expect(screen.getByText('This delivery can no longer be cancelled.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Cancel delivery/i })).toBeDisabled()
-  })
-
-  it('renders StatusBadge in admin mode when mode is admin', () => {
-    ;(getManualRequestApiMode as jest.Mock).mockReturnValue('admin')
-    ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue({
-      data: {
-        id: 'del-xyz-789',
-        status: 'DISPATCHED',
-        pickupName: 'Taverna',
-        dropoffName: 'Customer',
-        deliverableAction: 'HAND_TO_CUSTOMER',
-        // Row 248: placed time relative to now so the 3-hour delay guard does not hide +10.
-        createdAt: new Date(Date.now() - 10 * 60_000).toISOString(),
-        updatedAt: '2026-09-30T10:05:00Z',
-      },
-      isLoading: false,
-      error: undefined,
-      refetch: mockRefetch,
-    })
-
-    const { container } = render(<DeliveryStatusPage />)
-
-    expect(screen.getByText('Dispatched')).toBeInTheDocument()
-    const badge = container.querySelector('[data-status="DISPATCHED"]')
-    expect(badge).toBeInTheDocument()
-    expect(badge).toHaveClass('bg-secondary')
   })
 
   it('calls cancel mutation when cancel button is clicked and confirmed in dialog', async () => {

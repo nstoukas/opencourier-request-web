@@ -15,18 +15,12 @@ import {
 // assumes Medium and records the BOX_SIZE_ASSUMED event); the quote request never carries boxSize.
 describe('manualRequestApi boxSize on the wire (spec 0043, AC-4)', () => {
   const originalFetch = global.fetch
-  const originalApiMode = process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
 
   beforeEach(() => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'partner'
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       text: jest.fn().mockResolvedValue(JSON.stringify({ result: { id: 'del-wire-test', status: 'ACCEPTED' } })),
     } as any)
-  })
-
-  afterEach(() => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = originalApiMode
   })
 
   afterAll(() => {

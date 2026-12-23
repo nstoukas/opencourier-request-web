@@ -10,7 +10,6 @@ import {
   useGetManualRequestDeliveryQuery,
   useCancelManualRequestDeliveryMutation,
 } from '../../api/manualRequestApi'
-import { getManualRequestApiMode } from '../../utils/manualRequestAuth'
 import { composeAdminNote } from './utils/orderForm'
 
 const FULL_DELIVERY_ID = 'cly999888777666555473tlme'
@@ -45,10 +44,6 @@ jest.mock('../../api/manualRequestApi', () => ({
   useCancelManualRequestDeliveryMutation: jest.fn(),
   delayDeliveryReady: jest.fn(),
   markDeliveryFoodReady: jest.fn(),
-}))
-
-jest.mock('../../utils/manualRequestAuth', () => ({
-  getManualRequestApiMode: jest.fn(),
 }))
 
 jest.mock('../complaints/RiderComplaintSection', () => ({
@@ -130,7 +125,6 @@ describe('Order page plain words, order code, reference, and notes (row 241)', (
   beforeEach(() => {
     jest.resetAllMocks()
     ;(useCancelManualRequestDeliveryMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }])
-    ;(getManualRequestApiMode as jest.Mock).mockReturnValue('partner')
   })
 
   describe('Clause 1: every value is worded in the restaurant\'s language', () => {

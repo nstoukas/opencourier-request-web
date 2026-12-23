@@ -13,18 +13,12 @@ import { ManualRequestDeliveryInput, ManualRequestPackageSize } from '../modules
 
 describe('manualRequestApi: multi leg orders on the wire (spec 0046)', () => {
   const originalFetch = global.fetch
-  const originalApiMode = process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE
 
   beforeEach(() => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = 'partner'
     global.fetch = jest.fn().mockResolvedValue({
       ok: true,
       text: jest.fn().mockResolvedValue(JSON.stringify({ result: { id: 'del-wire', status: 'CREATED' } })),
     } as any)
-  })
-
-  afterEach(() => {
-    process.env.NEXT_PUBLIC_MANUAL_REQUEST_API_MODE = originalApiMode
   })
 
   afterAll(() => {
