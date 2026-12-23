@@ -39,6 +39,9 @@ export function useOrderList(state: PartnerDeliveryState) {
   const listKey = `${state} ${search}`
   const [chosen, setChosen] = useState({ listKey, page: 1 })
   const page = chosen.listKey === listKey ? chosen.page : 1
+  // Forget the old choice, or coming back to a tab would open its old page. React allows a set during the render when it
+  // is behind a condition that the set itself ends; it draws again at once.
+  if (chosen.listKey !== listKey) setChosen({ listKey, page: 1 })
   const setPage = (next: number) => setChosen({ listKey, page: next })
 
   const { data, error, refetch } = useListManualRequestDeliveriesQuery({ state, search, page, perPage: PER_PAGE })

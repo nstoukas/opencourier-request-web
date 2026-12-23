@@ -36,7 +36,7 @@ export function OrderTabs({ current, counts }: OrderTabsProps) {
           shallow
           aria-current={state === current ? 'page' : undefined}
           className={cn(
-            'flex min-h-12 flex-1 items-center justify-center whitespace-nowrap rounded-md px-4 text-center focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:flex-none',
+            'flex min-h-12 min-w-0 flex-1 flex-wrap items-center justify-center rounded-md px-2 text-center sm:px-4 focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:flex-none',
             state === current ? 'bg-background font-semibold shadow-sm' : 'text-muted-foreground hover:text-foreground',
           )}
         >

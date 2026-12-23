@@ -14,7 +14,10 @@ import { legFixture } from '../legs/legFixtures'
 
 // The code itself; the View link says it too, for a screen reader.
 const ORDER_CODE = '[data-testid="order-code"]'
+import { answeringAsAsked } from '../../test-utils/listAnswer'
 
+// My Orders reads its tab from the address (spec 0097): here the bare one, In progress.
+jest.mock('next/router', () => ({ useRouter: () => ({ query: {}, pathname: '/manual-request/deliveries' }) }))
 jest.mock('next/head', () => ({
   __esModule: true,
   default: ({ children }: { children: Array<React.ReactElement> }) => <>{children}</>,
@@ -45,12 +48,12 @@ describe('My Orders with a multi leg order (spec 0046, AC-6)', () => {
   const single = legFixture('del-single-000001', 1, { legNumber: null, legCount: null, orderReference: 'single-ref', status: 'ACCEPTED' })
 
   const showList = (deliveries: ReturnType<typeof legFixture>[]) => {
-    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
       data: { data: deliveries, pagination: { currentPage: 1, totalPages: 1 }, historyDays: 30 },
       isLoading: false,
       error: undefined,
       refetch,
-    })
+    }))
     render(<DeliveriesPage />)
   }
 

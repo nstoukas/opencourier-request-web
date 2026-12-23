@@ -5,7 +5,14 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../../i18n/createI18n'
 import { OrderLegsCard } from './OrderLegsCard'
-import { cancelDelivery, delayDeliveryReady, markDeliveryFoodReady } from '../../api/manualRequestApi'
+import {
+  cancelDelivery,
+  delayDeliveryReady,
+  markDeliveryFoodReady,
+  useListManualRequestDeliveriesQuery,
+} from '../../api/manualRequestApi'
+import DeliveriesPage from '../../pages/manual-request/deliveries/index'
+import { answeringAsAsked } from '../../test-utils/listAnswer'
 import { groupHistory } from '../manual-request/utils/legs'
 import { PartnerDeliveryDto } from '../manual-request/types'
 import { legFixture } from './legFixtures'
@@ -14,7 +21,12 @@ jest.mock('../../api/manualRequestApi', () => ({
   cancelDelivery: jest.fn(),
   delayDeliveryReady: jest.fn(),
   markDeliveryFoodReady: jest.fn(),
+  useListManualRequestDeliveriesQuery: jest.fn(),
 }))
+jest.mock('next/router', () => ({ useRouter: () => ({ query: {} }) }))
+jest.mock('next/head', () => ({ __esModule: true, default: () => null }))
+jest.mock('../availability/PauseAndBusy', () => ({ PauseAndBusy: () => null }))
+jest.mock('../availability/WaitRecordCard', () => ({ WaitRecordCard: () => null }))
 
 const READY_ONE = '2026-11-21T10:20:00.000Z'
 const READY_TWO = '2026-11-21T10:25:00.000Z'
@@ -23,7 +35,18 @@ function renderOrder(legs: PartnerDeliveryDto[], onChanged = jest.fn()) {
   const items = groupHistory(legs)
   const order = items.find((item) => item.kind === 'order')
   if (!order || order.kind !== 'order') throw new Error('the fixture is not a multi leg order')
-  render(<OrderLegsCard order={order} onChanged={onChanged} />)
+  render(<OrderLegsCard order={order} onChanged={onChanged} onCancelAll={jest.fn()} />)
+  return { onChanged }
+}
+
+// Cancel all's question is the page's since spec 0097, so these tests go through My Orders itself. `onChanged` is the
+// list's read again.
+function renderOnThePage(legs: PartnerDeliveryDto[]) {
+  const onChanged = jest.fn()
+  ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(
+    answeringAsAsked({ data: { data: legs, pagination: { currentPage: 1, totalPages: 1 } }, refetch: onChanged }),
+  )
+  render(<DeliveriesPage />)
   return { onChanged }
 }
 
@@ -112,7 +135,7 @@ describe('OrderLegsCard (spec 0046, AC-6)', () => {
 
       render(
         <I18nextProvider i18n={i18n}>
-          <OrderLegsCard order={order} onChanged={jest.fn()} />
+          <OrderLegsCard order={order} onChanged={jest.fn()} onCancelAll={jest.fn()} />
         </I18nextProvider>,
       )
 
@@ -203,7 +226,7 @@ describe('OrderLegsCard (spec 0046, AC-6)', () => {
 
   describe('AC-5, cross check 8: Cancel all', () => {
     it('cancels every leg not yet ended, one call per leg, after one question', async () => {
-      const { onChanged } = renderOrder([legFixture('del-1', 1, { status: 'ACCEPTED' }), legFixture('del-2', 2)])
+      const { onChanged } = renderOnThePage([legFixture('del-1', 1, { status: 'ACCEPTED' }), legFixture('del-2', 2)])
 
       fireEvent.click(screen.getByRole('button', { name: 'Cancel all legs' }))
       expect(cancelDelivery).not.toHaveBeenCalled()
@@ -218,7 +241,7 @@ describe('OrderLegsCard (spec 0046, AC-6)', () => {
     })
 
     it.each(['DROPPED_OFF', 'CANCELED', 'FAILED'])('skips a leg already %s', async (status) => {
-      const { onChanged } = renderOrder([legFixture('del-1', 1, { status }), legFixture('del-2', 2)])
+      const { onChanged } = renderOnThePage([legFixture('del-1', 1, { status }), legFixture('del-2', 2)])
 
       fireEvent.click(screen.getByRole('button', { name: 'Cancel all legs' }))
       const dialog = await screen.findByRole('alertdialog')

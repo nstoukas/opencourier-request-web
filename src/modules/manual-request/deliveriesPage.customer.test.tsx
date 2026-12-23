@@ -19,6 +19,8 @@ import { legFixture } from '../legs/legFixtures'
 import type { PartnerDeliveryDropoffDto, PartnerDeliveryDto } from './types'
 
 const mockRouter = { query: { deliveryId: 'del-325-1' } as Record<string, string> }
+import { answeringAsAsked } from '../../test-utils/listAnswer'
+
 jest.mock('next/router', () => ({ useRouter: () => mockRouter }))
 
 jest.mock('next/head', () => ({ __esModule: true, default: () => null }))
@@ -84,12 +86,12 @@ function singleOrder(overrides: Partial<PartnerDeliveryDto> = {}): PartnerDelive
 }
 
 function renderMyOrders(orders: PartnerDeliveryDto[], lang: Lang = 'en') {
-  ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+  ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
     data: { data: orders, pagination: { currentPage: 1, totalPages: 1 }, historyDays: 30 },
     isLoading: false,
     error: undefined,
     refetch: jest.fn(),
-  })
+  }))
   return render(
     <I18nextProvider i18n={createI18n(lang)}>
       <DeliveriesPage />

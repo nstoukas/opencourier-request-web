@@ -15,7 +15,10 @@ import {
 import { createI18n } from '../../i18n/createI18n'
 import type { Language } from '../../i18n/language'
 import { legFixture } from '../legs/legFixtures'
+import { answeringAsAsked } from '../../test-utils/listAnswer'
 
+// My Orders reads its tab from the address (spec 0097): here the bare one, In progress.
+jest.mock('next/router', () => ({ useRouter: () => ({ query: {}, pathname: '/manual-request/deliveries' }) }))
 jest.mock('next/head', () => ({
   __esModule: true,
   default: ({ children }: { children: Array<React.ReactElement> }) => <>{children}</>,
@@ -58,12 +61,12 @@ describe('My Orders cancel outcome (row 243)', () => {
     })
 
   const showList = (deliveries: ReturnType<typeof legFixture>[], lang: Language = 'en') => {
-    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
       data: { data: deliveries, pagination: { currentPage: 1, totalPages: 1 }, historyDays: 30 },
       isLoading: false,
       error: undefined,
       refetch: jest.fn(),
-    })
+    }))
     const i18n = createI18n(lang)
     return render(
       <I18nextProvider i18n={i18n}>

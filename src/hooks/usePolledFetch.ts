@@ -13,7 +13,10 @@ export function usePolledFetch<T>(
   const { enabled, intervalMs = 30_000, stop } = options
   const [data, setData] = useState<T | undefined>(undefined)
   const [isLoading, setIsLoading] = useState<boolean>(enabled)
-  const [error, setError] = useState<unknown>(undefined)
+  // A failure is kept with the request function it came from. When the caller asks for something else, the old failure is
+  // not this one's, not even in the one render before the effect below clears it (spec 0097, AC-19).
+  const [failure, setFailure] = useState<{ load: () => Promise<T>; error: unknown } | undefined>(undefined)
+  const error = failure?.load === load ? failure.error : undefined
 
   // useRef = a value that survives renders without causing one: the latest request's number, whether
   // a fetch is running, and whether polling has stopped.
@@ -34,7 +37,7 @@ export function usePolledFetch<T>(
         if (request !== latest.current) return
         hasData.current = true
         setData(answer)
-        setError(undefined)
+        setFailure(undefined)
         stopped.current = stop ? stop(answer) : false
       } catch (err) {
         if (request !== latest.current) return
@@ -45,7 +48,7 @@ export function usePolledFetch<T>(
           hasData.current &&
           // `as`: the error's type is unknown; this reads it as an object that may carry a code.
           (err as { code?: unknown } | null)?.code === TOO_MANY_REQUESTS_CODE
-        if (!quiet) setError(err)
+        if (!quiet) setFailure({ load, error: err })
       } finally {
         if (request === latest.current) {
           inFlight.current = false
@@ -62,7 +65,7 @@ export function usePolledFetch<T>(
     hasData.current = false
     // Another page or another order: the old answer is not this one's, so it goes and "loading" shows.
     setData(undefined)
-    setError(undefined)
+    setFailure(undefined)
     void run('first')
   }, [run])
 

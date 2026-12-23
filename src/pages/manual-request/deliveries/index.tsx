@@ -243,7 +243,15 @@ export default function DeliveriesPage() {
 
       {/* On the page and not in the card, so its answers stay on screen when the order leaves the list. */}
       {cancelingLegs ? (
-        <CancelOrderLegsDialog legs={cancelingLegs} onClose={() => setCancelingLegs(null)} onDone={refetch} />
+        <CancelOrderLegsDialog
+          legs={cancelingLegs}
+          onClose={() => setCancelingLegs(null)}
+          onDone={() => {
+            // The card may go with its button, also after the dialog has closed: the focus then has a place to go.
+            focus.onActed()
+            refetch()
+          }}
+        />
       ) : null}
     </>
   )

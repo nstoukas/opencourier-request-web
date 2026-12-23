@@ -23,6 +23,10 @@ import {
 } from '../../api/manualRequestApi'
 
 // Mock next/head & next/link
+import { answeringAsAsked } from '../../test-utils/listAnswer'
+
+// My Orders reads its tab from the address (spec 0097): here the bare one, In progress.
+jest.mock('next/router', () => ({ useRouter: () => ({ query: {}, pathname: '/manual-request/deliveries' }) }))
 jest.mock('next/head', () => ({
   __esModule: true,
   default: ({ children }: { children: Array<React.ReactElement> }) => <>{children}</>,
@@ -76,12 +80,12 @@ describe('Unanswered failures in Greek (Row 151)', () => {
         code: NO_ANSWER_CODE,
       })
 
-      ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+      ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
         data: undefined,
         isLoading: false,
         error: error500,
         refetch: jest.fn(),
-      })
+      }))
 
       render(
         <I18nextProvider i18n={i18nEl}>
@@ -100,12 +104,12 @@ describe('Unanswered failures in Greek (Row 151)', () => {
         code: NO_ANSWER_CODE,
       })
 
-      ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+      ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
         data: undefined,
         isLoading: false,
         error: error502,
         refetch: jest.fn(),
-      })
+      }))
 
       render(
         <I18nextProvider i18n={i18nEl}>
@@ -123,12 +127,12 @@ describe('Unanswered failures in Greek (Row 151)', () => {
         code: REQUEST_TIMEOUT_CODE,
       })
 
-      ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+      ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
         data: undefined,
         isLoading: false,
         error: errorTimeout,
         refetch: jest.fn(),
-      })
+      }))
 
       render(
         <I18nextProvider i18n={i18nEl}>
@@ -154,12 +158,12 @@ describe('Unanswered failures in Greek (Row 151)', () => {
     }
 
     it('shows page sentence in Greek when edit load fails with NO_ANSWER_CODE', async () => {
-      ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+      ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
         data: { data: [singleDelivery], pagination: { currentPage: 1, totalPages: 1 } },
         isLoading: false,
         error: undefined,
         refetch: jest.fn(),
-      })
+      }))
 
       const loadErr = Object.assign(new Error('Backend unreachable.'), {
         statusCode: 502,
@@ -180,12 +184,12 @@ describe('Unanswered failures in Greek (Row 151)', () => {
     })
 
     it('shows page sentence in Greek when edit save fails with 500 no body (NO_ANSWER_CODE)', async () => {
-      ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+      ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
         data: { data: [singleDelivery], pagination: { currentPage: 1, totalPages: 1 } },
         isLoading: false,
         error: undefined,
         refetch: jest.fn(),
-      })
+      }))
 
       ;(fetchPartnerDelivery as jest.Mock).mockResolvedValue({
         ...singleDelivery,

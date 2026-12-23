@@ -16,7 +16,10 @@ import { createI18n } from '../../i18n/createI18n'
 import { NO_ANSWER_CODE, TOO_MANY_REQUESTS_CODE } from '../../i18n/serverText'
 import { legFixture } from '../legs/legFixtures'
 import type { PartnerDeliveryDto } from './types'
+import { answeringAsAsked } from '../../test-utils/listAnswer'
 
+// My Orders reads its tab from the address (spec 0097): here the bare one, In progress.
+jest.mock('next/router', () => ({ useRouter: () => ({ query: {}, pathname: '/manual-request/deliveries' }) }))
 jest.mock('next/head', () => ({ __esModule: true, default: () => null }))
 jest.mock('next/link', () => ({
   __esModule: true,
@@ -52,13 +55,13 @@ function order(id: string, overrides: Partial<PartnerDeliveryDto> = {}): Partner
 }
 
 function answer(value: Record<string, unknown>) {
-  ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+  ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
     data: undefined,
     isLoading: false,
     error: undefined,
     refetch,
     ...value,
-  })
+  }))
 }
 
 const list = (data: PartnerDeliveryDto[], pagination: Record<string, unknown> = { currentPage: 1, totalPages: 1 }) => ({
@@ -99,7 +102,7 @@ describe('AC-3: a list that failed or could not refresh', () => {
     expect(alert).toHaveTextContent(TITLE)
     expect(alert).toHaveTextContent(CONNECTION)
     expect(screen.queryByText('Backend unreachable.')).not.toBeInTheDocument()
-    expect(screen.queryByText('No orders yet')).not.toBeInTheDocument()
+    expect(screen.queryByText('Nothing in progress')).not.toBeInTheDocument()
     expect(refetch).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
@@ -121,7 +124,7 @@ describe('AC-3: a list that failed or could not refresh', () => {
     render(page())
 
     expect(cardOf('#000001')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent(
+    expect(screen.getByText(/Could not refresh/).closest('[role="status"]')).toHaveTextContent(
       'Could not refresh the list just now. It tries again in 30 seconds.',
     )
     expect(screen.queryByText(TITLE)).not.toBeInTheDocument()
@@ -138,14 +141,14 @@ describe('AC-4: twenty a page', () => {
     expect(within(nav).getByText('Page 1 of 6')).toBeInTheDocument()
     expect(within(nav).getByRole('button', { name: 'Previous' })).toBeDisabled()
     fireEvent.click(within(nav).getByRole('button', { name: 'Next' }))
-    expect(useListManualRequestDeliveriesQuery).toHaveBeenLastCalledWith({ page: 2, perPage: 20 })
+    expect(useListManualRequestDeliveriesQuery).toHaveBeenLastCalledWith({ state: 'open', search: '', page: 2, perPage: 20 })
   })
 
   it('Previous asks for the page before, and one page only has no buttons', () => {
     answer({ data: list([order('del-a-000001')], { currentPage: 3, totalPages: 6, nextPage: 4, prevPage: 2 }) })
     const view = render(page())
     fireEvent.click(screen.getByRole('button', { name: 'Previous' }))
-    expect(useListManualRequestDeliveriesQuery).toHaveBeenLastCalledWith({ page: 2, perPage: 20 })
+    expect(useListManualRequestDeliveriesQuery).toHaveBeenLastCalledWith({ state: 'open', search: '', page: 2, perPage: 20 })
     view.unmount()
 
     answer({ data: list([order('del-a-000001')]) })
@@ -260,18 +263,18 @@ describe('AC-7: one order in several boxes', () => {
 })
 
 describe('AC-8: an empty list', () => {
-  it('says "No orders yet" and offers New order, which opens the order form', () => {
+  it('says "Nothing in progress" and offers New order, which opens the order form', () => {
     answer({ data: list([]) })
     render(page())
 
-    expect(screen.getByText('No orders yet')).toBeInTheDocument()
+    expect(screen.getByText('Nothing in progress')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'New order' })).toHaveAttribute('href', '/manual-request')
   })
 
   it('says it in Greek too', () => {
     answer({ data: list([]) })
     render(page('el'))
-    expect(screen.getByText('Δεν υπάρχουν παραγγελίες ακόμη')).toBeInTheDocument()
+    expect(screen.getByText('Καμία παραγγελία σε εξέλιξη')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Νέα παραγγελία' })).toHaveAttribute('href', '/manual-request')
   })
 })

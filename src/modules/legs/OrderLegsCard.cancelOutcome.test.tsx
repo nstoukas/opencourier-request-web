@@ -26,7 +26,7 @@ function renderOrder(legs: PartnerDeliveryDto[], lang: Language = 'en') {
   const i18n = createI18n(lang)
   return render(
     <I18nextProvider i18n={i18n}>
-      <OrderLegsCard order={order} onChanged={jest.fn()} />
+      <OrderLegsCard order={order} onChanged={jest.fn()} onCancelAll={jest.fn()} />
     </I18nextProvider>,
   )
 }

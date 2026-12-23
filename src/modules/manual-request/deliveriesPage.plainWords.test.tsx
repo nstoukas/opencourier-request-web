@@ -12,7 +12,10 @@ import {
   useCancelManualRequestDeliveryMutation,
   useWaitRecordQuery,
 } from '../../api/manualRequestApi'
+import { answeringAsAsked } from '../../test-utils/listAnswer'
 
+// My Orders reads its tab from the address (spec 0097): here the bare one, In progress.
+jest.mock('next/router', () => ({ useRouter: () => ({ query: {}, pathname: '/manual-request/deliveries' }) }))
 jest.mock('next/head', () => ({
   __esModule: true,
   default: ({ children }: { children: Array<React.ReactElement> }) => <>{children}</>,
@@ -58,7 +61,7 @@ function makeOrder(overrides: Record<string, unknown> = {}) {
 }
 
 function renderList(deliveries: Record<string, unknown>[], lang: 'en' | 'el' = 'en') {
-  ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+  ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
     data: {
       data: deliveries,
       pagination: { currentPage: 1, totalPages: 1 },
@@ -67,7 +70,7 @@ function renderList(deliveries: Record<string, unknown>[], lang: 'en' | 'el' = '
     isLoading: false,
     error: undefined,
     refetch: jest.fn(),
-  })
+  }))
   return render(
     <I18nextProvider i18n={createI18n(lang)}>
       <DeliveriesPage />

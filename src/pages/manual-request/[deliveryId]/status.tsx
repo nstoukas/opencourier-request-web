@@ -80,6 +80,9 @@ function OrderPage({ deliveryId, customerSave }: OrderPageProps) {
     [deliveryId],
   )
   const isLeg = Boolean(data?.legCount)
+  // An ended order stands in the Finished tab (spec 0097, AC-22); one in several boxes only when every box has ended.
+  const legsEnded = !isLeg || (legsLoadedFor === deliveryId && otherLegs.every((leg) => !estimateShown(leg.status)))
+  const orderEnded = data !== undefined && !estimateShown(data.status) && legsEnded
 
   // Row 10 review: after a ready tap the other legs' times moved too, so they are read again with the order, or the next
   // tap sends their old time and is refused.
@@ -97,8 +100,7 @@ function OrderPage({ deliveryId, customerSave }: OrderPageProps) {
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link
-            // An ended order stands in the Finished tab (spec 0097, AC-22).
-            href={TAB_HREF[data && !estimateShown(data.status) ? 'ended' : 'open']}
+            href={TAB_HREF[orderEnded ? 'ended' : 'open']}
             className="inline-flex min-h-12 items-center gap-2 underline underline-offset-2"
           >
             <ArrowLeft className="size-5 shrink-0" />

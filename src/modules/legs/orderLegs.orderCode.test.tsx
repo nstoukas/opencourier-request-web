@@ -31,7 +31,7 @@ describe('Leg order codes in OrderLegsCard and OrderLegsSection (row 241)', () =
     const order = groupHistory(legs).find((item) => item.kind === 'order')
     if (!order || order.kind !== 'order') throw new Error('expected grouped multi-leg order')
 
-    render(<OrderLegsCard order={order} onChanged={jest.fn()} />)
+    render(<OrderLegsCard order={order} onChanged={jest.fn()} onCancelAll={jest.fn()} />)
 
     const rows = screen.getAllByRole('listitem')
     expect(rows).toHaveLength(2)

@@ -15,7 +15,10 @@ import { SPLIT_CHARGE_NOTE, SPLIT_LEG_COST_NOTE, SPLIT_LEG_ENDED_NOTE } from '..
 import { createI18n } from '../../i18n/createI18n'
 
 const t = createI18n('en').t
+import { answeringAsAsked } from '../../test-utils/listAnswer'
 
+// My Orders reads its tab from the address (spec 0097): here the bare one, In progress.
+jest.mock('next/router', () => ({ useRouter: () => ({ query: {}, pathname: '/manual-request/deliveries' }) }))
 jest.mock('next/head', () => ({
   __esModule: true,
   default: ({ children }: { children: Array<React.ReactElement> }) => <>{children}</>,
@@ -47,12 +50,12 @@ describe('My Orders after a split at pickup (spec 0047, AC-8, AC-10)', () => {
     legFixture(id, 1, { legNumber: null, legCount: null, orderReference: `${id}-ref`, ...overrides })
 
   const showList = (deliveries: ReturnType<typeof legFixture>[]) => {
-    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
       data: { data: deliveries, pagination: { currentPage: 1, totalPages: 1 }, historyDays: 30 },
       isLoading: false,
       error: undefined,
       refetch: jest.fn(),
-    })
+    }))
     render(<DeliveriesPage />)
   }
 

@@ -21,7 +21,7 @@ jest.mock('../../api/manualRequestApi', () => ({
 function renderOrder(legs: PartnerDeliveryDto[]) {
   const order = groupHistory(legs).find((item) => item.kind === 'order')
   if (!order || order.kind !== 'order') throw new Error('the fixture is not a multi leg order')
-  render(<OrderLegsCard order={order} onChanged={jest.fn()} />)
+  render(<OrderLegsCard order={order} onChanged={jest.fn()} onCancelAll={jest.fn()} />)
 }
 
 describe('OrderLegsCard after a split at pickup (spec 0047, AC-10)', () => {

@@ -1,6 +1,6 @@
 import React from 'react'
 import '@testing-library/jest-dom'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react'
 import DeliveriesPage from '../../pages/manual-request/deliveries/index'
 import { Toaster } from '../../admin-web-components'
 import { I18nextProvider } from 'react-i18next'
@@ -20,7 +20,12 @@ import {
 // Mock next/head
 // The code itself; the View link says it too, for a screen reader.
 const ORDER_CODE = '[data-testid="order-code"]'
+import { answeringAsAsked } from '../../test-utils/listAnswer'
 
+let mockQuery: Record<string, string> = {}
+
+// My Orders reads its tab from the address (spec 0097): the bare one is In progress.
+jest.mock('next/router', () => ({ useRouter: () => ({ query: mockQuery, pathname: '/manual-request/deliveries' }) }))
 jest.mock('next/head', () => ({
   __esModule: true,
   default: ({ children }: { children: Array<React.ReactElement> }) => <>{children}</>,
@@ -53,18 +58,19 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
 
   beforeEach(() => {
     jest.resetAllMocks()
+    mockQuery = {}
     ;(useUpdateManualRequestDeliveryMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }])
     ;(useCancelManualRequestDeliveryMutation as jest.Mock).mockReturnValue([mockCancel, { isLoading: false }])
     ;(useWaitRecordQuery as jest.Mock).mockReturnValue({ data: undefined, error: undefined, isLoading: false, refetch: jest.fn() })
   })
 
   it('shows grey blocks, not a list or the empty words, while the first answer is on its way (spec 0096, AC-3)', () => {
-    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
       data: undefined,
       isLoading: true,
       error: undefined,
       refetch: mockRefetch,
-    })
+    }))
 
     render(<DeliveriesPage />)
 
@@ -74,16 +80,20 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
     const blocks = screen.getByTestId('page-loading').querySelector('[aria-hidden="true"]') as HTMLElement
     expect(blocks.children.length).toBeGreaterThan(0)
     expect(blocks).toHaveTextContent('')
-    expect(screen.queryByText('No orders yet')).not.toBeInTheDocument()
+    expect(screen.queryByText('Nothing in progress')).not.toBeInTheDocument()
     expect(useListManualRequestDeliveriesQuery).toHaveBeenCalledWith({
+      state: 'open',
+      search: '',
       page: 1,
       perPage: 20,
     })
   })
 
-  it('renders My Orders description with historyDays ("30 days" and singular "1 day"), and fallback when missing (spec 0017, AC-4)', () => {
+  it('renders My Orders description with historyDays ("30 days" and singular "1 day"), and nothing when missing, on Finished (spec 0017, AC-4; spec 0097, AC-16)', () => {
+    mockQuery = { show: 'finished' }
+
     // Case 1: historyDays = 30
-    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
       data: {
         data: [],
         pagination: { currentPage: 1, totalPages: 1 },
@@ -92,15 +102,15 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isLoading: false,
       error: undefined,
       refetch: mockRefetch,
-    })
+    }))
 
     const { rerender } = render(<DeliveriesPage />)
     expect(
-      screen.getByText('Your orders from the last 30 days, and any still open.')
+      screen.getByText('Your orders from the last 30 days')
     ).toBeInTheDocument()
 
     // Case 2: historyDays = 1 (singular "1 day")
-    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
       data: {
         data: [],
         pagination: { currentPage: 1, totalPages: 1 },
@@ -109,15 +119,15 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isLoading: false,
       error: undefined,
       refetch: mockRefetch,
-    })
+    }))
 
     rerender(<DeliveriesPage />)
     expect(
-      screen.getByText('Your orders from the last 1 day, and any still open.')
+      screen.getByText('Your orders from the last 1 day')
     ).toBeInTheDocument()
 
     // Case 3: historyDays missing / undefined
-    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
       data: {
         data: [],
         pagination: { currentPage: 1, totalPages: 1 },
@@ -125,16 +135,16 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isLoading: false,
       error: undefined,
       refetch: mockRefetch,
-    })
+    }))
 
-    rerender(<DeliveriesPage />)
-    expect(
-      screen.getByText("Only your restaurant's deliveries appear here.")
-    ).toBeInTheDocument()
+    // Another page load with no period at all: no sentence about it.
+    cleanup()
+    render(<DeliveriesPage />)
+    expect(screen.queryByText(/Your orders from the last/)).not.toBeInTheDocument()
   })
 
   it('renders My Orders heading and all deliveries returned from partner API query, with no sign in link branch', () => {
-    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
       data: {
         data: [
           {
@@ -164,12 +174,14 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isLoading: false,
       error: undefined,
       refetch: mockRefetch,
-    })
+    }))
 
     render(<DeliveriesPage />)
 
     expect(screen.getByRole('heading', { name: 'My Orders' })).toBeInTheDocument()
     expect(useListManualRequestDeliveriesQuery).toHaveBeenCalledWith({
+      state: 'open',
+      search: '',
       page: 1,
       perPage: 20,
     })
@@ -192,7 +204,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
   })
 
   it('renders WaitRecordCard ("Your record") on My Orders (spec 0030, AC-8)', () => {
-    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
       data: {
         data: [],
         pagination: { currentPage: 1, totalPages: 1 },
@@ -200,7 +212,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isLoading: false,
       error: undefined,
       refetch: mockRefetch,
-    })
+    }))
     ;(useWaitRecordQuery as jest.Mock).mockReturnValue({
       data: {
         days: 30,
@@ -227,7 +239,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
   })
 
   it('a failed poll keeps the list on screen and shows "Could not refresh the list just now..." (spec 0017, AC-4)', () => {
-    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
       data: {
         data: [
           {
@@ -247,7 +259,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isLoading: false,
       error: new Error('Network error on poll'),
       refetch: mockRefetch,
-    })
+    }))
 
     render(<DeliveriesPage />)
 
@@ -256,7 +268,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
     expect(screen.getByText('Your reference: ORD-999')).toBeInTheDocument()
 
     // Refresh failure notice is shown with role="status"
-    const notice = screen.getByRole('status')
+    const notice = screen.getByText(/Could not refresh/).closest('[role="status"]') as HTMLElement
     expect(notice).toHaveTextContent('Could not refresh the list just now. It tries again in 30 seconds.')
   })
 
@@ -265,7 +277,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isSignedIn: true,
       isLoading: false,
     })
-    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
       data: {
         data: [
           {
@@ -294,7 +306,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isLoading: false,
       error: undefined,
       refetch: jest.fn(),
-    })
+    }))
 
     const { container } = render(<DeliveriesPage />)
 
@@ -321,7 +333,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isSignedIn: true,
       isLoading: false,
     })
-    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
       data: {
         data: [
           {
@@ -340,7 +352,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isLoading: false,
       error: undefined,
       refetch: mockRefetch,
-    })
+    }))
 
     render(<DeliveriesPage />)
 
@@ -372,7 +384,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isSignedIn: true,
       isLoading: false,
     })
-    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
       data: {
         data: [
           {
@@ -391,7 +403,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isLoading: false,
       error: undefined,
       refetch: mockRefetch,
-    })
+    }))
 
     render(
       <>
@@ -428,7 +440,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isSignedIn: true,
       isLoading: false,
     })
-    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
       data: {
         data: [
           {
@@ -447,7 +459,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isLoading: false,
       error: undefined,
       refetch: mockRefetch,
-    })
+    }))
 
     render(<DeliveriesPage />)
 
@@ -474,7 +486,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isSignedIn: true,
       isLoading: false,
     })
-    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
       data: {
         data: [
           {
@@ -493,7 +505,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isLoading: false,
       error: undefined,
       refetch: mockRefetch,
-    })
+    }))
 
     render(<DeliveriesPage />)
 
@@ -518,12 +530,12 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
     })
 
     function listOf(...deliveries: Record<string, unknown>[]) {
-      ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+      ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
         data: { data: deliveries, pagination: { currentPage: 1, totalPages: 1 } },
         isLoading: false,
         error: undefined,
         refetch: mockRefetch,
-      })
+      }))
     }
 
     function cardOf(orderReference: string): HTMLElement {
@@ -686,7 +698,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isSignedIn: true,
       isLoading: false,
     })
-    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+    ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
       data: {
         data: [
           {
@@ -705,7 +717,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       isLoading: false,
       error: undefined,
       refetch: mockRefetch,
-    })
+    }))
 
     const i18n = createI18n('el')
     render(
@@ -748,7 +760,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
         isSignedIn: true,
         isLoading: false,
       })
-      ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+      ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
         data: {
           data: [sampleOrder],
           pagination: { currentPage: 1, totalPages: 1 },
@@ -757,7 +769,7 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
         isLoading: false,
         error: undefined,
         refetch: mockRefetch,
-      })
+      }))
     })
 
     it('shows common.tooManyRequests when opening Edit fails with 429', async () => {

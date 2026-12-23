@@ -9,6 +9,8 @@ import DeliveriesPage from '../../pages/manual-request/deliveries'
 import { deferred, ok, refused } from '../../test-utils/fakePartnerBackend'
 import { legFixture } from '../legs/legFixtures'
 
+// My Orders reads its tab from the address (spec 0097): here the bare one, In progress.
+jest.mock('next/router', () => ({ useRouter: () => ({ query: {}, pathname: '/manual-request/deliveries' }) }))
 jest.mock('next/head', () => ({ __esModule: true, default: () => null }))
 jest.mock('next/link', () => ({
   __esModule: true,

@@ -22,6 +22,8 @@ import { legFixture } from '../legs/legFixtures'
 import type { PartnerDeliveryDto } from './types'
 
 const mockRouter = { query: { deliveryId: 'del-1' } as Record<string, string> }
+import { answeringAsAsked } from '../../test-utils/listAnswer'
+
 jest.mock('next/router', () => ({ useRouter: () => mockRouter }))
 
 jest.mock('next/head', () => ({ __esModule: true, default: () => null }))
@@ -149,12 +151,12 @@ function show(page: React.ReactElement, lang: Lang) {
 }
 
 function showMyOrders(orders: PartnerDeliveryDto[], lang: Lang = 'en') {
-  ;(useListManualRequestDeliveriesQuery as jest.Mock).mockReturnValue({
+  ;(useListManualRequestDeliveriesQuery as jest.Mock).mockImplementation(answeringAsAsked({
     data: { data: orders, pagination: { currentPage: 1, totalPages: 1 }, historyDays: 365 },
     isLoading: false,
     error: undefined,
     refetch: jest.fn(),
-  })
+  }))
   return show(<DeliveriesPage />, lang)
 }
 
@@ -198,7 +200,8 @@ const labelsOf = (within_: HTMLElement) => Array.from(within_.querySelectorAll('
 function expectNoHoles(container: HTMLElement) {
   expect(container.textContent).not.toMatch(/undefined|null|NaN|Invalid Date|\[object/)
   // aria-hidden: the steps' marks and lines are drawings, with no words on purpose.
-  container.querySelectorAll('p, dd, li, span:not([aria-hidden])').forEach((element) => {
+  // The search's status box of My Orders is empty on purpose until there is a result to say (spec 0097, AC-15).
+  container.querySelectorAll('p:not([role="status"][aria-label]), dd, li, span:not([aria-hidden])').forEach((element) => {
     if (element.children.length === 0) expect(element.textContent?.trim()).not.toBe('')
   })
 }
