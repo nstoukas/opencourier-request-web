@@ -49,6 +49,7 @@ import { addSavedCustomer, listSavedCustomers, updateSavedCustomer } from '../..
 import type { SavedCustomer, SavedCustomerError, SavedCustomerFields } from '../types'
 import { DEFAULT_COUNTRY_CODE, phoneSearchDigits } from '../utils/fields'
 import { isTooManyRequests } from '../../../i18n/serverText'
+import { useReturnFocus } from '../../portal/useReturnFocus'
 
 // The dialog's own small form. The address uses the order form's field names (`dropoffAddress`,
 // `dropoffLatitude`, `dropoffLongitude`) so AddressSection can be reused unchanged in its compact mode.
@@ -147,6 +148,7 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
     resolver: (values, context, options) => zodResolver(dialogSchemaRef.current)(values, context, options),
     defaultValues: initialValues(customer),
   })
+  const returnFocus = useReturnFocus()
   const [isSaving, setIsSaving] = useState(false)
   // The dialog's refusal, already in words (a server sentence or a translated one).
   // A key or the server's words, translated where the alert shows it (src/i18n/shownMessage.ts).
@@ -301,8 +303,8 @@ export function CustomerDialog({ customer, onClose, onSaved, onGone }: CustomerD
     // onOpenChange(false) is Radix closing the dialog (Escape, the X, a click outside).
     <Dialog open onOpenChange={(open) => !open && !isSaving && onClose()}>
       {/* Less padding on a phone, so the fields keep their room. */}
-      <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto p-4 sm:p-6">
-        <DialogHeader className="pr-6 text-left">
+      <DialogContent className="max-h-[90dvh] max-w-lg overflow-y-auto p-4 sm:p-6" onCloseAutoFocus={returnFocus}>
+        <DialogHeader className="pr-8 text-left">
           <DialogTitle className="text-xl">{isEdit ? t('customerDialog.editTitle') : t('customerDialog.addTitle')}</DialogTitle>
           <DialogDescription className="text-base">{t('customerDialog.description')}</DialogDescription>
         </DialogHeader>

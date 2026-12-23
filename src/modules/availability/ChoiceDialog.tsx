@@ -74,7 +74,7 @@ function ChoiceBody({
 
   return (
     <>
-      <DialogHeader className="pr-6 text-left">
+      <DialogHeader className="pr-8 text-left">
         <DialogTitle className="text-xl">{title}</DialogTitle>
         <DialogDescription className="text-base">{line}</DialogDescription>
       </DialogHeader>

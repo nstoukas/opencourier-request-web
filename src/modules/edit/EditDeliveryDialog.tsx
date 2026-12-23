@@ -209,7 +209,7 @@ export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryD
         aria-describedby={undefined}
         onCloseAutoFocus={returnFocus}
       >
-        <DialogHeader className="pr-6 text-left">
+        <DialogHeader className="pr-8 text-left">
           {/* Row 241: the order named by its code, the one the rider shows (spec 0021). */}
           <DialogTitle className="text-xl">{t('orders.editTitle', { code: orderCodeOf(current.id) })}</DialogTitle>
         </DialogHeader>

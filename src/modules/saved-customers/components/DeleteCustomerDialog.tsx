@@ -13,6 +13,7 @@ import {
 import { deleteSavedCustomer } from '../../../api/savedCustomersApi'
 import type { SavedCustomer, SavedCustomerError } from '../types'
 import { isTooManyRequests } from '../../../i18n/serverText'
+import { useReturnFocus } from '../../portal/useReturnFocus'
 
 interface DeleteCustomerDialogProps {
   customer: SavedCustomer
@@ -27,6 +28,9 @@ export function DeleteCustomerDialog({ customer, onClose, onDeleted }: DeleteCus
   const [isDeleting, setIsDeleting] = useState(false)
   // The error's translation key, translated where it is shown (row 47 review, finding 3).
   const [errorKey, setErrorKey] = useState<string | null>(null)
+
+  // After a delete the row and its button are gone, and the page has already moved the focus to the list.
+  const returnFocus = useReturnFocus(() => undefined)
 
   const confirm = async () => {
     setIsDeleting(true)
@@ -46,7 +50,7 @@ export function DeleteCustomerDialog({ customer, onClose, onDeleted }: DeleteCus
 
   return (
     <AlertDialog open onOpenChange={(open) => !open && !isDeleting && onClose()}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={returnFocus}>
         <AlertDialogHeader className="min-w-0 text-left">
           <AlertDialogTitle className="break-words text-xl">{t('customers.deleteTitle', { name: customer.name })}</AlertDialogTitle>
           <AlertDialogDescription className="text-base">{t('customers.deleteDescription')}</AlertDialogDescription>
