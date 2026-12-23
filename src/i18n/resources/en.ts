@@ -357,7 +357,6 @@ export const en = {
     keepThem: 'Keep them',
     cancelling: 'Cancelling',
   },
-  // The order page: one delivery's status and details.
   // An order's steps and the sentence about what happens next (spec 0096, AC-12 and AC-13; orderSteps.ts).
   orderSteps: {
     title: 'Steps',
@@ -383,6 +382,7 @@ export const en = {
     nextNotDelivered: 'This order was not delivered.',
     writeCode: 'Write the code on the bag.',
   },
+  // The order page: one delivery's status and details.
   orderPage: {
     // Spec 0078 (AC-5): in place of the customer's details, once the co-op's period has passed.
     customerErased: 'Customer details erased',
@@ -418,6 +418,8 @@ export const en = {
     newOrder: 'New order',
     orderCode: 'Order code',
     refreshFailed: 'Could not refresh just now. It tries again in 30 seconds.',
+    // An ended order, which is no longer read on its own.
+    refreshFailedEnded: 'Could not refresh just now.',
     refresh: 'Refresh',
     updatedAt: 'Updated {{time}}',
     messageDispatch: 'Message dispatch',

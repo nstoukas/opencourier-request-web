@@ -389,6 +389,7 @@ export const el: Translations = {
     newOrder: 'Νέα παραγγελία',
     orderCode: 'Κωδικός παραγγελίας',
     refreshFailed: 'Η ανανέωση δεν έγινε τώρα. Θα ξαναδοκιμάσει σε 30 δευτερόλεπτα.',
+    refreshFailedEnded: 'Η ανανέωση δεν έγινε τώρα.',
     refresh: 'Ανανέωση',
     updatedAt: 'Ενημερώθηκε {{time}}',
     messageDispatch: 'Μήνυμα στον συντονισμό',

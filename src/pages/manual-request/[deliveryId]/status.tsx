@@ -29,12 +29,25 @@ import { orderCodeOf } from '../../../utils/orderCode'
 import { restaurantErrorText } from '../../../utils/restaurantError'
 import { serverNow } from '../../../utils/serverClock'
 
-/** An order's own page (spec 0096, AC-11 to AC-22): which bag, what happens now, what can be pressed, then the rest. */
 export default function ManualRequestStatusPage() {
-  const { t, i18n } = useTranslation()
-  const format = useFormat()
   const router = useRouter()
   const deliveryId = typeof router.query.deliveryId === 'string' ? router.query.deliveryId : ''
+  // `key`: another order (a leg's link, the browser's Back) starts the page afresh. Without it a cancel dialog left open
+  // would cancel the order moved to, not the one it was opened for.
+  return <OrderPage key={deliveryId} deliveryId={deliveryId} customerSave={router.query.customerSave} />
+}
+
+interface OrderPageProps {
+  // Empty until the router has read the address.
+  deliveryId: string
+  // Why the customer of a new order could not be saved, from the address (spec 0005).
+  customerSave: unknown
+}
+
+/** An order's own page (spec 0096, AC-11 to AC-22): which bag, what happens now, what can be pressed, then the rest. */
+function OrderPage({ deliveryId, customerSave }: OrderPageProps) {
+  const { t, i18n } = useTranslation()
+  const format = useFormat()
 
   // Read again every 30 s until the order ends (spec 0017, AC-4). A failed read keeps the page.
   const { data, isLoading, error, refetch } = useGetManualRequestDeliveryQuery(deliveryId, {
@@ -97,8 +110,11 @@ export default function ManualRequestStatusPage() {
         </div>
 
         {/* After an order whose customer could not be saved (spec 0005). */}
-        <CustomerSaveNotice code={router.query.customerSave} />
-        {error && data ? <PageStale text={t('orderPage.refreshFailed')} /> : null}
+        <CustomerSaveNotice code={customerSave} />
+        {/* An ended order is no longer read every 30 s, so there the box does not promise another try. */}
+        {error && data ? (
+          <PageStale text={t(estimateShown(data.status) ? 'orderPage.refreshFailed' : 'orderPage.refreshFailedEnded')} />
+        ) : null}
 
         {/* Two columns from 1024 px. The second row takes what is left of the height (1fr), so a tall right column never
             opens a gap on the left. On a phone the three boxes stand in this order: the steps right after the buttons. */}
@@ -190,11 +206,14 @@ export default function ManualRequestStatusPage() {
           // Read the order again on close too: after a refusal its status has changed (Fable review of row 165).
           onClose={() => {
             setEditing(null)
+            // Edit goes when that read says the order has ended.
+            focus.onActed()
             void refetch()
           }}
           onSaved={() => {
             setEditing(null)
             toast({ title: t('orders.updated') })
+            focus.onActed()
             void refetch()
           }}
         />

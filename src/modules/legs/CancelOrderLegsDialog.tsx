@@ -65,13 +65,16 @@ export function CancelOrderLegsDialog({ legs, onClose, onDone }: Props) {
           <AlertDialogDescription className="text-base">{t('cancelLegs.description')}</AlertDialogDescription>
         </AlertDialogHeader>
         {results ? (
-          <ul role="status" className="space-y-1" data-testid="cancel-results">
-            {results.map((result) => (
-              <li key={result.label} className={result.ok ? '' : 'text-destructive'}>
-                {result.label}: {result.message}
-              </li>
-            ))}
-          </ul>
+          // The role stands on a box around the list: on the <ul> itself it would hide that this is a list.
+          <div role="status">
+            <ul className="space-y-1" data-testid="cancel-results">
+              {results.map((result) => (
+                <li key={result.label} className={result.ok ? '' : 'text-destructive'}>
+                  {result.label}: {result.message}
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : (
           <WhoCancels value={cancelledBy} onChange={setCancelledBy} disabled={running} />
         )}
