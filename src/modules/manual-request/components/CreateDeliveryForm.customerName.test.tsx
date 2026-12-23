@@ -301,10 +301,11 @@ describe('CreateDeliveryForm: the customer name keeps to 100 characters (row 249
       })
       renderForm('en')
 
-      // Said twice on purpose: in the pickup block at the top of the form (row 249's ruling: said first, the form
+      // Said twice on purpose: in the box at the top of the form (row 249's ruling: said first, the form
       // has no box for the name), and again by the price bar beside the greyed Get price (row 248).
       const sentence = 'Your restaurant name in the profile is over 100 characters.'
-      expect(within(screen.getByTestId('pickup-readonly')).getByText(sentence)).toBeInTheDocument()
+      expect(screen.queryByTestId('pickup-readonly')).not.toBeInTheDocument()
+      expect(within(screen.getAllByRole('alert')[0]).getByText(sentence)).toBeInTheDocument()
       expect(screen.getByTestId('price-bar-blocked')).toHaveTextContent(sentence)
       expect(screen.getByRole('button', { name: 'Get price' })).toBeDisabled()
       expect(callsTo('/delivery-quotes')).toHaveLength(0)
@@ -320,7 +321,8 @@ describe('CreateDeliveryForm: the customer name keeps to 100 characters (row 249
 
       // In the pickup block, and again by the price bar beside the greyed button (row 248).
       const sentence = 'Το όνομα του καταστήματος στο προφίλ ξεπερνά τους 100 χαρακτήρες.'
-      expect(within(screen.getByTestId('pickup-readonly')).getByText(sentence)).toBeInTheDocument()
+      expect(screen.queryByTestId('pickup-readonly')).not.toBeInTheDocument()
+      expect(within(screen.getAllByRole('alert')[0]).getByText(sentence)).toBeInTheDocument()
       expect(screen.getByTestId('price-bar-blocked')).toHaveTextContent(sentence)
       expect(screen.getByRole('button', { name: 'Λήψη τιμής' })).toBeDisabled()
     })

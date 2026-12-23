@@ -924,27 +924,15 @@ describe('MessageDispatch (spec 0034, AC-5, AC-6, AC-14, AC-19)', () => {
     })
   })
 
-  // JSDOM applies no Tailwind layout, so pin the responsive label classes that keep the chat
-  // button compact on phones and tablets (360, 390, 820 px) while preserving its accessible name.
-  describe('Row 238 responsive header label contract', () => {
-    it('hides the visible chat label below lg (hidden lg:inline, not sm:) while button keeps its accessible name and shrink-0', async () => {
+  // Spec 0095 (AC-1, AC-3): an icon at every width, its name read out and shown as the tooltip.
+  describe('the chat button is an icon with a name (spec 0095, AC-3)', () => {
+    it('shows no words, and carries its name for screen readers and as the tooltip', async () => {
       render(<MessageDispatch />)
 
-      // Accessible name comes from aria-label so icon-only phone/tablet widths stay reachable.
       const button = screen.getByRole('button', { name: 'Message Dispatch' })
-      expect(button).toHaveAttribute('aria-label', 'Message Dispatch')
-      expect(button).toHaveClass('shrink-0')
-
-      const label = within(button).getByText('Message Dispatch')
-      expect(label).toHaveClass('hidden', 'lg:inline')
-      expect(label.className).toContain('lg:')
-      expect(label).not.toHaveClass('sm:inline')
-      expect(label).not.toHaveClass('md:inline')
-
-      const icon = button.querySelector('svg')
-      expect(icon).toHaveClass('lg:mr-2', 'lg:size-4')
-      expect(icon).not.toHaveClass('sm:mr-2')
-      expect(icon).not.toHaveClass('sm:size-4')
+      expect(button).toHaveAttribute('title', 'Message Dispatch')
+      expect(button).toHaveTextContent('')
+      expect(button).toHaveClass('size-12', 'shrink-0')
 
       // Flush the initial mount fetch so React does not warn about an out-of-act state update.
       await waitFor(() => {
@@ -952,7 +940,7 @@ describe('MessageDispatch (spec 0034, AC-5, AC-6, AC-14, AC-19)', () => {
       })
     })
 
-    it('keeps the Greek accessible name (including unread state) while hiding the visible label below lg', async () => {
+    it('says there is a new message in Greek, in the name and the tooltip', async () => {
       const dispatchMsg: ChatMessage = {
         id: 'disp-el-1',
         senderKind: 'DISPATCH',
@@ -971,12 +959,7 @@ describe('MessageDispatch (spec 0034, AC-5, AC-6, AC-14, AC-19)', () => {
       )
 
       const button = await screen.findByRole('button', { name: 'Μήνυμα στον συντονισμό, νέο μήνυμα' })
-      expect(button).toHaveClass('shrink-0')
-
-      const label = within(button).getByText('Μήνυμα στον συντονισμό')
-      expect(label).toHaveClass('hidden', 'lg:inline')
-      expect(label.className).toContain('lg:')
-      expect(label).not.toHaveClass('sm:inline')
+      expect(button).toHaveAttribute('title', 'Μήνυμα στον συντονισμό, νέο μήνυμα')
     })
   })
 })

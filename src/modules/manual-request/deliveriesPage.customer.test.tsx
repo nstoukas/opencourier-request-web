@@ -11,7 +11,6 @@ import {
   fetchOrderLegs,
   useGetManualRequestDeliveryQuery,
   useListManualRequestDeliveriesQuery,
-  usePartnerAvailabilityQuery,
   useWaitRecordQuery,
 } from '../../api/manualRequestApi'
 import { fetchOrderComplaints } from '../../api/complaintsApi'
@@ -36,7 +35,6 @@ jest.mock('../../api/manualRequestApi', () => ({
   requestQuote: jest.fn(),
   useGetManualRequestDeliveryQuery: jest.fn(),
   useListManualRequestDeliveriesQuery: jest.fn(),
-  usePartnerAvailabilityQuery: jest.fn(),
   useWaitRecordQuery: jest.fn(),
 }))
 
@@ -134,7 +132,6 @@ function listDropoffBlock(lang: Lang = 'en'): HTMLElement {
 beforeEach(() => {
   jest.resetAllMocks()
   mockRouter.query = { deliveryId: 'del-325-1' }
-  ;(usePartnerAvailabilityQuery as jest.Mock).mockReturnValue({ availability: undefined, refetch: jest.fn() })
   ;(useWaitRecordQuery as jest.Mock).mockReturnValue({ data: undefined, isLoading: false, refetch: jest.fn() })
   ;(fetchDeliveryProductReports as jest.Mock).mockResolvedValue([])
   ;(fetchOrderComplaints as jest.Mock).mockResolvedValue([])

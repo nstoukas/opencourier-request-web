@@ -66,7 +66,7 @@ describe.each([
 
     expect(calls()).toHaveLength(1)
     expect(calls()[0]).toMatchObject({ url: '/api/partner-proxy/delivery-quotes', method: 'POST' })
-    // The partner body names the address `dropoffAddress` with coordinates, never the form's quote id.
+    // The partner body carries no idempotency key on a quote, and no pickup: the backend takes it from the account.
     expect(calls()[0].body).not.toHaveProperty('idempotencyKey')
     expect(calls()[0].body).not.toHaveProperty('pickupName')
   })

@@ -381,7 +381,7 @@ describe('CreateDeliveryForm — own address service via backend (spec 0073, AC-
       render(<CreateDeliveryForm />)
 
       // The failed search says the line under its own box and opens the typed fields.
-      const box = screen.getByLabelText('Address')
+      const box = screen.getByRole('textbox', { name: 'Address' })
       fireEvent.change(box, { target: { value: 'Κουμουνδούρου 20' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
       expect(await screen.findByText(UNAVAILABLE_LINE)).toBeInTheDocument()
@@ -449,7 +449,7 @@ describe('CreateDeliveryForm — own address service via backend (spec 0073, AC-
       fireEvent.click(screen.getByRole('button', { name: 'Εμφάνιση στον χάρτη' }))
 
       expect(await screen.findByTestId('pin-map')).toHaveTextContent(
-        'Η αναζήτηση δεν απαντά. Γράψτε τη διεύθυνση και βάλτε την καρφίτσα.',
+        'Η αναζήτηση δεν απαντά. Γράψτε τη διεύθυνση και βάλτε την πινέζα.',
       )
       expect(await screen.findByTestId('mock-pin-map-canvas')).toHaveAttribute('data-center', PICKUP_CENTRE)
       // The refusal of the unmoved pin is in Greek too.

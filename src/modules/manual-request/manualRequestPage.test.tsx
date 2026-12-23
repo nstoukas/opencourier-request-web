@@ -3,19 +3,17 @@ import '@testing-library/jest-dom'
 import { render, screen } from '@testing-library/react'
 import ManualRequestPage from '../../pages/manual-request'
 
-// Mock CreateDeliveryForm to isolate page wrapper rendering
+// Mock CreateDeliveryForm to isolate the page wrapper. The stand in draws the heading the page hands it, with a From
+// line of its own, as the real form does with the line from its own profile read (spec 0095, AC-8).
 jest.mock('./components/CreateDeliveryForm', () => ({
-  CreateDeliveryForm: () => <div data-testid="create-delivery-form">Mocked Create Delivery Form</div>,
+  CreateDeliveryForm: ({ heading }: { heading: (fromLine: React.ReactNode) => React.ReactNode }) => (
+    <div data-testid="create-delivery-form">{heading('From: the form’s own read')}</div>
+  ),
 }))
 
-// Mock DispatchBanner to isolate page wrapper rendering and check placement (spec 0014, AC-6)
-jest.mock('./components/DispatchBanner', () => ({
-  DispatchBanner: () => <div data-testid="dispatch-banner">Mocked Dispatch Banner</div>,
-}))
-
-// Mock usePartnerAvailabilityQuery to prevent unhandled poll fetches in page wrapper tests
-jest.mock('../../api/manualRequestApi', () => ({
-  usePartnerAvailabilityQuery: jest.fn().mockReturnValue({ availability: undefined, refetch: jest.fn() }),
+// Pause and Busy have their own tests.
+jest.mock('../availability/PauseAndBusy', () => ({
+  PauseAndBusy: () => <div data-testid="pause-and-busy" />,
 }))
 
 // Mock next/head
@@ -25,33 +23,23 @@ jest.mock('next/head', () => ({
 }))
 
 describe('ManualRequestPage (/manual-request/index.tsx)', () => {
-  it('renders PageHeader with "New Delivery" title and CreateDeliveryForm in portal frame layout', () => {
+  it('is called New order, in the heading and the tab, with the form’s From line under it (spec 0095, AC-8)', () => {
     render(<ManualRequestPage />)
 
-    // Design system 30px h1 title and description
-    expect(screen.getByRole('heading', { level: 1, name: 'New Delivery' })).toBeInTheDocument()
-    expect(
-      screen.getByText('Ask the co-op for a rider to take an order to your customer.')
-    ).toBeInTheDocument()
-
-    // Form is directly rendered (sign-in gate is now owned by PortalFrame)
-    expect(screen.getByTestId('create-delivery-form')).toBeInTheDocument()
+    const heading = screen.getByRole('heading', { level: 1, name: 'New order' })
+    expect(screen.getByTestId('create-delivery-form')).toContainElement(heading)
+    expect(document.querySelector('title')).toHaveTextContent('New order · OpenCourier')
+    expect(screen.getByText('From: the form’s own read')).toBeInTheDocument()
+    expect(screen.queryByText(/New Delivery/i)).not.toBeInTheDocument()
   })
 
-  it('renders DispatchBanner above CreateDeliveryForm', () => {
+  it('puts Pause and Busy beside the heading (AC-9), in a column at most 640 px (AC-11)', () => {
     render(<ManualRequestPage />)
 
-    const banner = screen.getByTestId('dispatch-banner')
-    const form = screen.getByTestId('create-delivery-form')
-
-    expect(banner).toBeInTheDocument()
-    expect(form).toBeInTheDocument()
-
-    // DispatchBanner is positioned above CreateDeliveryForm in the DOM flow
-    expect(banner.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    const container = banner.parentElement
-    expect(container).toBe(form.parentElement)
-    const children = Array.from(container?.children ?? [])
-    expect(children.indexOf(banner)).toBeLessThan(children.indexOf(form))
+    const heading = screen.getByRole('heading', { level: 1, name: 'New order' })
+    const buttons = screen.getByTestId('pause-and-busy')
+    // The same row as the heading.
+    expect(heading.parentElement!.parentElement).toContainElement(buttons)
+    expect(screen.getByTestId('create-delivery-form').parentElement).toHaveClass('max-w-[640px]')
   })
 })

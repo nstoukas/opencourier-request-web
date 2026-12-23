@@ -130,7 +130,7 @@ describe('CreateDeliveryForm — addresses keep their house number (spec 0071)',
     const searchInput = screen.getByPlaceholderText('e.g. Iasonos 12')
     fireEvent.change(searchInput, { target: { value: queryText } })
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-    const option = await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ })
+    const option = await screen.findByRole('button', { name: /Κουμουνδούρου\s*Βόλος/ })
     fireEvent.click(option)
     return searchInput
   }
@@ -232,11 +232,11 @@ describe('CreateDeliveryForm — addresses keep their house number (spec 0071)',
 
     fireEvent.change(screen.getByPlaceholderText('π.χ. Ιάσονος 12'), { target: { value: 'Κουμουνδούρου 20' } })
     fireEvent.click(screen.getByRole('button', { name: 'Αναζήτηση' }))
-    const option = await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ })
+    const option = await screen.findByRole('button', { name: /Κουμουνδούρου\s*Βόλος/ })
     fireEvent.click(option)
 
     expect(
-      await screen.findByText('Ο αριθμός δεν υπάρχει στον χάρτη. Ελέγξτε την καρφίτσα.'),
+      await screen.findByText('Ο αριθμός δεν υπάρχει στον χάρτη. Ελέγξτε την πινέζα.'),
     ).toBeInTheDocument()
   })
 
@@ -255,7 +255,7 @@ describe('CreateDeliveryForm — addresses keep their house number (spec 0071)',
     // Now restaurant appends " 20" and searches/picks the EXACT same result (same lat/lon!)
     fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου 20' } })
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-    const repeatOption = await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ })
+    const repeatOption = await screen.findByRole('button', { name: /Κουμουνδούρου\s*Βόλος/ })
     fireEvent.click(repeatOption)
 
     // Pin MUST stay on screen at the same point (not zeroed back to "Show on map"), unconfirmed, with the AC-2 line
@@ -302,7 +302,7 @@ describe('CreateDeliveryForm — addresses keep their house number (spec 0071)',
     mockAddressSearch([numberedVolosResult])
     fireEvent.change(searchInput, { target: { value: 'Ιάσονος 18' } })
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-    fireEvent.click(await screen.findByRole('button', { name: /Ιάσονος 18, Βόλος/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Ιάσονος 18\s*Βόλος/ }))
 
     expect(screen.queryByText("The number isn't on the map. Check the pin.")).not.toBeInTheDocument()
 

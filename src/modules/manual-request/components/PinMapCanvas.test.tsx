@@ -1,6 +1,6 @@
 import React from 'react'
 import '@testing-library/jest-dom'
-import { render, act, screen } from '@testing-library/react'
+import { render, act, screen, fireEvent } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../../../i18n/createI18n'
 import { LIMITS_END_EVENT, LIMITS_START_EVENT } from '../../map/CoopTileLayer'
@@ -18,6 +18,11 @@ const mockMap = {
   options: {},
   getCenter: jest.fn(),
   getZoom: jest.fn().mockReturnValue(17),
+  // The closest and widest zoom, for the two zoom buttons (spec 0095, AC-14).
+  getMinZoom: jest.fn().mockReturnValue(0),
+  getMaxZoom: jest.fn().mockReturnValue(19),
+  zoomIn: jest.fn(),
+  zoomOut: jest.fn(),
   // Like Leaflet's: setView moves the map, so getCenter answers the new centre afterwards (row 271 reads the
   // centre after placing, to catch a placement clamped at the area's edge).
   setView: jest.fn((latLng: [number, number]) => {
@@ -44,20 +49,15 @@ jest.mock('../../map/CoopTileLayer', () => ({
 }))
 
 let capturedMoveend: (() => void) | null = null
+let capturedZoomend: (() => void) | null = null
 
 jest.mock('react-leaflet', () => ({
   MapContainer: ({ children }: { children: React.ReactNode }) => (
     <div data-testid="mock-map-container">{children}</div>
   ),
-  ZoomControl: (props: any) => (
-    <div
-      data-testid="mock-zoom-control"
-      data-zoom-in={props.zoomInTitle}
-      data-zoom-out={props.zoomOutTitle}
-    />
-  ),
   useMap: () => mockMap,
-  useMapEvents: (handlers: { moveend?: () => void }) => {
+  useMapEvents: (handlers: { moveend?: () => void; zoomend?: () => void }) => {
+    if (handlers.zoomend) capturedZoomend = handlers.zoomend
     if (handlers.moveend) {
       capturedMoveend = handlers.moveend
     }
@@ -72,6 +72,7 @@ describe('PinMapCanvas (/src/modules/manual-request/components/PinMapCanvas.tsx)
     jest.clearAllMocks()
     mapEventListeners.clear()
     capturedMoveend = null
+    capturedZoomend = null
     mockMap.getZoom.mockReturnValue(17)
     mockMap.getCenter.mockReturnValue({ lat: initialCenter.latitude, lng: initialCenter.longitude })
     // Restore default setView implementation after tests that override it for edge clamping.
@@ -145,28 +146,52 @@ describe('PinMapCanvas (/src/modules/manual-request/components/PinMapCanvas.tsx)
     expect(mockMap.setView).toHaveBeenCalledTimes(1)
   })
 
-  it('passes translated tooltips to ZoomControl in Greek and English (nit finding)', () => {
-    const elI18n = createI18n('el')
-    const { rerender } = render(
-      <I18nextProvider i18n={elI18n}>
+  it.each([
+    ['en', 'Zoom in', 'Zoom out'],
+    ['el', 'Μεγέθυνση', 'Σμίκρυνση'],
+  ] as const)('spec 0095 AC-14: in %s the two 48 px zoom buttons are named, and each zooms the map', (language, zoomIn, zoomOut) => {
+    render(
+      <I18nextProvider i18n={createI18n(language)}>
         <PinMapCanvas center={initialCenter} zoom={17} onUserMove={jest.fn()} />
       </I18nextProvider>,
     )
 
-    let zoomControl = screen.getByTestId('mock-zoom-control')
-    expect(zoomControl).toHaveAttribute('data-zoom-in', 'Μεγέθυνση')
-    expect(zoomControl).toHaveAttribute('data-zoom-out', 'Σμίκρυνση')
+    for (const name of [zoomIn, zoomOut]) {
+      const button = screen.getByRole('button', { name })
+      expect(button).toHaveAttribute('title', name)
+      expect(button).toHaveAttribute('aria-disabled', 'false')
+      expect(button).toHaveClass('size-12')
+    }
+    fireEvent.click(screen.getByRole('button', { name: zoomIn }))
+    expect(mockMap.zoomIn).toHaveBeenCalledTimes(1)
+    expect(mockMap.zoomOut).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: zoomOut }))
+    expect(mockMap.zoomOut).toHaveBeenCalledTimes(1)
+    expect(mockMap.zoomIn).toHaveBeenCalledTimes(1)
+  })
 
-    const enI18n = createI18n('en')
-    rerender(
-      <I18nextProvider i18n={enI18n}>
-        <PinMapCanvas center={initialCenter} zoom={17} onUserMove={jest.fn()} />
-      </I18nextProvider>,
-    )
+  it('spec 0095 AC-14: at the closest and the widest zoom the button is off, does nothing and keeps the focus', () => {
+    mockMap.getZoom.mockReturnValue(19)
+    render(<PinMapCanvas center={initialCenter} zoom={17} onUserMove={jest.fn()} />)
 
-    zoomControl = screen.getByTestId('mock-zoom-control')
-    expect(zoomControl).toHaveAttribute('data-zoom-in', 'Zoom in')
-    expect(zoomControl).toHaveAttribute('data-zoom-out', 'Zoom out')
+    const zoomIn = screen.getByRole('button', { name: 'Zoom in' })
+    const zoomOut = screen.getByRole('button', { name: 'Zoom out' })
+    expect(zoomIn).toHaveAttribute('aria-disabled', 'true')
+    expect(zoomOut).toHaveAttribute('aria-disabled', 'false')
+    // Not `disabled`: that would drop a keyboard user's focus.
+    expect(zoomIn).toBeEnabled()
+    zoomIn.focus()
+    fireEvent.click(zoomIn)
+    expect(mockMap.zoomIn).not.toHaveBeenCalled()
+    expect(zoomIn).toHaveFocus()
+
+    // Zoomed all the way out: the other one.
+    mockMap.getZoom.mockReturnValue(0)
+    act(() => capturedZoomend!())
+    expect(zoomIn).toHaveAttribute('aria-disabled', 'false')
+    expect(zoomOut).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(zoomOut)
+    expect(mockMap.zoomOut).not.toHaveBeenCalled()
   })
 
   it('spec 0077 AC-4: mounts CoopTileLayer with holdInsideArea enabled', () => {

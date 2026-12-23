@@ -10,7 +10,6 @@ import {
   useListManualRequestDeliveriesQuery,
   useUpdateManualRequestDeliveryMutation,
   useCancelManualRequestDeliveryMutation,
-  usePartnerAvailabilityQuery,
   useWaitRecordQuery,
 } from '../../api/manualRequestApi'
 
@@ -35,7 +34,6 @@ jest.mock('../../api/manualRequestApi', () => ({
   useListManualRequestDeliveriesQuery: jest.fn(),
   useUpdateManualRequestDeliveryMutation: jest.fn(),
   useCancelManualRequestDeliveryMutation: jest.fn(),
-  usePartnerAvailabilityQuery: jest.fn(),
   useWaitRecordQuery: jest.fn(),
 }))
 
@@ -82,7 +80,6 @@ describe('My Orders cards: order code and reference line (row 241)', () => {
     jest.resetAllMocks()
     ;(useUpdateManualRequestDeliveryMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }])
     ;(useCancelManualRequestDeliveryMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }])
-    ;(usePartnerAvailabilityQuery as jest.Mock).mockReturnValue({ availability: undefined, refetch: jest.fn() })
     ;(useWaitRecordQuery as jest.Mock).mockReturnValue({
       data: undefined,
       error: undefined,

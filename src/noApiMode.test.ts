@@ -19,7 +19,7 @@ describe('row 314: nothing reads the removed API mode', () => {
     const files = sourceFiles(__dirname)
     expect(files.length).toBeGreaterThan(50)
     // The root files that configure the app, too.
-    for (const name of ['next.config.js', 'local.env']) {
+    for (const name of ['next.config.js', 'local.env', 'README.md', '.run-dev.sh']) {
       const file = path.join(ROOT, name)
       if (fs.existsSync(file)) files.push(file)
     }

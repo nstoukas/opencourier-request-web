@@ -602,7 +602,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
       const searchInput = screen.getByPlaceholderText('Search address to auto-fill')
       fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου 20' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-      fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου\s*Βόλος/ }))
 
       expect(screen.getByLabelText(/Street and number/i)).toHaveValue('Κουμουνδούρου 20')
       expect(searchInput).toHaveValue('Κουμουνδούρου 20, Βόλος')
@@ -651,7 +651,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
       // First pick without number
       fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-      fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου\s*Βόλος/ }))
 
       expect(await screen.findByTestId('mock-pin-map-canvas')).toBeInTheDocument()
       fireEvent.click(screen.getByRole('button', { name: 'Pin is on the entrance' }))
@@ -660,7 +660,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
       // Repeat pick with number added, same lat/lon: pin stays on screen and check-the-pin line appears
       fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου 20' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-      fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου\s*Βόλος/ }))
 
       expect(screen.getByTestId('mock-pin-map-canvas')).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Show on map' })).not.toBeInTheDocument()
@@ -684,7 +684,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
       const searchInput = screen.getByPlaceholderText('Search address to auto-fill')
       fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου 20' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-      fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου\s*Βόλος/ }))
 
       expect(await screen.findByText("The number isn't on the map. Check the pin.")).toBeInTheDocument()
 
@@ -695,13 +695,13 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
       // Trigger line again, then pick a numbered result -> clears the line
       fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου 20' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-      fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου\s*Βόλος/ }))
       expect(await screen.findByText("The number isn't on the map. Check the pin.")).toBeInTheDocument()
 
       global.fetch = jest.fn().mockResolvedValue(okAddressSearch([numberedResult]))
       fireEvent.change(searchInput, { target: { value: 'Ιάσονος 18' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-      fireEvent.click(await screen.findByRole('button', { name: /Ιάσονος 18, Βόλος/ }))
+      fireEvent.click(await screen.findByRole('button', { name: /Ιάσονος 18\s*Βόλος/ }))
       expect(screen.queryByText("The number isn't on the map. Check the pin.")).not.toBeInTheDocument()
 
       // Moving the pin does NOT clear ADDRESS_NOT_FOUND_ON_MAP from Show on map

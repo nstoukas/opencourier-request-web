@@ -14,7 +14,6 @@ import {
   requestQuote,
   useGetManualRequestDeliveryQuery,
   useListManualRequestDeliveriesQuery,
-  usePartnerAvailabilityQuery,
   useWaitRecordQuery,
 } from '../../api/manualRequestApi'
 import { fetchOrderComplaints } from '../../api/complaintsApi'
@@ -39,7 +38,6 @@ jest.mock('../../api/manualRequestApi', () => ({
   requestQuote: jest.fn(),
   useGetManualRequestDeliveryQuery: jest.fn(),
   useListManualRequestDeliveriesQuery: jest.fn(),
-  usePartnerAvailabilityQuery: jest.fn(),
   useWaitRecordQuery: jest.fn(),
 }))
 
@@ -199,7 +197,6 @@ function expectNoHoles(container: HTMLElement) {
 beforeEach(() => {
   jest.resetAllMocks()
   mockRouter.query = { deliveryId: 'del-1' }
-  ;(usePartnerAvailabilityQuery as jest.Mock).mockReturnValue({ availability: undefined, refetch: jest.fn() })
   ;(useWaitRecordQuery as jest.Mock).mockReturnValue({ data: undefined, isLoading: false, refetch: jest.fn() })
   ;(fetchDeliveryProductReports as jest.Mock).mockResolvedValue([])
   ;(fetchOrderComplaints as jest.Mock).mockResolvedValue([])
@@ -347,7 +344,6 @@ describe.each<Lang>(['en', 'el'])('an order whose customer was erased (spec 0078
       expect(createDelivery).not.toHaveBeenCalled()
       expectNoHoles(container)
     })
-
   })
 })
 
@@ -458,5 +454,4 @@ describe.each<[string, Partial<PartnerDeliveryDto>]>([
     expect(within(missing).getAllByRole('radio')).toHaveLength(3)
     expect(within(missing).getByRole('button', { name: WORDS.en.retry })).toBeInTheDocument()
   })
-
 })

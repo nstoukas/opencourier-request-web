@@ -141,8 +141,8 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       fireEvent.change(searchInput, { target: { value: 'Iasonos 12' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      const resultButton = await screen.findByRole('button', { name: /Iasonos 12, Volos/ })
-      expect(resultButton).toHaveTextContent('Iasonos 12, Volos38221')
+      const resultButton = await screen.findByRole('button', { name: /Iasonos 12\s*Volos/ })
+      expect(resultButton).toHaveTextContent('Iasonos 12Volos 38221')
       await act(async () => {
         fireEvent.click(resultButton)
       })
@@ -178,7 +178,7 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       fireEvent.change(searchInput, { target: { value: 'Iasonos 12' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      const resultButton = await screen.findByRole('button', { name: /Iasonos 12, Volos/ })
+      const resultButton = await screen.findByRole('button', { name: /Iasonos 12\s*Volos/ })
       await act(async () => {
         fireEvent.click(resultButton)
       })
@@ -340,7 +340,7 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       fireEvent.click(screen.getByRole('button', { name: 'Αναζήτηση' }))
 
       expect(
-        await screen.findByText('Η αναζήτηση δεν απαντά. Γράψτε τη διεύθυνση και βάλτε την καρφίτσα.'),
+        await screen.findByText('Η αναζήτηση δεν απαντά. Γράψτε τη διεύθυνση και βάλτε την πινέζα.'),
       ).toBeInTheDocument()
       expect(screen.getByLabelText(/Οδός και αριθμός/i)).toBeInTheDocument()
       expect(screen.getByLabelText(/Πόλη/i)).toHaveValue('Βόλος')
@@ -474,7 +474,7 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
 
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      const resultItem = await screen.findByRole('button', { name: 'Iasonos 45, Volos' })
+      const resultItem = await screen.findByRole('button', { name: /^Iasonos 45\s*Volos/ })
       expect(resultItem).toBeInTheDocument()
 
       const resultsList = container.querySelector('ul')
@@ -553,7 +553,7 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       fireEvent.change(searchInput, { target: { value: 'Iasonos 45' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      const resultItem = await screen.findByRole('button', { name: /Iasonos 45, Volos/ })
+      const resultItem = await screen.findByRole('button', { name: /Iasonos 45\s*Volos/ })
       await act(async () => {
         fireEvent.click(resultItem)
       })
@@ -676,13 +676,13 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
 
       const items = container.querySelectorAll('ul > li')
       expect(items).toHaveLength(5)
-      // First line shows short text with muted postcode, not the long display_name
-      expect(items[0].textContent).toBe('Κουμουνδούρου, Βόλος38221')
-      expect(items[0].querySelector('span.text-muted-foreground')).toHaveTextContent('38221')
-      expect(items[1].textContent).toBe('Κουμουνδούρου, Νέα Ιωνία38446')
+      // The street over the town and postcode, muted (spec 0095, AC-13), not the long display_name
+      expect(items[0].textContent).toBe('ΚουμουνδούρουΒόλος 38221')
+      expect(items[0].querySelector('span.text-muted-foreground')).toHaveTextContent('Βόλος 38221')
+      expect(items[1].textContent).toBe('ΚουμουνδούρουΝέα Ιωνία 38446')
       expect(items[2].textContent).toBe('Πλατεία Αγίου Νικολάου, Βόλος')
-      expect(items[3].textContent).toBe('Ιάσονος, Βόλος38221')
-      expect(items[4].textContent).toBe('Ερμού, Βόλος38221')
+      expect(items[3].textContent).toBe('ΙάσονοςΒόλος 38221')
+      expect(items[4].textContent).toBe('ΕρμούΒόλος 38221')
       // 6th distinct result (Δημητριάδος) is dropped by the cap of 5
       expect(screen.queryByText(/Δημητριάδος/)).not.toBeInTheDocument()
     })
@@ -708,7 +708,7 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου 20' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      const option = await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ })
+      const option = await screen.findByRole('button', { name: /Κουμουνδούρου\s*Βόλος/ })
       await act(async () => {
         fireEvent.click(option)
       })
@@ -744,7 +744,7 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      const option = await screen.findByRole('button', { name: /Κουμουνδούρου, Βόλος/ })
+      const option = await screen.findByRole('button', { name: /Κουμουνδούρου\s*Βόλος/ })
       // Restaurant appends the house number after results loaded, then picks without re-searching.
       fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου 20' } })
       await act(async () => {
@@ -780,7 +780,7 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου 20' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      const option = await screen.findByRole('button', { name: /Κουμουνδούρου 18, Βόλος/ })
+      const option = await screen.findByRole('button', { name: /Κουμουνδούρου 18\s*Βόλος/ })
       await act(async () => {
         fireEvent.click(option)
       })
@@ -849,7 +849,7 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       fireEvent.change(searchInput, { target: { value: '25 Μαρτίου' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
-      const option = await screen.findByRole('button', { name: /25ης Μαρτίου, Βόλος/ })
+      const option = await screen.findByRole('button', { name: /25ης Μαρτίου\s*Βόλος/ })
       await act(async () => {
         fireEvent.click(option)
       })
@@ -898,6 +898,49 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       fireEvent.click(screen.getByRole('button', { name: 'Δεν τη βρίσκετε; Πληκτρολογήστε την' }))
       expect(screen.getByLabelText('Οδός και αριθμός')).toBeInTheDocument()
       expect(el.container.textContent).not.toMatch(/θυρίδα/i)
+    })
+  })
+
+  // Spec 0095 (AC-13): on a phone the answer can open under the fixed price bar, so it is brought into view.
+  describe('the search’s answer is scrolled into view', () => {
+    const scrollIntoView = jest.fn()
+    const original = Element.prototype.scrollIntoView
+    beforeEach(() => {
+      scrollIntoView.mockClear()
+      Element.prototype.scrollIntoView = scrollIntoView
+    })
+    afterEach(() => {
+      Element.prototype.scrollIntoView = original
+    })
+
+    async function search(answer: () => Promise<unknown>) {
+      global.fetch = jest.fn(answer) as unknown as typeof fetch
+      render(<AddressSectionWrapper />)
+      expect(scrollIntoView).not.toHaveBeenCalled()
+      fireEvent.change(screen.getByPlaceholderText('e.g. Iasonos 12'), { target: { value: 'Iasonos' } })
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+      })
+    }
+
+    it('results, moving nothing that already shows', async () => {
+      await search(async () =>
+        okSearchResponse([
+          { place_id: 1, display_name: 'Ιάσονος, Βόλος', lat: '39.36', lon: '22.94', address: { road: 'Ιάσονος', city: 'Βόλος' } },
+        ]),
+      )
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
+      expect(scrollIntoView.mock.contexts[0]).toContainElement(screen.getByRole('button', { name: /Ιάσονος/ }))
+    })
+
+    it('a search that failed', async () => {
+      await search(async () =>
+        errorSearchResponse(503, {
+          error: true,
+          result: [{ message: "Search isn't answering.", code: 'ADDRESS_SEARCH_UNAVAILABLE', statusCode: 503 }],
+        }),
+      )
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' })
     })
   })
 })

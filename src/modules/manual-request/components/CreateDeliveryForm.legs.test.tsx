@@ -186,7 +186,9 @@ describe('CreateDeliveryForm: multi leg orders (spec 0046)', () => {
 
       for (const box of [1, 2, 3]) {
         const group = screen.getByRole('radiogroup', { name: `Box ${box} size` })
-        expect(within(group).getAllByRole('radio').map((pill) => pill.textContent)).toEqual(['Small', 'Medium', 'Large'])
+        expect(within(group).getAllByRole('radio')).toEqual(
+          ['Small', 'Medium', 'Large'].map((name) => within(group).getByRole('radio', { name })),
+        )
         expect(group.querySelectorAll('button[role="radio"][data-state="checked"]')).toHaveLength(0)
       }
       expect(screen.queryByRole('radiogroup', { name: 'Box 4 size' })).not.toBeInTheDocument()

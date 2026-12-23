@@ -131,4 +131,26 @@ describe('PinMap (/src/modules/manual-request/components/PinMap.tsx)', () => {
     expect(ref.current).toBeInstanceOf(HTMLDivElement)
     expect(ref.current).toHaveAttribute('data-testid', 'pin-map')
   })
+
+  // Spec 0095 (AC-14): the order form shows the sentence in a yellow box; the customer dialog keeps its line.
+  it.each([
+    [true, 'bg-warning-soft'],
+    [false, null],
+  ])('keeps role="status" for the sentence, boxed only in the order form (large=%s)', (large, ground) => {
+    render(
+      <PinMap
+        center={{ latitude: 39.36, longitude: 22.94 }}
+        confirmed={false}
+        onMove={jest.fn()}
+        onConfirm={jest.fn()}
+        message="The number isn't on the map. Check the pin."
+        large={large}
+      />,
+    )
+
+    const status = screen.getByRole('status')
+    expect(status).toHaveTextContent("The number isn't on the map. Check the pin.")
+    if (ground) expect(status).toHaveClass(ground)
+    else expect(status).not.toHaveClass('bg-warning-soft')
+  })
 })

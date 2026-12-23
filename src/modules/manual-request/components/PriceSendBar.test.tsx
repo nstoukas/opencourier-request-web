@@ -127,7 +127,8 @@ describe('PriceSendBar (spec 0006, AC-12, AC-13)', () => {
         />,
       )
 
-      const status = screen.getByRole('status')
+      const status = screen.getByTestId('price-bar-blocked')
+      expect(status).toHaveAttribute('role', 'status')
       expect(status).toHaveTextContent('Ordering is paused until 14:30.')
       expect(status.id).toBeTruthy()
 
@@ -149,7 +150,7 @@ describe('PriceSendBar (spec 0006, AC-12, AC-13)', () => {
         />,
       )
 
-      expect(screen.getByRole('status')).toHaveTextContent('Ordering is paused until 14:30.')
+      expect(screen.getByTestId('price-bar-blocked')).toHaveTextContent('Ordering is paused until 14:30.')
       expect(screen.queryByRole('alert')).not.toBeInTheDocument()
       expect(screen.queryByText('Old pricing error.')).not.toBeInTheDocument()
     })
@@ -167,7 +168,8 @@ describe('PriceSendBar (spec 0006, AC-12, AC-13)', () => {
       const btn = screen.getByRole('button', { name: 'Get price' })
       expect(btn).toBeDisabled()
       expect(btn).not.toHaveAttribute('aria-describedby')
-      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+      // Only the hidden, still empty, count line is a status.
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
       expect(screen.queryByTestId('price-bar-blocked')).not.toBeInTheDocument()
     })
 
@@ -184,7 +186,47 @@ describe('PriceSendBar (spec 0006, AC-12, AC-13)', () => {
       const btn = screen.getByRole('button', { name: 'Get price' })
       expect(btn).toBeEnabled()
       expect(btn).not.toHaveAttribute('aria-describedby')
-      expect(screen.queryByRole('status')).not.toBeInTheDocument()
+      // Only the hidden, still empty, count line is a status.
+      expect(screen.getByRole('status')).toBeEmptyDOMElement()
+    })
+  })
+
+  // Spec 0095 (AC-22 to AC-24): the bar's words.
+  describe('the hint, the count and an expired price (spec 0095)', () => {
+    const HINT = 'Fill in the form to see the price'
+
+    it('says the hint before a price, with Get price pressable', () => {
+      render(<PriceSendBar {...defaultProps} phase="needs-price" />)
+      expect(screen.getByText(HINT)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Get price' })).toBeEnabled()
+    })
+
+    it.each([
+      ['a blocked reason', { disabled: true, disabledReason: 'Paused.' }],
+      ['an error', { error: 'No price.' }],
+      ['refused fields', { refusedCount: 2 }],
+      ['a price being fetched', { phase: 'pricing' as const }],
+    ])('has no hint beside %s', (_name, props) => {
+      render(<PriceSendBar {...defaultProps} phase="needs-price" {...props} />)
+      expect(screen.queryByText(HINT)).not.toBeInTheDocument()
+    })
+
+    it('counts refused fields, and says nothing of them beside a blocked reason', () => {
+      const { rerender } = render(<PriceSendBar {...defaultProps} phase="needs-price" refusedCount={1} />)
+      expect(screen.getByTestId('price-bar-count')).toHaveTextContent('Check 1 field')
+
+      rerender(<PriceSendBar {...defaultProps} phase="needs-price" refusedCount={5} disabled disabledReason="Paused." />)
+      expect(screen.queryByTestId('price-bar-count')).not.toBeInTheDocument()
+      expect(screen.queryByText(/Check 5 fields/)).not.toBeInTheDocument()
+    })
+
+    it('keeps an expired price, struck through, with why, and offers a new one', () => {
+      render(<PriceSendBar {...defaultProps} phase="expired" quote={sampleQuote} />)
+
+      const price = screen.getByText(/€|EUR/)
+      expect(price).toHaveClass('line-through')
+      expect(screen.getByText('This price has expired')).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /new price/i })).toBeEnabled()
     })
   })
 })

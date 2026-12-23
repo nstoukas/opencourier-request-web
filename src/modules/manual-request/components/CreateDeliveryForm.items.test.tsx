@@ -117,14 +117,14 @@ describe('CreateDeliveryForm item lines (spec 0028)', () => {
     fireEvent.change(screen.getByLabelText(/Order total/i), { target: { value: '15' } })
   }
 
-  const nameInput = (n: number) => screen.getByRole('textbox', { name: `Item ${n} name` })
+  const nameInput = (n: number) => screen.getByRole('textbox', { name: `Item ${n}` })
 
   function addLine(name: string, kind?: 'Drink' | 'Side', extraQuantity = 0) {
     const addButton =
       screen.queryByRole('button', { name: 'Add items (optional)' }) ??
       screen.getByRole('button', { name: 'Add another item' })
     fireEvent.click(addButton)
-    const count = screen.getAllByRole('textbox', { name: /Item \d+ name/ }).length
+    const count = screen.getAllByRole('textbox', { name: /^Item \d+$/ }).length
     // The first tap on "Add items (optional)" opens with one line; a later "Add another item" appends one.
     const line = screen.getByTestId(`item-line-${count - 1}`)
     fireEvent.change(within(line).getByRole('textbox'), { target: { value: name } })

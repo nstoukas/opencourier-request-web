@@ -64,7 +64,7 @@ describe('manualRequestApi dropoffBusinessName on the wire (row 140, decision 14
     return JSON.parse(lastCall[1].body)
   }
 
-  it('(a) createDelivery in partner mode with no dropoffBusinessName sends "" and not the dropoffName', async () => {
+  it('(a) createDelivery with no dropoffBusinessName sends "" and not the dropoffName', async () => {
     const body = await getSentDeliveryBody({
       ...baseDeliveryInput,
       dropoffBusinessName: undefined,

@@ -1,6 +1,6 @@
 // Spec 0043 (row 9, AC-4, cross checks 4 & 5): box size on the order form.
 // Every delivery carries a required box size (Small, Medium, Large) picked by the restaurant.
-// No default is chosen at open; descriptions appear under the pills and are linked by aria-describedby.
+// No default is chosen at open; each card says what fits in it (spec 0095).
 // boxSize is sent on the delivery creation payload only, never on the quote request.
 // Changing box size after pricing drops the price back to "Get price".
 import React from 'react'
@@ -9,8 +9,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import {
   CreateDeliveryForm,
   BOX_SIZE_REQUIRED,
-  BOX_SIZE_DESCRIPTIONS,
 } from './CreateDeliveryForm'
+import { BOX_SIZES } from './BoxSizeCards'
 import {
   usePartnerProfileQuery,
   useCreateManualRequestQuoteMutation,
@@ -135,14 +135,14 @@ describe('CreateDeliveryForm box size (spec 0043, row 9, AC-4)', () => {
     fireEvent.change(screen.getByLabelText(/Order total/i), { target: { value: '15' } })
   }
 
-  it('the pills read "Box size" with Small, Medium, Large and none is chosen when the form opens (a preset would make the test fail)', () => {
+  it('the cards read "Box size" with Small, Medium, Large and none is chosen when the form opens (a preset would make the test fail)', () => {
     render(<CreateDeliveryForm />)
 
     const group = screen.getByRole('radiogroup', { name: 'Box size' })
     expect(group).toBeInTheDocument()
 
     const pills = within(group).getAllByRole('radio')
-    expect(pills.map((pill) => pill.textContent)).toEqual(['Small', 'Medium', 'Large'])
+    expect(pills).toEqual(['Small', 'Medium', 'Large'].map((name) => within(group).getByRole('radio', { name })))
 
     // No pill is chosen at the start: decision 9.7 (a preset Small would quietly send a big bag as small)
     const checkedPills = group.querySelectorAll('button[role="radio"][data-state="checked"]')
@@ -172,24 +172,19 @@ describe('CreateDeliveryForm box size (spec 0043, row 9, AC-4)', () => {
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'center' })
   })
 
-  it('the three description lines show under the pills, linked to the group by aria-describedby', () => {
+  it('each card is named by its size and described by what fits in it (spec 0095, AC-17)', () => {
     render(<CreateDeliveryForm />)
 
-    // Three fixed description lines defined by spec 0043 cross check 5
-    expect(screen.getByText('Small: one meal or a coffee')).toBeInTheDocument()
-    expect(screen.getByText('Medium: a full bag')).toBeInTheDocument()
-    expect(screen.getByText('Large: fills the box')).toBeInTheDocument()
-
     const group = screen.getByRole('radiogroup', { name: 'Box size' })
-    const describedBy = group.getAttribute('aria-describedby')
-    expect(describedBy).toBeTruthy()
-
-    // The element identified by aria-describedby contains the descriptions
-    const descElement = document.getElementById(describedBy!)
-    expect(descElement).toBeInTheDocument()
-    expect(descElement).toHaveTextContent('Small: one meal or a coffee')
-    expect(descElement).toHaveTextContent('Medium: a full bag')
-    expect(descElement).toHaveTextContent('Large: fills the box')
+    for (const [name, fits] of [
+      ['Small', 'One meal or a coffee'],
+      ['Medium', 'A full bag'],
+      ['Large', 'Fills the box'],
+    ]) {
+      const card = within(group).getByRole('radio', { name })
+      expect(card).toHaveAccessibleDescription(fits)
+      expect(card).toHaveTextContent(fits)
+    }
   })
 
   it('Send carries boxSize equal to the chosen size on the delivery request; the quote request never carries boxSize', async () => {
@@ -267,16 +262,11 @@ describe('CreateDeliveryForm box size (spec 0043, row 9, AC-4)', () => {
     expect(checkedPills).toHaveLength(0)
   })
 
-  it('BOX_SIZE_DESCRIPTIONS exports the fixed strings for all three sizes in order', () => {
-    expect(BOX_SIZE_DESCRIPTIONS).toEqual([
-      { size: ManualRequestPackageSize.SMALL, text: 'form.sizeSmallHint' },
-      { size: ManualRequestPackageSize.MEDIUM, text: 'form.sizeMediumHint' },
-      { size: ManualRequestPackageSize.LARGE, text: 'form.sizeLargeHint' },
-    ])
-    expect(BOX_SIZE_DESCRIPTIONS.map((d) => ({ size: d.size, text: t(d.text) }))).toEqual([
-      { size: ManualRequestPackageSize.SMALL, text: 'Small: one meal or a coffee' },
-      { size: ManualRequestPackageSize.MEDIUM, text: 'Medium: a full bag' },
-      { size: ManualRequestPackageSize.LARGE, text: 'Large: fills the box' },
+  it('BOX_SIZES holds the three sizes in order with their fixed words', () => {
+    expect(BOX_SIZES.map((d) => ({ size: d.size, name: t(d.labelKey), fits: t(d.hintKey) }))).toEqual([
+      { size: ManualRequestPackageSize.SMALL, name: 'Small', fits: 'One meal or a coffee' },
+      { size: ManualRequestPackageSize.MEDIUM, name: 'Medium', fits: 'A full bag' },
+      { size: ManualRequestPackageSize.LARGE, name: 'Large', fits: 'Fills the box' },
     ])
   })
 })

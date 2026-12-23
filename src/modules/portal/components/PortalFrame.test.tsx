@@ -137,7 +137,7 @@ describe('PortalFrame gate and frame layout', () => {
     expect(mockRouter.replace).not.toHaveBeenCalled()
   })
 
-  it('signed in renders sticky 56px header and centered column at most 768px (max-w-3xl)', () => {
+  it('signed in renders the header, the three pages and a centred column at most 768px (max-w-3xl)', () => {
     mockRouter.pathname = '/manual-request'
     ;(usePartnerSession as jest.Mock).mockReturnValue({
       isSignedIn: true,
@@ -152,27 +152,25 @@ describe('PortalFrame gate and frame layout', () => {
       </PortalFrame>
     )
 
-    // Sticky 56px header (h-14 is 56px)
+    // It stays in place only in a window at least 600 px high (spec 0095, AC-2).
     const header = screen.getByRole('banner')
-    expect(header).toHaveClass('sticky', 'top-0', 'h-14', 'border-b', 'bg-background')
+    expect(header).toHaveClass('[@media(min-height:600px)]:sticky', '[@media(min-height:600px)]:top-0', 'border-b')
+    expect(header).not.toHaveClass('sticky')
 
-    // Header max 768px container (max-w-3xl is 768px)
-    const headerContainer = header.querySelector('.max-w-3xl')
-    expect(headerContainer).toBeInTheDocument()
-
-    // Header icon and branding with phone-friendly sr-only classes
+    // The OPEN sign (decorative) and, until the restaurant's name is known, the app's: one link to the order form.
     const brandLink = screen.getByRole('link', { name: /OpenCourier/i })
     expect(brandLink).toHaveAttribute('href', '/manual-request')
-    const appIcon = brandLink.querySelector('img')
-    expect(appIcon).toHaveAttribute('src', '/icon-192.png')
+    const sign = brandLink.querySelector('img')
+    expect(sign).toHaveAttribute('src', '/opencourier-sign.png')
+    expect(sign).toHaveAttribute('alt', '')
 
     // Email is Sign Out's tooltip, not visible text in the header (row 238)
     expect(screen.queryByText('restaurant@volos.test')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Sign Out' })).toHaveAttribute('title', 'restaurant@volos.test')
+    expect(screen.getByRole('button', { name: 'Sign Out' })).toHaveAttribute('title', 'Sign Out · restaurant@volos.test')
 
-    // Nav links: New Delivery, My Orders, and Customers
+    // Nav links: New order, My Orders, and Customers
     const nav = screen.getByRole('navigation', { name: 'Main' })
-    const newDeliveryLink = screen.getByRole('link', { name: 'New Delivery' })
+    const newDeliveryLink = screen.getByRole('link', { name: 'New order' })
     const myOrdersLink = screen.getByRole('link', { name: 'My Orders' })
     const customersLink = screen.getByRole('link', { name: 'Customers' })
     expect(nav).toContainElement(newDeliveryLink)
@@ -180,9 +178,9 @@ describe('PortalFrame gate and frame layout', () => {
     expect(nav).toContainElement(customersLink)
     expect(customersLink).toHaveAttribute('href', '/manual-request/customers')
 
-    // Current page: /manual-request has aria-current="page" and shading
+    // Current page: /manual-request has aria-current="page", bold and underlined
     expect(newDeliveryLink).toHaveAttribute('aria-current', 'page')
-    expect(newDeliveryLink).toHaveClass('bg-secondary')
+    expect(newDeliveryLink).toHaveClass('text-foreground', 'font-semibold', 'underline')
     expect(myOrdersLink).not.toHaveAttribute('aria-current')
     expect(customersLink).not.toHaveAttribute('aria-current')
 
@@ -276,7 +274,7 @@ describe('PortalFrame gate and frame layout', () => {
     expect(window.localStorage.getItem('oc_chat_last_seen')).toBeNull()
   })
 
-  it('sets aria-current="page" and shading on My Orders when pathname is /manual-request/deliveries', () => {
+  it('sets aria-current="page" and underline on My Orders when pathname is /manual-request/deliveries', () => {
     mockRouter.pathname = '/manual-request/deliveries'
     ;(usePartnerSession as jest.Mock).mockReturnValue({
       isSignedIn: true,
@@ -291,15 +289,15 @@ describe('PortalFrame gate and frame layout', () => {
       </PortalFrame>
     )
 
-    const newDeliveryLink = screen.getByRole('link', { name: 'New Delivery' })
+    const newDeliveryLink = screen.getByRole('link', { name: 'New order' })
     const myOrdersLink = screen.getByRole('link', { name: 'My Orders' })
 
     expect(myOrdersLink).toHaveAttribute('aria-current', 'page')
-    expect(myOrdersLink).toHaveClass('bg-secondary')
+    expect(myOrdersLink).toHaveClass('text-foreground', 'font-semibold', 'underline')
     expect(newDeliveryLink).not.toHaveAttribute('aria-current')
   })
 
-  it('sets aria-current="page" and shading on Customers when pathname is /manual-request/customers', () => {
+  it('sets aria-current="page" and underline on Customers when pathname is /manual-request/customers', () => {
     mockRouter.pathname = '/manual-request/customers'
     ;(usePartnerSession as jest.Mock).mockReturnValue({
       isSignedIn: true,
@@ -314,12 +312,12 @@ describe('PortalFrame gate and frame layout', () => {
       </PortalFrame>
     )
 
-    const newDeliveryLink = screen.getByRole('link', { name: 'New Delivery' })
+    const newDeliveryLink = screen.getByRole('link', { name: 'New order' })
     const myOrdersLink = screen.getByRole('link', { name: 'My Orders' })
     const customersLink = screen.getByRole('link', { name: 'Customers' })
 
     expect(customersLink).toHaveAttribute('aria-current', 'page')
-    expect(customersLink).toHaveClass('bg-secondary')
+    expect(customersLink).toHaveClass('text-foreground', 'font-semibold', 'underline')
     expect(newDeliveryLink).not.toHaveAttribute('aria-current')
     expect(myOrdersLink).not.toHaveAttribute('aria-current')
   })
@@ -389,7 +387,7 @@ describe('PortalFrame gate and frame layout', () => {
     expect(wasChosenBeforeSignIn()).toBe(false)
   })
 
-  it('PortalHeader LanguageSwitch calls saveAccountLanguage when switched while signed in (decision 47.55)', async () => {
+  it('the language button of the header calls saveAccountLanguage when switched while signed in (decision 47.55)', async () => {
     ;(api.saveAccountLanguage as jest.Mock).mockResolvedValue(undefined)
 
     ;(usePartnerSession as jest.Mock).mockReturnValue({
@@ -409,7 +407,7 @@ describe('PortalFrame gate and frame layout', () => {
       </I18nextProvider>,
     )
 
-    // Language switch is present in header; clicking English saves choice to the user's account
+    // The language button is in the header; clicking English saves choice to the user's account
     const enBtn = screen.getByRole('button', { name: 'English' })
     fireEvent.click(enBtn)
 
@@ -559,7 +557,7 @@ describe('PortalFrame gate and frame layout', () => {
     )
 
     expect(await screen.findByTestId('protected-orders')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Sign Out' })).toHaveAttribute('title', 'restaurant@volos.test')
+    expect(screen.getByRole('button', { name: 'Sign Out' })).toHaveAttribute('title', 'Sign Out · restaurant@volos.test')
 
     // A 401 from another call triggers recheck(); settle its 429 refusal inside act.
     act(() => {
@@ -574,7 +572,7 @@ describe('PortalFrame gate and frame layout', () => {
 
     // Restaurant stays signed in: protected page remains visible and SignInScreen never appears.
     expect(screen.getByTestId('protected-orders')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Sign Out' })).toHaveAttribute('title', 'restaurant@volos.test')
+    expect(screen.getByRole('button', { name: 'Sign Out' })).toHaveAttribute('title', 'Sign Out · restaurant@volos.test')
     expect(screen.queryByRole('heading', { name: 'Restaurant Portal' })).not.toBeInTheDocument()
     expect(screen.queryByText(t(SESSION_ENDED_NOTICE))).not.toBeInTheDocument()
   })
@@ -606,7 +604,7 @@ describe('PortalFrame gate and frame layout', () => {
 
 // JSDOM does not run Tailwind CSS layout, so these tests pin the responsive flex/breakpoint
 // classes that keep every header control on screen at 360, 390, and 820 px (scope row 238).
-describe('PortalHeader responsive class contract (row 238)', () => {
+describe('PortalHeader responsive class contract (row 238, spec 0095)', () => {
   const renderSignedInHeader = (email: string | null = 'restaurant@volos.test', lang: 'en' | 'el' = 'en') => {
     ;(usePartnerSession as jest.Mock).mockReturnValue({
       isSignedIn: true,
@@ -645,7 +643,7 @@ describe('PortalHeader responsive class contract (row 238)', () => {
 
     expect(rightGroup).not.toBeNull()
     expect(rightGroup).toContainElement(chatBtn)
-    expect(rightGroup).toContainElement(screen.getByRole('button', { name: 'English' }))
+    expect(rightGroup).toContainElement(screen.getByRole('button', { name: 'Ελληνικά' }))
     expect(rightGroup).toContainElement(signOutBtn)
 
     // shrink-0 prevents flexbox from narrowing the action group below its buttons' width;
@@ -655,70 +653,34 @@ describe('PortalHeader responsive class contract (row 238)', () => {
     expect(signOutBtn).toHaveClass('shrink-0')
   })
 
-  it('nav row has min-w-0 and overflow-x-auto with no md:shrink-0 so links scroll inside the header when short of room', () => {
+  it('the pages may wrap onto two lines and the row never scrolls (spec 0095, AC-2)', () => {
     renderSignedInHeader()
 
     const nav = screen.getByRole('navigation', { name: 'Main' })
-
-    expect(nav).toHaveClass('min-w-0', 'overflow-x-auto')
-    expect(nav).not.toHaveClass('md:shrink-0')
-    expect(nav).not.toHaveClass('shrink-0')
-
-    // Each link stays on one line so overflow scrolls horizontally rather than wrapping.
+    expect(nav).not.toHaveClass('overflow-x-auto')
+    // A row of their own below 1024 px, in the header's one row from there.
+    expect(nav).toHaveClass('order-last', 'basis-full', 'lg:order-none', 'lg:basis-auto')
     for (const link of within(nav).getAllByRole('link')) {
-      expect(link).toHaveClass('shrink-0', 'whitespace-nowrap')
+      expect(link).not.toHaveClass('whitespace-nowrap')
+      expect(link).not.toHaveClass('shrink-0')
+      // Share the width, 14 px there and 16 px from 1024 px.
+      expect(link).toHaveClass('flex-auto', 'text-sm', 'lg:text-base')
     }
   })
 
-  it('header inner container keeps max-w-3xl below lg and widens to lg:max-w-5xl where labelled buttons return', () => {
-    renderSignedInHeader()
-
-    const header = screen.getByRole('banner')
-    const headerContainer = header.firstElementChild
-
-    expect(headerContainer).toHaveClass('max-w-3xl', 'lg:max-w-5xl')
-  })
-
-  it('Sign Out label is sr-only below lg (uses lg: breakpoint, not sm:) while keeping its accessible name in English and Greek', () => {
-    const { unmount } = renderSignedInHeader('restaurant@volos.test', 'en')
-
-    const enSignOutBtn = screen.getByRole('button', { name: 'Sign Out' })
-    const enLabel = within(enSignOutBtn).getByText('Sign Out')
-    const enIcon = enSignOutBtn.querySelector('svg')
-
-    expect(enLabel).toHaveClass('sr-only', 'lg:not-sr-only')
-    expect(enLabel.className).toContain('lg:')
-    expect(enLabel).not.toHaveClass('sm:not-sr-only')
-    expect(enLabel).not.toHaveClass('md:not-sr-only')
-    expect(enIcon).toHaveClass('lg:mr-2', 'lg:size-4')
-    expect(enIcon).not.toHaveClass('sm:mr-2')
-    expect(enIcon).not.toHaveClass('sm:size-4')
-
-    unmount()
-
-    // Same contract in Greek, where labels are longer and previously overflowed at tablet widths.
-    renderSignedInHeader('restaurant@volos.test', 'el')
-
-    const elSignOutBtn = screen.getByRole('button', { name: 'Αποσύνδεση' })
-    const elLabel = within(elSignOutBtn).getByText('Αποσύνδεση')
-    expect(elLabel).toHaveClass('sr-only', 'lg:not-sr-only')
-    expect(elLabel.className).toContain('lg:')
-    expect(elLabel).not.toHaveClass('sm:not-sr-only')
-  })
-
-  it('puts the signed in email on Sign Out title instead of visible text, and omits title when email is null', () => {
+  it('puts the signed in email on Sign Out title instead of visible text, and names only Sign Out when email is null', () => {
     const { unmount } = renderSignedInHeader('kitchen@volos.test')
 
     const signOutBtn = screen.getByRole('button', { name: 'Sign Out' })
-    expect(signOutBtn).toHaveAttribute('title', 'kitchen@volos.test')
+    expect(signOutBtn).toHaveAttribute('title', 'Sign Out · kitchen@volos.test')
     expect(screen.queryByText('kitchen@volos.test')).not.toBeInTheDocument()
 
     unmount()
 
-    // Edge case: session without an email string leaves title unset rather than showing "null".
+    // Edge case: a session without an email leaves the button's name alone, never "null".
     renderSignedInHeader(null)
     const signOutNoEmail = screen.getByRole('button', { name: 'Sign Out' })
-    expect(signOutNoEmail).not.toHaveAttribute('title')
+    expect(signOutNoEmail).toHaveAttribute('title', 'Sign Out')
   })
 })
 
@@ -726,14 +688,16 @@ describe('PageHeader component', () => {
   it('renders design system 30px title, description, and optional actions', () => {
     render(
       <PageHeader
-        title="New Delivery"
+        title="New order"
         description="Ask the co-op for a rider to take an order to your customer."
         actions={<a href="/manual-request/deliveries">All deliveries</a>}
       />
     )
 
-    const h1 = screen.getByRole('heading', { level: 1, name: 'New Delivery' })
+    const h1 = screen.getByRole('heading', { level: 1, name: 'New order' })
     expect(h1).toHaveClass('text-3xl', 'font-bold')
+    // It takes the focus from code, when the button that held it is gone (spec 0095, AC-10).
+    expect(h1).toHaveAttribute('tabindex', '-1')
     expect(
       screen.getByText('Ask the co-op for a rider to take an order to your customer.')
     ).toHaveClass('text-muted-foreground')

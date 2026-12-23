@@ -1,6 +1,6 @@
 import React from 'react'
 import '@testing-library/jest-dom'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen , within } from '@testing-library/react'
 import { FormProvider, useForm } from 'react-hook-form'
 import { CreateDeliveryForm } from './CreateDeliveryForm'
 import { AddressSection } from './AddressSection'
@@ -120,12 +120,12 @@ describe('Order form controls: 48px touch size, 16px text at md+, and input vs b
     const singleLineInputs = [
       screen.getByLabelText(/^Customer name/i),
       screen.getByLabelText(/^Phone/i),
-      screen.getByLabelText(/^Address/i),
+      screen.getByRole('textbox', { name: /^Address/i }),
       screen.getByLabelText(/^Street and number/i),
       screen.getByLabelText(/^Town/i),
       screen.getByLabelText(/^Floor/i),
       screen.getByLabelText(/^Name on the doorbell/i),
-      screen.getByRole('textbox', { name: 'Item 1 name' }),
+      screen.getByRole('textbox', { name: 'Item 1' }),
       screen.getByLabelText(/^Order total/i),
     ]
 
@@ -172,7 +172,13 @@ describe('Order form controls: 48px touch size, 16px text at md+, and input vs b
     fireEvent.click(screen.getByRole('button', { name: 'Add items (optional)' }))
 
     // ChoicePills (Ready in, Boxes, Box size): every radio pill is 48px and uses border-input.
-    const radios = screen.getAllByRole('radio')
+    const sizeGroup = screen.getByRole('radiogroup', { name: 'Box size' })
+    // Box size is three cards since spec 0095, taller than 48 px, with the same input edge.
+    for (const card of within(sizeGroup).getAllByRole('radio')) {
+      expect(card).toHaveClass('border-input', 'p-3')
+      expect(card).not.toHaveClass('border-border-strong')
+    }
+    const radios = screen.getAllByRole('radio').filter((radio) => !sizeGroup.contains(radio))
     expect(radios.length).toBeGreaterThan(5)
     for (const pill of radios) {
       expect(pill).toHaveClass('h-12', 'min-w-[3rem]', 'border-input')
@@ -200,8 +206,12 @@ describe('Order form controls: 48px touch size, 16px text at md+, and input vs b
     // Outline buttons on the order form: 48px and border-border-strong, never border-input.
     expectOutlineButton48(screen.getByRole('button', { name: 'Search' }))
     expectOutlineButton48(screen.getByRole('button', { name: 'Show on map' }))
-    expectOutlineButton48(screen.getByRole('button', { name: 'One less' }))
-    expectOutlineButton48(screen.getByRole('button', { name: 'One more' }))
+    // The steppers are square icon buttons since spec 0095: size-12 is 48 by 48 px.
+    for (const name of ['One less', 'One more']) {
+      const stepper = screen.getByRole('button', { name })
+      expect(stepper).toHaveClass('size-12', 'border-border-strong')
+      expect(stepper).not.toHaveClass('border-input')
+    }
     expectOutlineButton48(screen.getByRole('button', { name: 'Add another item' }))
 
     // Primary Get price button in the bar is 48px (size="xl").

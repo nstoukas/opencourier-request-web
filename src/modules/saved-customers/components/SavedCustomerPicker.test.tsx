@@ -142,7 +142,7 @@ describe('SavedCustomerPicker', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('renders up to 8 rows formatted as "name · phone · street, town" (spec 0071, AC-8) and clicking picks customer', () => {
+  it('renders up to 8 rows as the name over "phone · street, town" (spec 0071, AC-8) and clicking picks customer', () => {
     const customersWithLongFormatted: SavedCustomer[] = [
       {
         ...sampleCustomers[0],
@@ -162,14 +162,12 @@ describe('SavedCustomerPicker', () => {
 
     // First customer row shows "addressLine1, city", never the long formattedAddress first
     expect(screen.getByText('Maria Papadopoulou')).toBeInTheDocument()
-    expect(screen.getByText('· +306912345678')).toBeInTheDocument()
-    expect(screen.getByText('· Κουμουνδούρου 20, Βόλος')).toBeInTheDocument()
+    expect(screen.getByText('+306912345678 · Κουμουνδούρου 20, Βόλος')).toBeInTheDocument()
     expect(screen.queryByText(/Περιφέρεια Θεσσαλίας/)).not.toBeInTheDocument()
 
     // Second customer row shows "addressLine1, city" even with formattedAddress null
     expect(screen.getByText('Kostas Kostopoulos')).toBeInTheDocument()
-    expect(screen.getByText('· +306987654321')).toBeInTheDocument()
-    expect(screen.getByText('· Dimitriadis 12, Volos')).toBeInTheDocument()
+    expect(screen.getByText('+306987654321 · Dimitriadis 12, Volos')).toBeInTheDocument()
 
     // Click on Maria's item
     const firstItem = screen.getByText('Maria Papadopoulou').closest('[role="option"]')!

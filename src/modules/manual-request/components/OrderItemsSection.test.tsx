@@ -53,8 +53,8 @@ describe('OrderItemsSection (spec 0028 AC-2)', () => {
       openSection()
 
       expect(screen.queryByRole('button', { name: 'Add items (optional)' })).not.toBeInTheDocument()
-      expect(screen.getAllByRole('textbox', { name: /Item \d+ name/ })).toHaveLength(1)
-      expect(screen.getByRole('textbox', { name: 'Item 1 name' })).toHaveValue('')
+      expect(screen.getAllByRole('textbox', { name: /^Item \d+$/ })).toHaveLength(1)
+      expect(screen.getByRole('textbox', { name: 'Item 1' })).toHaveValue('')
       expect(lines()).toEqual([{ name: '', quantity: 1, kind: null }])
       expect(screen.getByRole('button', { name: 'Drink' })).toHaveAttribute('aria-pressed', 'false')
       expect(screen.getByRole('button', { name: 'Side' })).toHaveAttribute('aria-pressed', 'false')
@@ -63,7 +63,7 @@ describe('OrderItemsSection (spec 0028 AC-2)', () => {
     it('starts open when the form already has lines', () => {
       render(<Harness items={[{ name: 'Cola', quantity: 2, kind: 'DRINK' }]} />)
 
-      expect(screen.getByRole('textbox', { name: 'Item 1 name' })).toHaveValue('Cola')
+      expect(screen.getByRole('textbox', { name: 'Item 1' })).toHaveValue('Cola')
       expect(screen.queryByRole('button', { name: 'Add items (optional)' })).not.toBeInTheDocument()
     })
   })
@@ -156,7 +156,7 @@ describe('OrderItemsSection (spec 0028 AC-2)', () => {
       render(<Harness />)
       openSection()
 
-      fireEvent.change(screen.getByRole('textbox', { name: 'Item 1 name' }), { target: { value: 'Fries' } })
+      fireEvent.change(screen.getByRole('textbox', { name: 'Item 1' }), { target: { value: 'Fries' } })
 
       expect(screen.getByRole('group', { name: 'Kind of Fries' })).toBeInTheDocument()
     })
@@ -225,7 +225,7 @@ describe('OrderItemsSection (spec 0028 AC-2)', () => {
       }
 
       expect(lines()).toHaveLength(20)
-      expect(screen.getAllByRole('textbox', { name: /Item \d+ name/ })).toHaveLength(20)
+      expect(screen.getAllByRole('textbox', { name: /^Item \d+$/ })).toHaveLength(20)
       expect(screen.queryByRole('button', { name: 'Add another item' })).not.toBeInTheDocument()
     })
 
@@ -253,7 +253,7 @@ describe('OrderItemsSection (spec 0028 AC-2)', () => {
         { name: 'Souvlaki', quantity: 2, kind: null },
         { name: 'Fries', quantity: 1, kind: 'SIDE' },
       ])
-      expect(screen.getByRole('textbox', { name: 'Item 2 name' })).toHaveValue('Fries')
+      expect(screen.getByRole('textbox', { name: 'Item 2' })).toHaveValue('Fries')
       expect(screen.getByRole('button', { name: 'Add another item' })).toBeInTheDocument()
     })
 
@@ -273,7 +273,7 @@ describe('OrderItemsSection (spec 0028 AC-2)', () => {
       render(<Harness />)
       openSection()
 
-      fireEvent.change(screen.getByRole('textbox', { name: 'Item 1 name' }), { target: { value: 'Cola' } })
+      fireEvent.change(screen.getByRole('textbox', { name: 'Item 1' }), { target: { value: 'Cola' } })
 
       expect(lines()[0].name).toBe('Cola')
     })

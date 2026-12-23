@@ -366,7 +366,7 @@ describe('geocode utils', () => {
       })
       expect(NUMBER_NOT_ON_MAP).toBe('pin.numberNotOnMap')
       expect(t(NUMBER_NOT_ON_MAP)).toBe("The number isn't on the map. Check the pin.")
-      expect(tEl(NUMBER_NOT_ON_MAP)).toBe('Ο αριθμός δεν υπάρχει στον χάρτη. Ελέγξτε την καρφίτσα.')
+      expect(tEl(NUMBER_NOT_ON_MAP)).toBe('Ο αριθμός δεν υπάρχει στον χάρτη. Ελέγξτε την πινέζα.')
     })
 
     it('when found without a house number and the typed street has no house number (including "25 Μαρτίου"): returns displayName and message null', async () => {
@@ -540,12 +540,13 @@ describe('geocode utils', () => {
 
     it('i18n has the exact EN and EL unavailable wording and retires address.searchTimedOut and address.searchFailed', () => {
       const expectedEn = "Search isn't answering. Type the address and place the pin."
-      const expectedEl = 'Η αναζήτηση δεν απαντά. Γράψτε τη διεύθυνση και βάλτε την καρφίτσα.'
+      const expectedEl = 'Η αναζήτηση δεν απαντά. Γράψτε τη διεύθυνση και βάλτε την πινέζα.'
 
       expect(t(ADDRESS_SEARCH_UNAVAILABLE)).toBe(expectedEn)
       expect(tEl(ADDRESS_SEARCH_UNAVAILABLE)).toBe(expectedEl)
       expect(serverEn.server.error.ADDRESS_SEARCH_UNAVAILABLE).toBe(expectedEn)
-      expect(serverEl.server.error.ADDRESS_SEARCH_UNAVAILABLE).toBe(expectedEl)
+      // The server's sentence is a copy of the backend's, which still says καρφίτσα (spec 0095, AC-14).
+      expect(serverEl.server.error.ADDRESS_SEARCH_UNAVAILABLE).toBe(expectedEl.replace('πινέζα', 'καρφίτσα'))
 
       expect('searchTimedOut' in en.address).toBe(false)
       expect('searchFailed' in en.address).toBe(false)

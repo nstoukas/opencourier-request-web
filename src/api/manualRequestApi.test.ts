@@ -15,7 +15,6 @@ import {
   clearPartnerBusy,
   pausePartner,
   resumePartner,
-  usePartnerAvailabilityQuery,
   fetchDispatchState,
   useDispatchStateQuery,
   useConfirmManualRequestDeliveryMutation,
@@ -558,29 +557,6 @@ describe('manualRequestApi helper functions', () => {
 
       await expect(pausePartner(15)).rejects.toThrow('The co-op has disabled this restaurant: Inactive')
     })
-
-    it('usePartnerAvailabilityQuery polls partner profile and returns availability and refetch', async () => {
-      const mockProfile = {
-        name: 'Nosh',
-        phoneNumber: null,
-        pickupAddress: null,
-        availability: answeredAvailability,
-      }
-      global.fetch = jest.fn().mockResolvedValue({
-        ok: true,
-        status: 200,
-        text: jest.fn().mockResolvedValue(JSON.stringify({ result: mockProfile })),
-      } as any)
-
-      const { result } = renderHook(() => usePartnerAvailabilityQuery())
-
-      await act(async () => {
-        await Promise.resolve()
-      })
-
-      expect(result.current.availability).toEqual(answeredAvailability)
-      expect(typeof result.current.refetch).toBe('function')
-    })
   })
 
   describe('fetchWaitRecord and useWaitRecordQuery (spec 0030, AC-8)', () => {
@@ -648,7 +624,6 @@ describe('manualRequestApi helper functions', () => {
   })
 
   describe('useConfirmManualRequestDeliveryMutation', () => {
-
     it('sends dropoffSellerNotes, dropoffNotes and orderTotalValue to the wire via partner proxy', async () => {
       global.fetch = jest.fn().mockResolvedValue({
         ok: true,
@@ -772,7 +747,6 @@ describe('manualRequestApi helper functions', () => {
   })
 
   describe('useCreateManualRequestQuoteMutation (spec 0016, AC-2 & API table)', () => {
-
     it('quote mapping never sends dropoffFloor or dropoffDoorbell on the wire', async () => {
       global.fetch = jest.fn().mockResolvedValue({
         ok: true,
@@ -881,7 +855,6 @@ describe('manualRequestApi helper functions', () => {
   })
 
   describe('useCancelManualRequestDeliveryMutation (spec 0015, AC-5)', () => {
-
     it('sends POST to /deliveries/:id/cancel with body {"cancelledBy":"CUSTOMER"} for CUSTOMER', async () => {
       global.fetch = jest.fn().mockResolvedValue({
         ok: true,
