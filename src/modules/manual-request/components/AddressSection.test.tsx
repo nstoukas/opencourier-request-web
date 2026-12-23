@@ -91,6 +91,21 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
     global.fetch = originalFetch
   })
 
+  // Spec 0095 (AC-13): on the order form the part's heading already says "Address", so the label is not drawn.
+  describe('the search box’s label', () => {
+    it('on the order form still names the box, and is for screen readers only', () => {
+      render(<AddressSectionWrapper label="Address" />)
+      const box = screen.getByRole('textbox', { name: 'Address' })
+      expect(screen.getByText('Address', { selector: 'label' })).toHaveClass('sr-only')
+      expect(screen.getByText('Address', { selector: 'label' })).toHaveAttribute('for', box.id)
+    })
+
+    it('in the customer dialog (compact) is on show', () => {
+      render(<AddressSectionWrapper label="Address" compact={true} />)
+      expect(screen.getByText('Address', { selector: 'label' })).not.toHaveClass('sr-only')
+    })
+  })
+
   describe('orderForm mode (compact=false)', () => {
     it('does not render the clear button when the search input is empty', () => {
       render(<AddressSectionWrapper />)

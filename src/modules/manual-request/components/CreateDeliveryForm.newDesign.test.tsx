@@ -189,6 +189,8 @@ describe('box size cards (AC-17)', () => {
     })
 
     expect(card('Box size', 'Medium')).toHaveFocus()
+    expect(card('Box size', 'Medium')).toBeChecked()
+    expect(card('Box size', 'Small')).not.toBeChecked()
   })
 })
 
@@ -296,6 +298,37 @@ describe('the count of refused fields (AC-22, AC-24)', () => {
     observer.disconnect()
     expect(seen()).toBe('Check 6 fields')
     expect(heard).toEqual(['Check 6 fields'])
+  })
+
+  it('can be read where it stands, and is said again when Get price is refused again', async () => {
+    render(<CreateDeliveryForm />)
+
+    await getPrice()
+    await waitFor(() => expect(spoken()).toBe('Check 6 fields'))
+    expect(screen.getByTestId('price-bar-count').closest('[aria-hidden]')).toBeNull()
+    // The words go once they are said; the line on show stays.
+    await waitFor(() => expect(spoken()).toBe(''), { timeout: 3_000 })
+    expect(seen()).toBe('Check 6 fields')
+
+    await getPrice()
+    await waitFor(() => expect(spoken()).toBe('Check 6 fields'))
+  })
+
+  it('is shown beside a price when Send refuses an item with no name, and the price stays', async () => {
+    render(<CreateDeliveryForm />)
+    await fillForPickedCustomer()
+    await click(card('Box size', 'Small'))
+    await getPrice()
+    await screen.findByRole('button', { name: 'Send order' })
+    expect(seen()).toBeNull()
+
+    await click(screen.getByRole('button', { name: 'Add items (optional)' }))
+    await click(screen.getByRole('button', { name: 'Send order' }))
+
+    await waitFor(() => expect(seen()).toBe('Check 1 field'))
+    expect(screen.getByRole('button', { name: 'Send order' })).toBeInTheDocument()
+    expect(screen.getByText(/Valid until/)).toBeInTheDocument()
+    expect(confirmDelivery).not.toHaveBeenCalled()
   })
 
   it('counts each box’s size and each item’s name', async () => {

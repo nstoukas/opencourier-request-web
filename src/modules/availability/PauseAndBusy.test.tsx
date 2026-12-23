@@ -5,6 +5,7 @@ import '@testing-library/jest-dom'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { PauseAndBusy } from './PauseAndBusy'
+import { ChoiceDialog } from './ChoiceDialog'
 import { RestaurantStrips } from '../portal/components/RestaurantStrips'
 import { PortalProfileProvider } from '../portal/portalProfile'
 import { createI18n } from '../../i18n/createI18n'
@@ -259,6 +260,72 @@ describe('the dialogs (AC-10)', () => {
     await poll()
     await settle()
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument()
+    expect(dialog()).not.toBeInTheDocument()
+  })
+})
+
+// The dialog on its own, kept open as it is while it fades away: jsdom has no animation, so in the page it goes at once.
+describe('a second press after a yes (AC-10)', () => {
+  const dialogWith = (onAct: jest.Mock, open = true) => (
+    <I18nextProvider i18n={createI18n('en')}>
+      <ChoiceDialog
+        open={open}
+        title="Pause orders"
+        line="Orders already sent go on."
+        pillsLabel="For how long"
+        options={[{ value: '15', label: '15 min' }]}
+        action="Pause"
+        onAct={onAct}
+        onClose={() => {}}
+        onClosed={() => {}}
+      />
+    </I18nextProvider>
+  )
+  // While it stays off after a yes, the spinner's name is part of the button's.
+  const action = () => screen.getByRole('button', { name: /Pause$/ })
+  const pressAction = async () => {
+    await act(async () => {
+      fireEvent.click(action())
+    })
+    await settle()
+  }
+
+  it('sends nothing more while the dialog is still in the page', async () => {
+    const onAct = jest.fn().mockResolvedValue(null)
+    render(dialogWith(onAct))
+
+    await pressAction()
+    await pressAction()
+
+    expect(onAct).toHaveBeenCalledTimes(1)
+    expect(action()).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toBeDisabled()
+  })
+
+  it('can be pressed again after a failure', async () => {
+    const onAct = jest.fn().mockResolvedValue({ text: 'No.' })
+    render(dialogWith(onAct))
+
+    await pressAction()
+    expect(action()).toBeEnabled()
+    await pressAction()
+
+    expect(onAct).toHaveBeenCalledTimes(2)
+  })
+
+  it('a dialog closed after a yes works when it is opened again', async () => {
+    await show()
+    await press('Pause')
+    await press('Pause')
+    expect(dialog()).not.toBeInTheDocument()
+
+    await press('Resume')
+    await press('Pause')
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' })).toBeEnabled()
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Pause' })).toBeEnabled()
+    await press('Pause')
+
+    expect(server.count('POST /partner/availability/pause')).toBe(2)
     expect(dialog()).not.toBeInTheDocument()
   })
 })

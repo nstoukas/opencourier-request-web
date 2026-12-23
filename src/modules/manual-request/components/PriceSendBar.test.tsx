@@ -1,6 +1,6 @@
 import React from 'react'
 import '@testing-library/jest-dom'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { act, render, screen, fireEvent } from '@testing-library/react'
 import { PriceSendBar, BarPhase } from './PriceSendBar'
 import { ManualRequestQuoteDto } from '../types'
 
@@ -228,5 +228,99 @@ describe('PriceSendBar (spec 0006, AC-12, AC-13)', () => {
       expect(screen.getByText('This price has expired')).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /new price/i })).toBeEnabled()
     })
+  })
+
+  // Spec 0095 (AC-24): the count for the eye, and what a screen reader is told of it.
+  describe('the count of refused fields', () => {
+    beforeEach(() => jest.useFakeTimers())
+    afterEach(() => jest.useRealTimers())
+
+    const seen = () => screen.queryByTestId('price-bar-count')
+    // The spinner of a button at work is a status too, so the line is found by what it is.
+    const spoken = () => document.querySelector('p[role="status"].sr-only')!.textContent
+    const wait = (ms: number) => act(() => void jest.advanceTimersByTime(ms))
+    const bar = (refusedCount: number, tries = 1) => (
+      <PriceSendBar {...defaultProps} refusedCount={refusedCount} tries={tries} />
+    )
+
+    it('can be read by a screen reader where it stands, and follows each field', () => {
+      const { rerender } = render(bar(3))
+      expect(seen()).toHaveTextContent('Check 3 fields')
+      expect(seen()!.closest('[aria-hidden]')).toBeNull()
+
+      rerender(bar(2))
+      expect(seen()).toHaveTextContent('Check 2 fields')
+      rerender(bar(1))
+      expect(seen()).toHaveTextContent('Check 1 field')
+      rerender(bar(0))
+      expect(seen()).toBeNull()
+    })
+
+    it('is said once after a moment, then the line is empty again, also at a step down', () => {
+      const { rerender } = render(bar(3))
+      expect(screen.getByRole('status')).toHaveClass('sr-only')
+      wait(250)
+      expect(spoken()).toBe('')
+      wait(100) // 350 ms
+      expect(spoken()).toBe('Check 3 fields')
+      wait(1_800)
+      expect(spoken()).toBe('Check 3 fields')
+      wait(300)
+      expect(spoken()).toBe('')
+
+      rerender(bar(2))
+      wait(5_000)
+      expect(spoken()).toBe('')
+      expect(seen()).toHaveTextContent('Check 2 fields')
+    })
+
+    it('is said again at the next refused press', () => {
+      const { rerender } = render(bar(3, 1))
+      wait(350)
+      wait(2_100)
+      expect(spoken()).toBe('')
+
+      rerender(bar(3, 2))
+      wait(350)
+      expect(spoken()).toBe('Check 3 fields')
+    })
+
+    it('says the settled number only, when it steps down before being said', () => {
+      const { rerender } = render(bar(7))
+      wait(200)
+      rerender(bar(6))
+      wait(250)
+      expect(spoken()).toBe('')
+      wait(100)
+      expect(spoken()).toBe('Check 6 fields')
+      wait(2_100)
+      expect(spoken()).toBe('')
+      wait(5_000)
+      expect(spoken()).toBe('')
+    })
+
+    it.each(['priced', 'expired'] as const)('shows beside a price that is %s', (phase) => {
+      render(<PriceSendBar {...defaultProps} phase={phase} quote={sampleQuote} refusedCount={1} tries={1} />)
+      expect(seen()).toHaveTextContent('Check 1 field')
+      expect(screen.getByText(/3[.,]50/)).toBeInTheDocument()
+      wait(350)
+      expect(spoken()).toBe('Check 1 field')
+    })
+
+    it.each(['pricing', 'sending'] as const)('is neither shown nor said while %s', (phase) => {
+      render(<PriceSendBar {...defaultProps} phase={phase} quote={sampleQuote} refusedCount={2} tries={1} />)
+      expect(seen()).toBeNull()
+      wait(1_000)
+      expect(spoken()).toBe('')
+    })
+  })
+
+  // A region that was not in the page is not always listened to, so the price's one stays while empty.
+  it('keeps the price’s live region in the page while it is empty', () => {
+    const { container } = render(<PriceSendBar {...defaultProps} />)
+    const region = container.querySelector('[aria-live="polite"]')
+    expect(region).toBeInTheDocument()
+    expect(region).toBeEmptyDOMElement()
+    expect(region).not.toHaveClass('empty:hidden')
   })
 })

@@ -15,6 +15,7 @@ import {
   STOP,
   deferred,
   fakePartnerBackend,
+  ok,
   refused,
 } from '../../../test-utils/fakePartnerBackend'
 
@@ -38,6 +39,7 @@ async function show(language: Language = 'en') {
         <RestaurantStrips />
         <main id="main" tabIndex={-1}>
           <h1 tabIndex={-1}>Page</h1>
+          <input aria-label="Another field" />
         </main>
       </PortalProfileProvider>
     </I18nextProvider>,
@@ -149,11 +151,59 @@ describe('a strip’s own button (AC-6)', () => {
     server.set({ ...OPEN, busyExtraMinutes: 20 })
     await show()
 
+    screen.getByRole('button', { name: 'End busy mode' }).focus()
     await press('End busy mode')
 
     expect(server.count('DELETE /partner/availability/busy')).toBe(1)
     expect(strips()).toEqual([])
     expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+  })
+
+  it.each([
+    ['Resume', 'DELETE /partner/availability/pause', PAUSED],
+    ['End busy mode', 'DELETE /partner/availability/busy', { ...OPEN, busyExtraMinutes: 5 }],
+  ])('%s leaves the focus in the field the user moved to while it was sending', async (name, key, state) => {
+    server.set(state)
+    const answer = deferred<Response>()
+    server.answers[key] = () => answer.promise
+    await show()
+
+    screen.getByRole('button', { name }).focus()
+    await press(name)
+    const field = screen.getByRole('textbox', { name: 'Another field' })
+    act(() => field.focus())
+    server.set(OPEN)
+    await act(async () => answer.resolve(ok(OPEN)))
+
+    expect(strips()).toEqual([])
+    expect(field).toHaveFocus()
+  })
+
+  it('forgets a failed Resume with its pause: the next pause comes without the old alert', async () => {
+    jest.useFakeTimers()
+    try {
+      server.set(PAUSED)
+      server.answers['DELETE /partner/availability/pause'] = () => refused(409, 'The co-op says not now.')
+      await show()
+      await press('Resume')
+      expect(screen.getByRole('alert')).toHaveTextContent('The co-op says not now.')
+
+      const poll = async () => {
+        await act(async () => {
+          await jest.advanceTimersByTimeAsync(30_000)
+        })
+      }
+      server.set(OPEN)
+      await poll()
+      expect(strips()).toEqual([])
+
+      server.set(PAUSED)
+      await poll()
+      expect(strips()).toEqual(['strip-paused'])
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    } finally {
+      jest.useRealTimers()
+    }
   })
 
   it('is off while its request runs, so a second press sends nothing', async () => {

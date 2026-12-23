@@ -3,6 +3,7 @@ import React from 'react'
 import '@testing-library/jest-dom'
 import { act, renderHook } from '@testing-library/react'
 import { PortalProfileProvider, usePortalProfile } from './portalProfile'
+import { noteServerDate, resetServerClock } from '../../utils/serverClock'
 import { OPEN, PAUSED, deferred, fakePartnerBackend, makeProfile, ok, refused } from '../../test-utils/fakePartnerBackend'
 
 let server: ReturnType<typeof fakePartnerBackend>
@@ -16,6 +17,7 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  resetServerClock()
   jest.useRealTimers()
 })
 
@@ -107,5 +109,61 @@ describe('the frame’s one read of the profile (AC-7)', () => {
     await advance(1_200)
     expect(server.count('GET /partner/profile')).toBe(2)
     expect(result.current.availability).toEqual(OPEN)
+  })
+})
+
+// The browser's clock reads 10:01:00 when the server's reads 10:00:00. The header counts whole seconds, so the guess of
+// the server's time is half a second past it: the pause below, to the server's 10:00:10, has 9.5 seconds left.
+describe('the read at a pause’s end, on the server’s clock (AC-7)', () => {
+  const END = '2026-12-23T10:00:10.000Z'
+  const reads = () => server.count('GET /partner/profile')
+
+  async function readPausedWithAFastClock() {
+    jest.setSystemTime(new Date('2026-12-23T10:01:00.000Z'))
+    noteServerDate(new Date('2026-12-23T10:00:00.000Z').toUTCString(), Date.now(), Date.now())
+    server.set({ ...PAUSED, pausedUntil: END })
+    const hook = await read()
+    expect(reads()).toBe(1)
+    return hook
+  }
+
+  it('comes a second after the server’s end and not before', async () => {
+    const { result } = await readPausedWithAFastClock()
+    server.set(OPEN)
+
+    await advance(10_300)
+    expect(reads()).toBe(1)
+    await advance(400)
+    expect(reads()).toBe(2)
+    expect(result.current.availability).toEqual(OPEN)
+  })
+
+  it('is made once more about 6 seconds after the end when the answer still says paused until then', async () => {
+    const { result } = await readPausedWithAFastClock()
+
+    await advance(10_700)
+    expect(reads()).toBe(2)
+    expect(result.current.availability?.pausedUntil).toBe(END)
+
+    server.set(OPEN)
+    await advance(4_600) // 15.3 s
+    expect(reads()).toBe(2)
+    await advance(400) // 15.7 s
+    expect(reads()).toBe(3)
+    expect(result.current.availability).toEqual(OPEN)
+
+    // Nothing more before the ordinary 30 second poll.
+    await advance(14_000)
+    expect(reads()).toBe(3)
+  })
+
+  it('is not made again when the first answer says the pause is over', async () => {
+    await readPausedWithAFastClock()
+    server.set(OPEN)
+
+    await advance(10_700)
+    expect(reads()).toBe(2)
+    await advance(19_000) // 29.7 s, past where the second read would be and before the poll
+    expect(reads()).toBe(2)
   })
 })

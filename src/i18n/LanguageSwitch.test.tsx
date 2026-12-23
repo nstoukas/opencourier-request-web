@@ -55,6 +55,18 @@ describe('LanguageSwitch component (spec 0054, AC-2, decisions 47.2, 47.4 & 47.5
     expect(enBtn).toHaveAttribute('aria-pressed', 'false')
   })
 
+  // Row 250: 44 by 44 px, the touch size the design asks for.
+  it('gives both buttons the 44 px touch size', () => {
+    render(
+      <I18nextProvider i18n={createI18n('el')}>
+        <LanguageSwitch />
+      </I18nextProvider>,
+    )
+    for (const name of ['Ελληνικά', 'English']) {
+      expect(screen.getByRole('button', { name })).toHaveClass('h-11', 'min-w-11')
+    }
+  })
+
   describe('when not signed in (signedIn=false, e.g. on sign in card)', () => {
     it('clicking English switches language, marks chosenBeforeSignIn, and does NOT call saveAccountLanguage', () => {
       const i18n = createI18n('el')
