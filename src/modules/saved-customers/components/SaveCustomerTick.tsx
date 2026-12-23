@@ -24,7 +24,7 @@ export function SaveCustomerTick({ checked, onCheckedChange }: SaveCustomerTickP
   // The whole row is the label, so a tap anywhere on it ticks the box (a 48 px target, spec 0006,
   // AC-3). The box's name is only the first line (aria-labelledby), the helper line its description.
   return (
-    <label htmlFor={id} className="flex min-h-12 cursor-pointer items-start gap-3 rounded-md border p-3">
+    <label htmlFor={id} className="flex min-h-12 cursor-pointer items-start gap-3 py-2">
       <Checkbox
         id={id}
         checked={checked}
@@ -32,7 +32,7 @@ export function SaveCustomerTick({ checked, onCheckedChange }: SaveCustomerTickP
         onCheckedChange={(value) => onCheckedChange(value === true)}
         aria-labelledby={labelId}
         aria-describedby={helperId}
-        className="mt-0.5 size-5"
+        className="size-6"
       />
       <span className="space-y-1">
         <span id={labelId} className="block text-base font-medium leading-snug">

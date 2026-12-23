@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { User } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import {
   Command,
@@ -87,10 +88,10 @@ export function SavedCustomerPicker({ linked, onPick, changeRef }: SavedCustomer
         {announcement}
       </p>
       {linked ? null : (
-        <div className="space-y-1.5">
+        <div className="space-y-2">
           {/* The visible label. The input's accessible name comes from Command's `label` below: cmdk ties
               its input to a hidden label of its own and overrides any id or aria-labelledby we pass. */}
-          <p aria-hidden="true" className="text-sm font-medium">
+          <p aria-hidden="true" className="text-base font-medium leading-snug">
             {t('picker.label')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
           </p>
           {/* shouldFilter={false}: the backend already searched, so cmdk must not filter the rows again. */}
@@ -134,18 +135,22 @@ export function SavedCustomerPicker({ linked, onPick, changeRef }: SavedCustomer
                         setQuery('')
                         onPick(customer)
                       }}
-                      className="flex min-h-12 flex-wrap gap-x-1.5 py-2 text-base"
+                      className="flex min-h-12 gap-3 py-2 text-base"
                     >
-                      <span className="font-medium">{customer.name}</span>
-                      <span className="text-muted-foreground">· {customer.phone}</span>
-                      <span className="min-w-0 truncate text-muted-foreground">· {customerStreet(customer)}</span>
+                      <User className="size-5 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 break-words">
+                        <span className="block font-medium">{customer.name}</span>
+                        <span className="block text-muted-foreground">
+                          {customer.phone} · {customerStreet(customer)}
+                        </span>
+                      </span>
                     </CommandItem>
                   ))}
                 </CommandGroup>
               </CommandList>
             ) : null}
           </Command>
-          <p role="status" className="flex min-h-5 items-center gap-2 text-sm text-muted-foreground">
+          <p role="status" className="flex items-center gap-2 text-base text-muted-foreground">
             {search.status === 'loading' && !dismissed ? <Spinner label={t('picker.searchingLabel')} /> : null}
             {searchMessage}
           </p>

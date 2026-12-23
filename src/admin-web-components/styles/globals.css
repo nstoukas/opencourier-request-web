@@ -10,6 +10,17 @@
   body {
     @apply bg-background text-foreground;
   }
+  /* Spec 0095 (AC-2): what the browser scrolls to (a focused field, a jump) stops below the sticky header: two rows of
+     it on a phone, one from 1024 px. */
+  html {
+    scroll-padding-top: 8rem;
+    scroll-padding-bottom: var(--price-bar-height, 0px);
+  }
+  @media (min-width: 1024px) {
+    html {
+      scroll-padding-top: 5rem;
+    }
+  }
 }
 
 style[data-next-hide-fouc] {

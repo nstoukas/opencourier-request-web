@@ -47,7 +47,7 @@ export const ChoicePills = React.forwardRef<ChoicePillsHandle, ChoicePillsProps>
 
   return (
     <div className="space-y-2">
-      <p id={labelId} className="text-sm font-medium leading-none">
+      <p id={labelId} className="text-base font-medium leading-snug">
         {label}
       </p>
       <RadioGroupPrimitive.Root

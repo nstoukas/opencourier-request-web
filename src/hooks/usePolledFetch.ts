@@ -85,5 +85,14 @@ export function usePolledFetch<T>(
 
   const refetch = useCallback(() => run('refetch'), [run])
 
-  return { data, isLoading, error, refetch }
+  // Spec 0095 (AC-7): the answer of a change (a pause, say) says the new state itself, so it is shown at once. A read that
+  // is still on its way began before the change, so its number is made old here and its answer is dropped.
+  const replace = useCallback((update: (current: T | undefined) => T | undefined) => {
+    latest.current += 1
+    inFlight.current = false
+    setIsLoading(false)
+    setData(update)
+  }, [])
+
+  return { data, isLoading, error, refetch, replace }
 }

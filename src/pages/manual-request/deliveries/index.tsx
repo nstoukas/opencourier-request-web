@@ -1,5 +1,5 @@
 import { ReadyControls } from '../../../modules/ready/ReadyControls'
-import { AvailabilityStrip } from '../../../modules/availability/AvailabilityStrip'
+import { PauseAndBusy } from '../../../modules/availability/PauseAndBusy'
 import { WaitRecordCard } from '../../../modules/availability/WaitRecordCard'
 import { useState } from 'react'
 import Head from 'next/head'
@@ -15,7 +15,6 @@ import {
   StatusBadge,
 } from '../../../admin-web-components'
 import {
-  usePartnerAvailabilityQuery,
   fetchPartnerDelivery,
   useListManualRequestDeliveriesQuery,
 } from '../../../api/manualRequestApi'
@@ -76,8 +75,6 @@ export default function DeliveriesPage() {
 
   const pagination = data?.pagination
   const deliveries = data?.data ?? []
-  // Busy mode and pause (spec 0029).
-  const availabilityQuery = usePartnerAvailabilityQuery()
 
   return (
     <>
@@ -93,8 +90,9 @@ export default function DeliveriesPage() {
               ? t('orders.historyDays', { count: data.historyDays })
               : t('orders.onlyYours')
           }
+          // Busy mode and pause (specs 0029, 0095).
+          actions={<PauseAndBusy />}
         />
-        <AvailabilityStrip availability={availabilityQuery.availability} onChanged={availabilityQuery.refetch} />
         {/* The restaurant's own record (spec 0030). */}
         <WaitRecordCard />
 

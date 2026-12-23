@@ -6,8 +6,9 @@
  */
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useForm } from 'react-hook-form'
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+// `get(errors, 'items.0.name')` reads a nested value by its path.
+import { get, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useTranslation } from 'react-i18next'
@@ -84,6 +85,7 @@ import {
 import { AddressSection } from './AddressSection'
 import { PinMap } from './PinMap'
 import { LimitCounter } from './LimitCounter'
+import { BoxSizeCards } from './BoxSizeCards'
 import { ChoicePillOption, ChoicePills } from './ChoicePills'
 import { OrderItemsSection } from './OrderItemsSection'
 import {
@@ -366,6 +368,19 @@ function plainErrorMessage(err: any, fallbackKey: string | null, i18n: I18n): Sh
 
 // ─── Small pieces ─────────────────────────────────────────────────────────────
 
+// One part of the form under its heading: who, where, what (spec 0095, AC-11). `aria-labelledby` names the part.
+function FormSection({ title, children }: { title: string; children: React.ReactNode }) {
+  const id = useId()
+  return (
+    <section aria-labelledby={id} className="space-y-4">
+      <h2 id={id} className="text-xl font-semibold tracking-tight">
+        {title}
+      </h2>
+      {children}
+    </section>
+  )
+}
+
 // The fields Get price can refuse, in the order they appear on the page.
 const FIELDS_IN_PAGE_ORDER = [
   'dropoffName',
@@ -390,6 +405,11 @@ export const MOVE_FALLBACK_FIRST = 'form.moveFallbackFirst'
 // sentence, since there the map always opens at the centre.
 export const MOVE_VOLOS_CENTRE_FIRST = 'customerDialog.moveFallbackFirst'
 
+// The fixed bar's height, on the whole page: the frame keeps that much room at its end (below 768 px), so neither the last
+// field nor the footer's link is ever under the bar, and a scroll to a field stops above it (globals.css).
+const BAR_HEIGHT = '--price-bar-height'
+const showBarHeight = (height: number) => document.documentElement.style.setProperty(BAR_HEIGHT, `${height}px`)
+
 // The Ready in pills for a restaurant whose usual time is `usual` (spec 0023, AC-2).
 function readyInPills(usual: number | null | undefined, t: TFunction): ChoicePillOption[] {
   return readyInOptions(usual).map((minutes) => ({
@@ -401,28 +421,16 @@ function readyInPills(usual: number | null | undefined, t: TFunction): ChoicePil
 // Spec 0046 (AC-2): "How many boxes?", 1 to 4.
 const BOX_COUNT_OPTIONS: ChoicePillOption[] = BOX_COUNTS.map((count) => ({ value: String(count), label: String(count) }))
 
-// The three box sizes, each with its label's translation key.
-const SIZE_OPTIONS: { value: ManualRequestPackageSize; labelKey: string }[] = [
-  { value: ManualRequestPackageSize.SMALL, labelKey: 'form.sizeSmall' },
-  { value: ManualRequestPackageSize.MEDIUM, labelKey: 'form.sizeMedium' },
-  { value: ManualRequestPackageSize.LARGE, labelKey: 'form.sizeLarge' },
-]
-const sizeOptions = (t: TFunction): ChoicePillOption[] =>
-  SIZE_OPTIONS.map((option) => ({ value: option.value, label: t(option.labelKey) }))
-
-// Spec 0043 (AC-4, cross check 5): one line per size, fixed words (not co-op settings), as translation
-// keys (row 47): `text` is the key, translated where it is shown.
-export const BOX_SIZE_DESCRIPTIONS: { size: ManualRequestPackageSize; text: string }[] = [
-  { size: ManualRequestPackageSize.SMALL, text: 'form.sizeSmallHint' },
-  { size: ManualRequestPackageSize.MEDIUM, text: 'form.sizeMediumHint' },
-  { size: ManualRequestPackageSize.LARGE, text: 'form.sizeLargeHint' },
-]
-
 // ─── Component ────────────────────────────────────────────────────────────────
 
 // `availability`: the restaurant's busy mode and pause, read by the page (spec 0029). While it is loading
 // the form behaves as before; the server refuses a paused order either way.
-export function CreateDeliveryForm({ availability }: { availability?: PartnerAvailability } = {}) {
+// `heading`: draws the page's heading around the From line it is given. The form owns that line because it owns the one
+// read of the profile the order's pickup is built from (spec 0095, AC-8): the two can never name different places.
+export function CreateDeliveryForm({
+  availability,
+  heading = (fromLine) => fromLine,
+}: { availability?: PartnerAvailability; heading?: (fromLine: React.ReactNode) => React.ReactNode } = {}) {
   const { t, i18n } = useTranslation()
   // The schema in the reader's language, built again only when the language changes.
   const formSchema = useMemo(() => buildFormSchema(t), [t])
@@ -445,8 +453,7 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
   const [editingCustomer, setEditingCustomer] = useState(false)
   // The picked customer card's Change button, which the picker focuses after a pick.
   const changeRef = useRef<HTMLButtonElement>(null)
-  // The fixed bar's height, and the refused field to focus once it is on the page.
-  const [barHeight, setBarHeight] = useState(0)
+  // The refused field to focus once it is on the page.
   const [fieldToFocus, setFieldToFocus] = useState<
     FocusableField | `items.${number}.name` | `moreBoxSizes.${number}` | null
   >(null)
@@ -472,6 +479,9 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
     // The form focuses the first refused field itself (handleInvalid), after opening what hides it.
     shouldFocusError: false,
   })
+
+  // The bar goes with this page, and its room too.
+  useEffect(() => () => showBarHeight(0), [])
 
   // Runs after the render that showed the field (Edit may just have opened it), so its ref is there.
   useEffect(() => {
@@ -915,15 +925,23 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
             : 'priced'
           : 'needs-price'
 
+  // The fields Get price can refuse, in page order: the item lines sit between the sizes and Order total (spec 0028), and
+  // the sizes of boxes 2 onwards right after box 1's (spec 0046).
+  const fieldsInOrder = () => {
+    const itemNames = form.getValues('items').map((_line, index) => `items.${index}.name` as const)
+    const boxSizeNames = form.getValues('moreBoxSizes').map((_size, index) => `moreBoxSizes.${index}` as const)
+    return [...FIELDS_IN_PAGE_ORDER.slice(0, 8), ...boxSizeNames, ...itemNames, ...FIELDS_IN_PAGE_ORDER.slice(8)]
+  }
+
+  // How many of them are refused right now (spec 0095, AC-24). `formState.errors` changes as they are put right, and
+  // reading it here is what makes react-hook-form draw this again. Nothing is counted before the first try.
+  const { errors, isSubmitted } = form.formState
+  const refusedCount = isSubmitted ? fieldsInOrder().filter((name) => get(errors, name)).length : 0
+
   // The first field Get price refused: shown (Edit opens for a picked customer's fields), scrolled to the
   // middle of the screen, never under the bar, and focused (AC-13).
   const handleInvalid = () => {
-    // The item lines sit between Size and Order total (spec 0028).
-    const itemNames = form.getValues('items').map((_line, index) => `items.${index}.name` as const)
-    // Spec 0046: the sizes of boxes 2 onwards come right after box 1's size.
-    const boxSizeNames = form.getValues('moreBoxSizes').map((_size, index) => `moreBoxSizes.${index}` as const)
-    const inOrder = [...FIELDS_IN_PAGE_ORDER.slice(0, 8), ...boxSizeNames, ...itemNames, ...FIELDS_IN_PAGE_ORDER.slice(8)]
-    const first = inOrder.find((name) => form.getFieldState(name).error)
+    const first = fieldsInOrder().find((name) => form.getFieldState(name).error)
     if (!first) return
     // An item line is never one of the picked customer's fields.
     if (linkedCustomer && (CUSTOMER_FIELDS as readonly string[]).includes(first)) setEditingCustomer(true)
@@ -948,39 +966,38 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
 
   return (
     <Form {...form}>
-      {/* Bottom padding as tall as the fixed bar, so the last field is never under it (below 768 px). */}
       <form
         noValidate
         onSubmit={handleSubmit}
-        style={{ '--bar-height': `${barHeight}px` } as React.CSSProperties}
-        className="space-y-6 pb-[var(--bar-height)] md:pb-0"
+        // Restaurant pages write labels and refusals at 16 px (spec 0095); the shared field parts are 14, so it is said here.
+        className="space-y-8 [&_[id$=-form-item-message]]:text-base [&_label]:text-base [&_label]:leading-snug"
       >
-        {/* ── From: the restaurant's pickup, from its profile (AC-5) ───────── */}
-        <div data-testid="pickup-readonly">
-          {isProfileLoading ? (
-            <p className="text-sm text-muted-foreground">{t('form.loadingProfile')}</p>
-          ) : profileError ? (
-            <Alert variant="destructive">
-              <AlertDescription>
-                {(profileError instanceof Error ? serverMessage(profileError, i18n) : undefined) ?? t('form.profileFailed')}
-              </AlertDescription>
-            </Alert>
-          ) : !pickupCheck.usable ? (
-            <Alert variant="destructive">
-              <AlertDescription>
-                <p className="font-medium">{pickupCheck.reason ? t(pickupCheck.reason) : null}</p>
-                <p>{t('form.pickupAdminOnly')}</p>
-              </AlertDescription>
-            </Alert>
-          ) : (
-            <p className="text-sm text-muted-foreground break-words">
+        {/* ── From: the restaurant's pickup, from its profile (spec 0006, AC-5) ── */}
+        {heading(
+          !isProfileLoading && !profileError && pickupCheck.usable ? (
+            <span data-testid="pickup-readonly">
               {t('form.fromLine', { name: profile?.name, address: pickupMapped?.pickupAddress.formattedAddress || '—' })}
-            </p>
-          )}
-        </div>
+            </span>
+          ) : null,
+        )}
+        {isProfileLoading ? (
+          <p className="text-muted-foreground">{t('form.loadingProfile')}</p>
+        ) : profileError ? (
+          <Alert variant="destructive">
+            <AlertDescription className="text-base">
+              {(profileError instanceof Error ? serverMessage(profileError, i18n) : undefined) ?? t('form.profileFailed')}
+            </AlertDescription>
+          </Alert>
+        ) : !pickupCheck.usable ? (
+          <Alert variant="destructive">
+            <AlertDescription className="text-base">
+              <p className="font-medium">{pickupCheck.reason ? t(pickupCheck.reason) : null}</p>
+              <p>{t('form.pickupAdminOnly')}</p>
+            </AlertDescription>
+          </Alert>
+        ) : null}
 
-        {/* ── The customer ────────────────────────────────────────────── */}
-        <div className="space-y-4">
+        <FormSection title={t('form.customerPart')}>
           <SavedCustomerPicker linked={linkedCustomer} onPick={handlePickCustomer} changeRef={changeRef} />
 
           {linkedCustomer ? (
@@ -994,7 +1011,8 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
           ) : null}
 
           {showCustomerFields ? (
-            <>
+            // Side by side from 640 px.
+            <div className="grid items-start gap-4 sm:grid-cols-2">
               <FormField
                 control={form.control}
                 name="dropoffName"
@@ -1028,96 +1046,103 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
                   </FormItem>
                 )}
               />
-
-              {/* Remounted when a saved customer is picked or unlinked, so its search box shows that
-                  customer's address instead of what was typed there before. */}
-              <AddressSection
-                key={linkedCustomer?.id ?? 'typed'}
-                control={form.control}
-                prefix="dropoff"
-                label={t('form.address')}
-                // The address the form holds, so it stays visible after Change too (empty on a new form): "street
-                // number, town" as typed (spec 0071, AC-5), else the full text.
-                initialQuery={searchBoxText(form.getValues('dropoffAddress'))}
-                defaultTown={profile?.pickupAddress?.city ?? ''}
-                onPick={handleAddressPick}
-                pinMessageKey={pinMessage}
-              />
-
-              {/* The pin (spec 0016, AC-4): the map once there is a point, else "Show on map" for a typed street. */}
-              {hasDropoffPoint ? (
-                <PinMap
-                  ref={pinMapRef}
-                  center={{ latitude: dropoffLatitude, longitude: dropoffLongitude }}
-                  confirmed={pinConfirmed}
-                  onMove={handlePinMove}
-                  onConfirm={handlePinConfirm}
-                  message={pinMessage ? t(pinMessage) : null}
-                  large
-                />
-              ) : (
-                <div ref={pinMapRef} className="space-y-2">
-                  {pinMessage ? (
-                    <p role="alert" className="text-sm text-destructive">
-                      {t(pinMessage)}
-                    </p>
-                  ) : null}
-                  {form.watch('dropoffAddress.streetAddress.0')?.trim() ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="h-12 w-full text-base"
-                      onClick={handleShowOnMap}
-                      disabled={isLocating}
-                    >
-                      {isLocating ? t('form.findingAddress') : t('form.showOnMap')}
-                    </Button>
-                  ) : null}
-                </div>
-              )}
-
-              {/* Row 250: the two fields share their rows (CSS subgrid), so the boxes line up even when one label wraps
-                  onto two lines ("Όροφος (προαιρετικό)" in a narrow column). Each field spans four rows: label, box,
-                  counter, message; a row nobody uses is 0 px high. */}
-              <div className="grid grid-cols-3 gap-x-3">
-                <FormField
-                  control={form.control}
-                  name="floor"
-                  render={({ field }) => (
-                    <FormItem className="col-span-1 row-span-4 grid grid-rows-subgrid">
-                      <FormLabel className="self-end">
-                        {t('form.floor')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
-                      </FormLabel>
-                      <FormControl>
-                        <Input autoComplete="off" placeholder={t('form.floorPlaceholder')} className="h-12 text-base md:text-base" {...field} />
-                      </FormControl>
-                      <LimitCounter length={field.value?.length ?? 0} limit={FLOOR_MAX} />
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="doorbell"
-                  render={({ field }) => (
-                    <FormItem className="col-span-2 row-span-4 grid grid-rows-subgrid">
-                      <FormLabel className="self-end">
-                        {t('form.doorbell')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
-                      </FormLabel>
-                      <FormControl>
-                        <Input autoComplete="off" placeholder={t('form.doorbellPlaceholder')} className="h-12 text-base md:text-base" {...field} />
-                      </FormControl>
-                      <LimitCounter length={field.value?.length ?? 0} limit={DOORBELL_MAX} />
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </>
+            </div>
           ) : null}
-        </div>
 
-        {/* ── The order ───────────────────────────────────────────────── */}
+          <SaveCustomerTick checked={saveCustomer} onCheckedChange={setSaveCustomer} />
+        </FormSection>
+
+        {/* A picked customer's card stands for the address too, until Edit. */}
+        {showCustomerFields ? (
+          <FormSection title={t('form.addressPart')}>
+            {/* Remounted when a saved customer is picked or unlinked, so its search box shows that
+                customer's address instead of what was typed there before. */}
+            <AddressSection
+              key={linkedCustomer?.id ?? 'typed'}
+              control={form.control}
+              prefix="dropoff"
+              label={t('form.address')}
+              // The address the form holds, so it stays visible after Change too (empty on a new form): "street
+              // number, town" as typed (spec 0071, AC-5), else the full text.
+              initialQuery={searchBoxText(form.getValues('dropoffAddress'))}
+              defaultTown={profile?.pickupAddress?.city ?? ''}
+              onPick={handleAddressPick}
+              pinMessageKey={pinMessage}
+            />
+
+            {/* The pin (spec 0016, AC-4): the map once there is a point, else "Show on map" for a typed street. */}
+            {hasDropoffPoint ? (
+              <PinMap
+                ref={pinMapRef}
+                center={{ latitude: dropoffLatitude, longitude: dropoffLongitude }}
+                confirmed={pinConfirmed}
+                onMove={handlePinMove}
+                onConfirm={handlePinConfirm}
+                message={pinMessage ? t(pinMessage) : null}
+                large
+              />
+            ) : (
+              <div ref={pinMapRef} className="space-y-2">
+                {pinMessage ? (
+                  <Alert variant="destructive">
+                    <AlertDescription className="text-base">{t(pinMessage)}</AlertDescription>
+                  </Alert>
+                ) : null}
+                {form.watch('dropoffAddress.streetAddress.0')?.trim() ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-12 w-full text-base"
+                    onClick={handleShowOnMap}
+                    disabled={isLocating}
+                  >
+                    {isLocating ? t('form.findingAddress') : t('form.showOnMap')}
+                  </Button>
+                ) : null}
+              </div>
+            )}
+
+            {/* Row 250: the two fields share their rows (CSS subgrid), so the boxes line up even when one label wraps
+                onto two lines ("Όροφος (προαιρετικό)" in a narrow column). Each field spans four rows: label, box,
+                counter, message; a row nobody uses is 0 px high. */}
+            <div className="grid grid-cols-3 gap-x-3">
+              <FormField
+                control={form.control}
+                name="floor"
+                render={({ field }) => (
+                  <FormItem className="col-span-1 row-span-4 grid grid-rows-subgrid">
+                    <FormLabel className="self-end">
+                      {t('form.floor')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
+                    </FormLabel>
+                    <FormControl>
+                      <Input autoComplete="off" placeholder={t('form.floorPlaceholder')} className="h-12 text-base md:text-base" {...field} />
+                    </FormControl>
+                    <LimitCounter length={field.value?.length ?? 0} limit={FLOOR_MAX} />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
+                name="doorbell"
+                render={({ field }) => (
+                  <FormItem className="col-span-2 row-span-4 grid grid-rows-subgrid">
+                    <FormLabel className="self-end">
+                      {t('form.doorbell')} <span className="font-normal text-muted-foreground">{t('common.optional')}</span>
+                    </FormLabel>
+                    <FormControl>
+                      <Input autoComplete="off" placeholder={t('form.doorbellPlaceholder')} className="h-12 text-base md:text-base" {...field} />
+                    </FormControl>
+                    <LimitCounter length={field.value?.length ?? 0} limit={DOORBELL_MAX} />
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </div>
+          </FormSection>
+        ) : null}
+
+        <FormSection title={t('form.orderPart')}>
         <FormField
           control={form.control}
           name="readyInMinutes"
@@ -1132,6 +1157,10 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
                   onValueChange={(value) => field.onChange(Number(value))}
                 />
               </FormControl>
+              {/* Spec 0029 (AC-8): busy mode lengthens this order's ready time on the server. */}
+              {availability?.busyExtraMinutes && availability.acceptingOrders ? (
+                <p className="text-muted-foreground">{t('form.busyAdds', { minutes: availability.busyExtraMinutes })}</p>
+              ) : null}
               <FormMessage />
             </FormItem>
           )}
@@ -1176,21 +1205,13 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
           render={({ field }) => (
             <FormItem>
               <FormControl>
-                <ChoicePills
+                <BoxSizeCards
                   ref={field.ref}
                   label={boxCount > 1 ? t('form.boxNumberSize', { number: 1 }) : t('form.boxSize')}
-                  options={sizeOptions(t)}
-                  value={field.value ?? ''}
+                  value={field.value}
                   onValueChange={field.onChange}
                 />
               </FormControl>
-              <FormDescription>
-                {BOX_SIZE_DESCRIPTIONS.map((line) => (
-                  <span key={line.size} className="block">
-                    {t(line.text)}
-                  </span>
-                ))}
-              </FormDescription>
               <FormMessage />
             </FormItem>
           )}
@@ -1205,11 +1226,10 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
             render={({ field }) => (
               <FormItem>
                 <FormControl>
-                  <ChoicePills
+                  <BoxSizeCards
                     ref={field.ref}
                     label={t('form.boxNumberSize', { number: index + 2 })}
-                    options={sizeOptions(t)}
-                    value={field.value ?? ''}
+                    value={field.value}
                     onValueChange={field.onChange}
                   />
                 </FormControl>
@@ -1231,7 +1251,7 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
               <div className="relative">
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-muted-foreground"
+                  className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-base text-muted-foreground"
                 >
                   €
                 </span>
@@ -1239,7 +1259,7 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
                   <Input
                     inputMode="decimal"
                     autoComplete="off"
-                    className="h-12 pl-8 text-base md:text-base"
+                    className="h-12 pr-8 text-base md:text-base"
                     {...field}
                   />
                 </FormControl>
@@ -1272,12 +1292,7 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
           )}
         />
 
-        <SaveCustomerTick checked={saveCustomer} onCheckedChange={setSaveCustomer} />
-
-        {/* Spec 0029 (AC-8): busy mode lengthens this order's ready time on the server. */}
-        {availability?.busyExtraMinutes && availability.acceptingOrders ? (
-          <p className="text-sm text-muted-foreground">{t('form.busyAdds', { minutes: availability.busyExtraMinutes })}</p>
-        ) : null}
+        </FormSection>
 
         <PriceSendBar
           phase={phase}
@@ -1289,8 +1304,9 @@ export function CreateDeliveryForm({ availability }: { availability?: PartnerAva
           // No reason while the profile is still loading: the pickup block above says "Loading…" then, and the
           // pickup is not yet known to be unusable (review of 248). The button stays off meanwhile.
           disabledReason={blockedMessage && !isProfileLoading ? showMessage(blockedMessage, t) : null}
+          refusedCount={refusedCount}
           onSend={handleSend}
-          onHeightChange={setBarHeight}
+          onHeightChange={showBarHeight}
         />
       </form>
     </Form>

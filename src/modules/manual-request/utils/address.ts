@@ -120,6 +120,17 @@ export function resultLine(result: { display_name: string; address: ResultAddres
   return { main: [street, townOf(a)].filter(Boolean).join(', '), postcode }
 }
 
+// Spec 0095 (AC-13): the same result as two lines in the order form's list, the street over the town and postcode.
+export function resultRows(result: { display_name: string; address: ResultAddress }): { street: string; place: string } {
+  const a = result.address
+  const road = (a.road ?? '').trim()
+  if (!road) return { street: result.display_name.trim(), place: '' }
+  return {
+    street: streetWithNumber(road, a.house_number ?? null),
+    place: [townOf(a), (a.postcode ?? '').trim()].filter(Boolean).join(' '),
+  }
+}
+
 // Lower case, no accents, single spaces, no punctuation between parts: how two display lines are compared.
 function folded(text: string): string {
   return text

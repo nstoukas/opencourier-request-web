@@ -381,12 +381,6 @@ export async function resumePartner(): Promise<PartnerAvailability> {
   return manualRequestFetch<PartnerAvailability>('/partner/availability/pause', { method: 'DELETE' })
 }
 
-// Spec 0029 (AC-8): the availability, read again every 30 s while the tab is visible.
-export function usePartnerAvailabilityQuery() {
-  const { data, refetch } = usePolledFetch(fetchPartnerProfile, { enabled: true })
-  return { availability: data?.availability, refetch }
-}
-
 // Spec 0030 (AC-8): the restaurant's own record over a period.
 export async function fetchWaitRecord(days: number): Promise<WaitRecord> {
   return manualRequestFetch<WaitRecord>(`/partner/wait-record?days=${days}`)
@@ -395,7 +389,8 @@ export async function fetchWaitRecord(days: number): Promise<WaitRecord> {
 export function useWaitRecordQuery(days: number) {
   const load = useCallback(() => fetchWaitRecord(days), [days])
   // A record moves slowly, and the 90 day figure is the heaviest read here: every 5 minutes is plenty.
-  return usePolledFetch(load, { enabled: true, intervalMs: 300_000 })
+  const { data, isLoading, error, refetch } = usePolledFetch(load, { enabled: true, intervalMs: 300_000 })
+  return { data, isLoading, error, refetch }
 }
 
 export function usePartnerProfileQuery() {

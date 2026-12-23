@@ -3,11 +3,12 @@
 // ESM only and next/jest does not transform it).
 'use client'
 
-import React, { useCallback, useEffect, useRef } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import { useTranslation } from 'react-i18next'
-import { MapContainer, useMap, useMapEvents, ZoomControl } from 'react-leaflet'
+import { Minus, Plus } from '@phosphor-icons/react'
+import { MapContainer, useMap, useMapEvents } from 'react-leaflet'
 import { CoopTileLayer, LIMITS_END_EVENT, LIMITS_START_EVENT } from '../../map/CoopTileLayer'
 import type { GeoPoint } from '../utils/orderForm'
 
@@ -131,8 +132,61 @@ function CenterFollower({ center, onUserMove }: Omit<PinMapCanvasProps, 'zoom'>)
   return null
 }
 
+// Zoom in and out, 48 px each (spec 0095, AC-14). At the closest or the widest zoom a button is greyed and does nothing,
+// but keeps the focus (`aria-disabled`, not `disabled`), so a keyboard user can go on to the other one.
+function ZoomButtons() {
+  const { t } = useTranslation()
+  const map = useMap()
+  const boxRef = useRef<HTMLDivElement>(null)
+  const readZoom = useCallback(
+    () => ({ canIn: map.getZoom() < map.getMaxZoom(), canOut: map.getZoom() > map.getMinZoom() }),
+    [map],
+  )
+  const [{ canIn, canOut }, setZoom] = useState(readZoom)
+  // `zoomlevelschange`: the least zoom moves with the pin, and the closest comes with the map's own data.
+  const update = () => setZoom(readZoom())
+  useMapEvents({ zoomend: update, zoomlevelschange: update })
+  // The map may have settled between the first drawing and the subscription above.
+  useEffect(() => setZoom(readZoom()), [readZoom])
+
+  // A press here is not a press on the map: without this a quick second one would also zoom by double click.
+  useEffect(() => {
+    if (!boxRef.current) return
+    L.DomEvent.disableClickPropagation(boxRef.current)
+    L.DomEvent.disableScrollPropagation(boxRef.current)
+  }, [])
+
+  const button =
+    'flex size-12 items-center justify-center rounded-full border border-border-strong bg-background shadow-action transition hover:bg-accent focus-visible:border-ring focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground/50'
+
+  return (
+    <div ref={boxRef} className="absolute right-2 top-2 z-[1000] flex flex-col gap-2">
+      <button
+        type="button"
+        className={button}
+        aria-label={t('pin.zoomIn')}
+        title={t('pin.zoomIn')}
+        aria-disabled={!canIn}
+        onClick={() => (canIn ? map.zoomIn() : undefined)}
+      >
+        <Plus className="size-6" />
+      </button>
+      <button
+        type="button"
+        className={button}
+        aria-label={t('pin.zoomOut')}
+        title={t('pin.zoomOut')}
+        aria-disabled={!canOut}
+        onClick={() => (canOut ? map.zoomOut() : undefined)}
+      >
+        <Minus className="size-6" />
+      </button>
+    </div>
+  )
+}
+
 export function PinMapCanvas({ center, zoom, onUserMove }: PinMapCanvasProps) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   return (
     // `isolate` starts a stacking context, so Leaflet's own z-index values (up to 1000) stay inside this box
     // and never paint over the page's sticky header or the fixed Get price bar.
@@ -148,18 +202,11 @@ export function PinMapCanvas({ center, zoom, onUserMove }: PinMapCanvasProps) {
         scrollWheelZoom="center"
         touchZoom="center"
         doubleClickZoom="center"
-        // Leaflet's own + and − buttons carry English tooltips, so they are replaced by the ZoomControl below.
+        // Leaflet's own + and − buttons are small and carry English tooltips: ZoomButtons below takes their place.
         zoomControl={false}
         className="h-full w-full"
       >
-        {/* react-leaflet builds the control once and ignores new titles; a new `key` per language makes
-            React build a fresh one, so the tooltips follow a switch. */}
-        <ZoomControl
-          key={i18n.language}
-          position="topleft"
-          zoomInTitle={t('pin.zoomIn')}
-          zoomOutTitle={t('pin.zoomOut')}
-        />
+        <ZoomButtons />
         {/* The co-op's own map of its area, held inside it (spec 0077). */}
         <CoopTileLayer holdInsideArea />
         <CenterFollower center={center} onUserMove={onUserMove} />

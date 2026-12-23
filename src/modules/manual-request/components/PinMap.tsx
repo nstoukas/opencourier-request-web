@@ -5,9 +5,9 @@
 
 import React from 'react'
 import dynamic from 'next/dynamic'
-import { CheckCircle } from '@phosphor-icons/react'
+import { CheckCircle, MapPin } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '../../../admin-web-components'
+import { Alert, AlertDescription, Button } from '../../../admin-web-components'
 import { cn } from '../../../ui-shared-utils'
 import { GeoPoint, PIN_MAP_ZOOM } from '../utils/orderForm'
 
@@ -41,12 +41,20 @@ export const PinMap = React.forwardRef<HTMLDivElement, PinMapProps>(function Pin
   const { t } = useTranslation()
   return (
     <div ref={ref} className="space-y-2" data-testid="pin-map">
-      {message ? (
+      {message && large ? (
+        // The order form's yellow box (spec 0095, AC-14); the customer dialog keeps its line.
+        <Alert role="status" variant="warning">
+          <AlertDescription className="flex items-center gap-3 text-base">
+            <MapPin className="size-5 shrink-0" aria-hidden="true" />
+            <span>{message}</span>
+          </AlertDescription>
+        </Alert>
+      ) : message ? (
         <p role="status" className="text-sm font-medium">
           {message}
         </p>
       ) : null}
-      <p className="text-sm text-muted-foreground">{t(PIN_HELP_TEXT)}</p>
+      <p className={cn('text-sm text-muted-foreground', large && 'text-base')}>{t(PIN_HELP_TEXT)}</p>
       <PinMapCanvas center={center} zoom={PIN_MAP_ZOOM} onUserMove={onMove} />
       {confirmed ? (
         <p className={cn('flex items-center gap-2 text-sm font-medium', large && 'min-h-12 text-base')} role="status">

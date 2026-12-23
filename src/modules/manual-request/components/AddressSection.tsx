@@ -4,7 +4,7 @@
  * the street, city and ZIP fields; floor and doorbell are the dialog's own fields since spec 0016). Picking a search result fills the address
  * fields and the map point.
  */
-import React, { useEffect, useId, useState } from 'react'
+import React, { useEffect, useId, useRef, useState } from 'react'
 import { Control, FieldValues, Path, useController, useFormContext, useFormState } from 'react-hook-form'
 import {
   Button,
@@ -31,6 +31,7 @@ import {
   composedFormattedAddress,
   distinctResults,
   resultLine,
+  resultRows,
   streetWithNumber,
   townOf,
   typedHouseNumber,
@@ -84,6 +85,14 @@ export function AddressSection<T extends FieldValues>({
   const [showResults, setShowResults] = useState(false)
   // Row 283: after a failed search, Show on map fails the same way and says the same sentence above the map. Once is
   // enough, so the search box lets go of its copy (for good: it does not come back when the pin's line goes).
+  // What the search brought opens under the button, which on a phone can be right above the fixed price bar: bring it into
+  // view, or pressing Search would look like it did nothing. `nearest` moves nothing that already shows.
+  const answerRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    // `?.`: test browsers have no scrollIntoView.
+    if (results.length > 0 || searchErrorKey) answerRef.current?.scrollIntoView?.({ block: 'nearest' })
+  }, [results, searchErrorKey])
+
   useEffect(() => {
     if (searchErrorKey && searchErrorKey === pinMessageKey) setSearchErrorKey(null)
   }, [searchErrorKey, pinMessageKey])
@@ -206,7 +215,7 @@ export function AddressSection<T extends FieldValues>({
     <div className="space-y-3">
       {/* Row 250: a label like every other field's in both places (the dialog's used to be an all capitals heading),
           tied to the search box so a screen reader names the box by it. */}
-      <label htmlFor={searchId} className="block text-sm font-medium leading-none">
+      <label htmlFor={searchId} className={cn('block font-medium', compact ? 'text-sm leading-none' : 'text-base leading-snug')}>
         {label}
       </label>
 
@@ -264,33 +273,37 @@ export function AddressSection<T extends FieldValues>({
 
         {/* Results, in the page flow (they push content down rather than float, so nothing is clipped
             on a phone or in a scrolling dialog). */}
-        {showResults && results.length > 0 && (
-          <ul className="relative mt-1 w-full rounded-md border bg-popover max-h-72 overflow-auto text-sm">
-            {results.map((r) => (
-              <li key={r.place_id}>
-                <button
-                  type="button"
-                  className={cn(
-                    'w-full text-left px-3 py-2 hover:bg-accent transition-colors break-words',
-                    compact ? '' : 'min-h-12 text-base',
-                  )}
-                  onClick={() => handleSelect(r)}
-                >
-                  {/* AC-4: a short line, the postcode muted. */}
-                  {resultLine(r).main}
-                  {resultLine(r).postcode ? (
-                    <span className="ml-2 text-muted-foreground">{resultLine(r).postcode}</span>
-                  ) : null}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {searchErrorKey && (
-          <p className="text-sm text-destructive mt-1">{t(searchErrorKey)}</p>
-        )}
+        <div ref={answerRef}>
+          {showResults && results.length > 0 && (
+            <ul className="relative mt-1 w-full rounded-md border bg-popover max-h-72 overflow-auto text-sm">
+              {results.map((r) => (
+                <li key={r.place_id}>
+                  <button
+                    type="button"
+                    className={cn(
+                      'flex w-full items-center gap-3 break-words px-3 py-2 text-left transition-colors hover:bg-accent',
+                      compact ? '' : 'min-h-12 text-base',
+                    )}
+                    onClick={() => handleSelect(r)}
+                  >
+                    <MapPin className="size-5 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0">
+                      <span className="block">{resultRows(r).street}</span>
+                      {resultRows(r).place ? (
+                        <span className="block text-muted-foreground">{resultRows(r).place}</span>
+                      ) : null}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {searchErrorKey && (
+            <p className={cn('mt-1 text-destructive', compact ? 'text-sm' : 'text-base')}>{t(searchErrorKey)}</p>
+          )}
+        </div>
         {searchShowsStreetError && (
-          <p id={streetErrorId} className="mt-1 text-sm font-medium text-destructive">
+          <p id={streetErrorId} className="mt-1 text-base font-medium text-destructive">
             {String(streetError.message)}
           </p>
         )}

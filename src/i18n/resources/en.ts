@@ -36,7 +36,7 @@ export const en = {
   },
   // The frame around every page: the header, the sign in gate, the session messages.
   frame: {
-    navNewDelivery: 'New Delivery',
+    navNewDelivery: 'New order',
     navMyOrders: 'My Orders',
     navCustomers: 'Customers',
     navLabel: 'Main',
@@ -132,9 +132,9 @@ export const en = {
     sizeSmall: 'Small',
     sizeMedium: 'Medium',
     sizeLarge: 'Large',
-    sizeSmallHint: 'Small: one meal or a coffee',
-    sizeMediumHint: 'Medium: a full bag',
-    sizeLargeHint: 'Large: fills the box',
+    sizeSmallHint: 'One meal or a coffee',
+    sizeMediumHint: 'A full bag',
+    sizeLargeHint: 'Fills the box',
     pickupNotUsable: 'Your restaurant profile pickup address is not usable.',
     notAccepting: 'This restaurant cannot place orders right now.',
     addressNotFound: 'This address was not found on the map. Search for it and pick a result.',
@@ -151,6 +151,10 @@ export const en = {
     profileFailed: 'Your restaurant’s details could not be loaded.',
     pickupAdminOnly: "Only a co-op admin can set your restaurant's pickup details",
     fromLine: 'From: {{name}}, {{address}}',
+    // The form's three parts (spec 0095).
+    customerPart: 'Customer',
+    addressPart: 'Address',
+    orderPart: 'Order',
     customerName: 'Customer name',
     phone: 'Phone',
     phonePlaceholder: 'e.g. 691 234 5678',
@@ -198,7 +202,7 @@ export const en = {
     side: 'Side',
     add: 'Add items (optional)',
     legend: 'Items',
-    nameLabel: 'Item {{number}} name',
+    nameLabel: 'Item {{number}}',
     namePlaceholder: 'e.g. Cola',
     remove: 'Remove item {{number}}',
     quantityLabel: 'Quantity of item {{number}}',
@@ -211,6 +215,9 @@ export const en = {
   },
   // The order form's fixed bar: the price and the one button.
   bar: {
+    fillIn: 'Fill in the form to see the price',
+    checkFields_one: 'Check 1 field',
+    checkFields_other: 'Check {{count}} fields',
     getPrice: 'Get price',
     gettingPrice: 'Getting price…',
     sendOrder: 'Send order',
@@ -458,11 +465,10 @@ export const en = {
     referenceLine: 'Your reference: {{reference}}',
     cancelled: 'Delivery cancelled.',
   },
-  // The New Delivery page around the order form.
+  // The New order page around the order form.
   newDelivery: {
-    documentTitle: 'New Delivery · OpenCourier',
-    title: 'New Delivery',
-    description: 'Ask the co-op for a rider to take an order to your customer.',
+    documentTitle: 'New order · OpenCourier',
+    title: 'New order',
   },
   // Saved customers: the Customers page, its cards and the save tick (spec 0005).
   customers: {
@@ -498,7 +504,7 @@ export const en = {
     loading: 'Loading customers',
     loadFailed: 'Your saved customers could not be loaded.',
     noMatch: 'No saved customer matches.',
-    empty: 'Customers you save from an order appear here. Tick “Save this customer for next time” on a new delivery, or add one now.',
+    empty: 'Customers you save from an order appear here. Tick “Save this customer for next time” on a new order, or add one now.',
     addCustomer: 'Add a customer',
     loadingMore: 'Loading more customers',
     showMore: 'Show more',
@@ -544,10 +550,20 @@ export const en = {
     disabled: 'This restaurant is disabled',
     paused: 'Ordering is paused',
     busyOn: 'Busy mode: +{{minutes}} min on new orders',
-    stopBusy: 'Stop busy',
+    stopBusy: 'End busy mode',
     busy: 'Busy',
     resume: 'Resume',
     pause: 'Pause',
+    // Spec 0095 (AC-10): the two dialogs.
+    pauseTitle: 'Pause orders',
+    pauseLine: 'Orders already sent go on.',
+    pauseFor: 'For how long',
+    busyTitle: 'Busy mode',
+    busyLine: 'Adds minutes to the ready time of every new order.',
+    busyExtra: 'Extra minutes',
+    busyOption_one: '+{{count}} min',
+    busyOption_other: '+{{count}} min',
+    busyStart: 'Start busy mode',
   },
   // The restaurant's own record (spec 0030).
   waitRecord: {

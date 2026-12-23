@@ -40,14 +40,14 @@ export function PickedCustomerCard({ customer, editing, onEdit, onChange, change
       <div className="flex items-start gap-3">
         <UserCircle className="mt-0.5 size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
         <div className="min-w-0 flex-1 space-y-0.5 break-words">
-          <p className="font-medium">{customer.name}</p>
+          <p className="text-base font-semibold">{customer.name}</p>
           {editing ? (
-            <p className="text-sm text-muted-foreground">{t('customers.pickedEditing')}</p>
+            <p className="text-base text-muted-foreground">{t('customers.pickedEditing')}</p>
           ) : (
             <>
-              <p className="text-sm text-muted-foreground">{customer.phone}</p>
-              <p className="text-sm">{customerStreet(customer)}</p>
-              {floorLine ? <p className="text-sm">{floorLine}</p> : null}
+              <p className="text-base text-muted-foreground">{customer.phone}</p>
+              <p className="text-base">{customerStreet(customer)}</p>
+              {floorLine ? <p className="text-base">{floorLine}</p> : null}
             </>
           )}
         </div>

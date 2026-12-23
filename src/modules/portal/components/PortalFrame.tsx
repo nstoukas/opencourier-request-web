@@ -1,4 +1,4 @@
-import { createContext, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { createContext, useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { SignOut } from '@phosphor-icons/react'
@@ -9,9 +9,11 @@ import { cn } from '../../../ui-shared-utils'
 import { logoutPartner } from '../../../api/manualRequestApi'
 import { onPartnerUnauthorized } from '../../../api/partnerSessionEvents'
 import { usePartnerSession } from '../../../hooks/usePartnerSession'
+import { PortalProfileProvider, usePortalProfile } from '../portalProfile'
+import { RestaurantStrips } from './RestaurantStrips'
 import { SignInScreen } from './SignInScreen'
 import { MessageDispatch } from '../../chat/MessageDispatch'
-import { LanguageSwitch } from '../../../i18n/LanguageSwitch'
+import { LanguageButton, LanguageSwitch } from '../../../i18n/LanguageSwitch'
 import { forgetChosenBeforeSignIn } from '../../../i18n/languageChoice'
 import { PrivacyNoticeOnce } from '../../privacy/PrivacyNoticeOnce'
 
@@ -23,112 +25,74 @@ const NAV_LINKS = [
   { href: '/manual-request/customers', labelKey: 'frame.navCustomers' },
 ] as const
 
-// Row 250: the mask that fades the links' row where it has more to scroll to: 2 rem of fade on each side that has more,
-// solid in between. A mask hides by transparency, so the fade shows the header's own background, whatever its colour.
-// `CSSProperties` is React's type for an inline style object.
-function navFade(left: boolean, right: boolean): CSSProperties | undefined {
-  if (!left && !right) return undefined
-  const mask = `linear-gradient(to right, ${left ? 'transparent, black 2rem' : 'black, black'}, ${
-    right ? 'black calc(100% - 2rem), transparent' : 'black, black'
-  })`
-  // The -webkit- copy for Safari before 15.4.
-  return { maskImage: mask, WebkitMaskImage: mask }
-}
-
 interface PortalHeaderProps {
   email: string | null
   onSignOut: () => void
 }
 
-/** The sticky 56px header: the co-op's mark, the three pages, the language switch, and Sign Out. */
+/**
+ * The header of every page (spec 0095, AC-1 to AC-3): the OPEN sign and the restaurant's name, the three pages, and chat,
+ * language and Sign Out as icons. One row from 1024 px; below that the pages stand on a row of their own.
+ */
 function PortalHeader({ email, onSignOut }: PortalHeaderProps) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const router = useRouter()
-  const navRef = useRef<HTMLElement>(null)
-  // Row 250: whether the links' row has more to scroll to on each side, so a fade can show it (the scrollbar is hidden).
-  const [moreLeft, setMoreLeft] = useState(false)
-  const [moreRight, setMoreRight] = useState(false)
-
-  // Measures the row: what is hidden left of it (scrolled past) and right of it (not reached yet). 1 px of slack, as
-  // browsers round the widths. `useCallback` keeps the same function from one render to the next, so the effect below
-  // can list it and remove exactly the listener it added.
-  const measureNav = useCallback(() => {
-    const nav = navRef.current
-    if (!nav) return
-    setMoreLeft(nav.scrollLeft > 1)
-    setMoreRight(nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1)
-  }, [])
-
-  // Measured again when the window changes size (a phone turned sideways) and when the page or the language changes
-  // (the labels' widths change).
-  useEffect(() => {
-    measureNav()
-    window.addEventListener('resize', measureNav)
-    return () => window.removeEventListener('resize', measureNav)
-  }, [measureNav, router.pathname, i18n.language])
-
-  // On a phone the links scroll sideways; bring the current page's link into view, so it is never
-  // the one cut off at the edge. `inline: 'nearest'` moves the row only as far as needed.
-  useEffect(() => {
-    navRef.current
-      ?.querySelector('[aria-current="page"]')
-      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
-  }, [router.pathname])
+  const { profile } = usePortalProfile()
+  const name = profile?.name || t('common.appName')
 
   return (
-    <header className="sticky top-0 z-20 h-14 border-b bg-background">
-      {/* Row 238: the page column is 768px; from 1024px the header gets the wider box its labelled
-          buttons need, below that the chat and Sign Out are icons (their names still read out). */}
-      <div className="mx-auto flex h-full w-full max-w-3xl items-center gap-1 px-4 lg:max-w-5xl">
-        <Link href="/manual-request" className="mr-2 flex shrink-0 items-center gap-2 rounded-md font-semibold">
-          {/* The app icon (the sign mark needs 48px, more than a 56px header can give it). */}
-          <img src="/icon-192.png" alt="" width={28} height={28} className="size-7 rounded-md" />
-          {/* On a phone the icon stands alone, so the name is still read out. */}
-          <span className="sr-only sm:not-sr-only">{t('common.appName')}</span>
+    // `[@media(min-height:600px)]:` = only in a window at least that high. On a phone turned sideways the header scrolls
+    // away with the page, or two rows of it and the price bar would leave no room for the form.
+    <header className="z-20 border-b bg-background [@media(min-height:600px)]:sticky [@media(min-height:600px)]:top-0">
+      <div className="flex flex-wrap items-center gap-x-4 px-4 py-2 md:px-6">
+        <Link
+          href="/manual-request"
+          title={name}
+          className="flex h-12 min-w-0 flex-1 items-center gap-3 rounded-md font-semibold lg:max-w-xs lg:flex-none"
+        >
+          <img src="/opencourier-sign.png" alt="" className="h-10 w-auto shrink-0" />
+          <span className="truncate">{name}</span>
         </Link>
 
-        {/* The links take the room the mark and the right hand buttons leave: when that is too little
-            (a phone), the row scrolls sideways inside the header (never the page), each link on one line. */}
-        {/* Row 250: a side that has more links fades out (a CSS mask), the only sign the row scrolls. */}
         <nav
-          ref={navRef}
           aria-label={t('frame.navLabel')}
-          onScroll={measureNav}
-          className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]"
-          style={navFade(moreLeft, moreRight)}
+          className="order-last -mx-2 flex basis-full lg:order-none lg:mx-0 lg:flex-1 lg:basis-auto"
         >
           {NAV_LINKS.map((link) => {
             const isCurrent = router.pathname === link.href
             return (
-              // `asChild` makes the Button style its child (the Link) instead of drawing its own
-              // <button>, so the result is one plain link and not a button inside a link.
-              <Button
+              <Link
                 key={link.href}
-                asChild
-                variant="ghost"
-                // Row 250: 44 px high, the touch size the design asks for (PRODUCT.md).
-                className={cn('h-11 shrink-0 whitespace-nowrap px-3', isCurrent && 'bg-secondary text-secondary-foreground')}
+                href={link.href}
+                aria-current={isCurrent ? 'page' : undefined}
+                className={cn(
+                  'flex min-h-12 flex-auto items-center justify-center rounded-md px-1 text-center text-sm leading-tight focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 lg:flex-none lg:px-3 lg:text-base',
+                  isCurrent
+                    ? 'font-semibold text-foreground underline decoration-2 underline-offset-[6px]'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
               >
-                <Link href={link.href} aria-current={isCurrent ? 'page' : undefined}>
-                  {t(link.labelKey)}
-                </Link>
-              </Button>
+                {t(link.labelKey)}
+              </Link>
             )
           })}
         </nav>
 
-        {/* Row 238: never narrower than its buttons, so Sign Out always stays on screen. */}
-        {/* Row 250: 4 px between the buttons (was 8), giving back part of the width their 44 px touch size takes. */}
-        <div className="ml-auto flex shrink-0 items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           {/* The restaurant's chat with the co-op's dispatch (spec 0034, AC-14). */}
           <MessageDispatch email={email} />
-          {/* Greek or English (spec 0054, AC-2). */}
-          {/* Signed in (the header only shows then): each switch also saves to the account. */}
-          <LanguageSwitch signedIn />
-          {/* The signed in email shows as Sign Out's tooltip: the header has no room for it as text. */}
-          <Button type="button" variant="ghost" className="h-11 min-w-11 shrink-0 px-3" onClick={onSignOut} title={email ?? undefined}>
-            <SignOut className="size-5 lg:mr-2 lg:size-4" />
-            <span className="sr-only lg:not-sr-only">{t('frame.signOut')}</span>
+          <LanguageButton />
+          {/* The signed in email shows in Sign Out's tooltip: the header has no room for it as text. */}
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xl"
+            className="shrink-0"
+            onClick={onSignOut}
+            aria-label={t('frame.signOut')}
+            title={email ? `${t('frame.signOut')} · ${email}` : t('frame.signOut')}
+          >
+            <SignOut className="size-6" />
           </Button>
         </div>
       </div>
@@ -143,13 +107,16 @@ interface PageHeaderProps {
   actions?: ReactNode
 }
 
-/** A page's h1 (the design system's 30px page title), an optional line under it, and actions. */
+/**
+ * A page's h1 (the design system's 30px page title), an optional line under it, and actions. The h1 can take the focus
+ * from code (tabIndex -1): it goes there when the button that held it is gone (focusPageHeading).
+ */
 export function PageHeader({ title, description, actions }: PageHeaderProps) {
   return (
-    <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
-      <div className="min-w-0 space-y-1">
-        <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
-        {description ? <p className="text-muted-foreground">{description}</p> : null}
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+      <div className="min-w-0 flex-[1_1_16rem] space-y-1">
+        <h1 tabIndex={-1} className="text-3xl font-bold tracking-tight outline-none">{title}</h1>
+        {description ? <p className="break-words text-muted-foreground">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-3 text-sm">{actions}</div> : null}
     </div>
@@ -247,33 +214,38 @@ export function PortalFrame({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-dvh bg-background">
-      {/* For keyboard users: the first Tab press offers a jump past the header. */}
-      <a
-        href="#main"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-30 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:shadow-sm"
-      >
-        {t('frame.skipToContent')}
-      </a>
-      <PortalHeader email={email} onSignOut={handleSignOut} />
-      {/* A sign out that failed, said in words right under the header (spec 0017, AC-6). */}
-      {signOutError ? (
-        <p role="alert" className="border-b bg-destructive/10 px-4 py-2 text-center text-sm text-destructive">
-          {t(signOutError)}
-        </p>
-      ) : null}
-      {/* tabIndex -1 lets the skip link move keyboard focus here, not only the scroll. */}
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-3xl px-4 py-6 outline-none sm:py-8">
-        <PortalSignedInContext.Provider value>{children}</PortalSignedInContext.Provider>
-      </main>
-      {/* Spec 0078 (AC-25): the privacy notice is always one link away. */}
-      <footer className="mx-auto w-full max-w-3xl px-4 pb-8 text-sm">
-        <Link href="/privacy" className="text-muted-foreground underline underline-offset-2 hover:text-foreground">
-          {t('frame.privacy')}
-        </Link>
-      </footer>
-      {/* AC-24: shown once after an approval, never over a form. */}
-      <PrivacyNoticeOnce />
-    </div>
+    <PortalProfileProvider>
+      {/* The bottom room is the order form's fixed price bar (it sets the height), so the footer is never under it. */}
+      <div className="min-h-dvh bg-background pb-[var(--price-bar-height,0px)] md:pb-0">
+        {/* For keyboard users: the first Tab press offers a jump past the header. */}
+        <a
+          href="#main"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-2 focus:z-30 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:shadow-sm"
+        >
+          {t('frame.skipToContent')}
+        </a>
+        <PortalHeader email={email} onSignOut={handleSignOut} />
+        {/* A sign out that failed, said in words right under the header (spec 0017, AC-6). */}
+        {signOutError ? (
+          <p role="alert" className="border-b bg-destructive/10 px-4 py-2 text-center text-sm text-destructive">
+            {t(signOutError)}
+          </p>
+        ) : null}
+        {/* Paused, disabled, dispatch stopped, busy: under the header of every page (spec 0095, AC-4). */}
+        <RestaurantStrips />
+        {/* tabIndex -1 lets the skip link move keyboard focus here, not only the scroll. */}
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-3xl px-4 py-6 outline-none sm:py-8">
+          <PortalSignedInContext.Provider value>{children}</PortalSignedInContext.Provider>
+        </main>
+        {/* Spec 0078 (AC-25): the privacy notice is always one link away. */}
+        <footer className="border-t px-4 py-2 text-sm md:px-6">
+          <Link href="/privacy" className="inline-flex min-h-12 items-center text-muted-foreground underline underline-offset-2 hover:text-foreground">
+            {t('frame.privacy')}
+          </Link>
+        </footer>
+        {/* AC-24: shown once after an approval, never over a form. */}
+        <PrivacyNoticeOnce />
+      </div>
+    </PortalProfileProvider>
   )
 }

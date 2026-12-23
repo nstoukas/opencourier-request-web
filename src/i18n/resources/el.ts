@@ -31,7 +31,7 @@ export const el: Translations = {
     saveFailed: 'Η γλώσσα δεν αποθηκεύτηκε στον λογαριασμό σας. Η επόμενη σύνδεση θα ξεκινήσει στην προηγούμενη.',
   },
   frame: {
-    navNewDelivery: 'Νέα διανομή',
+    navNewDelivery: 'Νέα παραγγελία',
     navMyOrders: 'Οι παραγγελίες μου',
     navCustomers: 'Πελάτες',
     navLabel: 'Κύριο μενού',
@@ -123,9 +123,9 @@ export const el: Translations = {
     sizeSmall: 'Μικρό',
     sizeMedium: 'Μεσαίο',
     sizeLarge: 'Μεγάλο',
-    sizeSmallHint: 'Μικρό: ένα γεύμα ή ένας καφές',
-    sizeMediumHint: 'Μεσαίο: μια γεμάτη σακούλα',
-    sizeLargeHint: 'Μεγάλο: γεμίζει το κουτί',
+    sizeSmallHint: 'Ένα γεύμα ή ένας καφές',
+    sizeMediumHint: 'Μια γεμάτη σακούλα',
+    sizeLargeHint: 'Γεμίζει το κουτί',
     pickupNotUsable: 'Η διεύθυνση παραλαβής στο προφίλ του καταστήματός σας δεν μπορεί να χρησιμοποιηθεί.',
     notAccepting: 'Το κατάστημα δεν μπορεί να στείλει παραγγελίες αυτή τη στιγμή.',
     addressNotFound: 'Η διεύθυνση δεν βρέθηκε στον χάρτη. Αναζητήστε την και διαλέξτε ένα αποτέλεσμα.',
@@ -141,6 +141,10 @@ export const el: Translations = {
     profileFailed: 'Τα στοιχεία του καταστήματός σας δεν φόρτωσαν.',
     pickupAdminOnly: 'Μόνο διαχειριστής του συνεταιρισμού μπορεί να ορίσει τα στοιχεία παραλαβής του καταστήματός σας',
     fromLine: 'Από: {{name}}, {{address}}',
+    // The form's three parts (spec 0095).
+    customerPart: 'Πελάτης',
+    addressPart: 'Διεύθυνση',
+    orderPart: 'Παραγγελία',
     customerName: 'Όνομα πελάτη',
     phone: 'Τηλέφωνο',
     phonePlaceholder: 'π.χ. 691 234 5678',
@@ -165,7 +169,7 @@ export const el: Translations = {
   address: {
     noResults: 'Δεν βρέθηκαν αποτελέσματα. Δοκιμάστε μια πιο συγκεκριμένη διεύθυνση.',
     // Spec 0073 (AC-3): every search that gets no usable answer (the service down or slow, no answer, a refused query).
-    searchUnavailable: 'Η αναζήτηση δεν απαντά. Γράψτε τη διεύθυνση και βάλτε την καρφίτσα.',
+    searchUnavailable: 'Η αναζήτηση δεν απαντά. Γράψτε τη διεύθυνση και βάλτε την πινέζα.',
     searchPlaceholder: 'Αναζήτηση διεύθυνσης για αυτόματη συμπλήρωση',
     streetPlaceholder: 'π.χ. Ιάσονος 12',
     clearSearch: 'Καθαρισμός αναζήτησης',
@@ -186,7 +190,7 @@ export const el: Translations = {
     side: 'Συνοδευτικό',
     add: 'Προσθήκη ειδών (προαιρετικό)',
     legend: 'Είδη',
-    nameLabel: 'Όνομα είδους {{number}}',
+    nameLabel: 'Είδος {{number}}',
     namePlaceholder: 'π.χ. Cola',
     remove: 'Αφαίρεση είδους {{number}}',
     quantityLabel: 'Ποσότητα είδους {{number}}',
@@ -198,6 +202,9 @@ export const el: Translations = {
     noneListed: 'Δεν δόθηκαν είδη',
   },
   bar: {
+    fillIn: 'Συμπληρώστε τη φόρμα για να δείτε την τιμή',
+    checkFields_one: 'Ελέγξτε 1 πεδίο',
+    checkFields_other: 'Ελέγξτε {{count}} πεδία',
     getPrice: 'Λήψη τιμής',
     gettingPrice: 'Λήψη τιμής…',
     sendOrder: 'Αποστολή παραγγελίας',
@@ -235,7 +242,7 @@ export const el: Translations = {
     zoomOut: 'Σμίκρυνση',
     notFound: 'Η διεύθυνση δεν βρέθηκε. Μετακινήστε τον χάρτη στην είσοδο του πελάτη.',
     // Spec 0071 (AC-2): a typed house number the map does not have.
-    numberNotOnMap: 'Ο αριθμός δεν υπάρχει στον χάρτη. Ελέγξτε την καρφίτσα.',
+    numberNotOnMap: 'Ο αριθμός δεν υπάρχει στον χάρτη. Ελέγξτε την πινέζα.',
     // The pickup fallback at Get price only (spec 0073, AC-3 keeps its wording).
     lookupTimedOut: 'Η αναζήτηση διεύθυνσης δεν απάντησε. Δοκιμάστε ξανά ή αναζητήστε τη διεύθυνση και διαλέξτε ένα αποτέλεσμα.',
     lookupFailed: 'Η αναζήτηση διεύθυνσης απέτυχε. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.',
@@ -427,9 +434,8 @@ export const el: Translations = {
     cancelled: 'Η διανομή ακυρώθηκε.',
   },
   newDelivery: {
-    documentTitle: 'Νέα διανομή · OpenCourier',
-    title: 'Νέα διανομή',
-    description: 'Ζητήστε από τον συνεταιρισμό έναν διανομέα για να πάει μια παραγγελία στον πελάτη σας.',
+    documentTitle: 'Νέα παραγγελία · OpenCourier',
+    title: 'Νέα παραγγελία',
   },
   customers: {
     documentTitle: 'Πελάτες · OpenCourier',
@@ -464,7 +470,7 @@ export const el: Translations = {
     loading: 'Φόρτωση πελατών',
     loadFailed: 'Οι αποθηκευμένοι πελάτες σας δεν φόρτωσαν.',
     noMatch: 'Κανένας αποθηκευμένος πελάτης δεν ταιριάζει.',
-    empty: 'Εδώ εμφανίζονται οι πελάτες που αποθηκεύετε από μια παραγγελία. Τσεκάρετε «Αποθήκευση του πελάτη για την επόμενη φορά» σε μια νέα διανομή, ή προσθέστε έναν τώρα.',
+    empty: 'Εδώ εμφανίζονται οι πελάτες που αποθηκεύετε από μια παραγγελία. Τσεκάρετε «Αποθήκευση του πελάτη για την επόμενη φορά» σε μια νέα παραγγελία, ή προσθέστε έναν τώρα.',
     addCustomer: 'Προσθήκη πελάτη',
     loadingMore: 'Φόρτωση περισσότερων πελατών',
     showMore: 'Περισσότεροι',
@@ -511,6 +517,16 @@ export const el: Translations = {
     busy: 'Φόρτος',
     resume: 'Συνέχιση',
     pause: 'Παύση',
+    // Spec 0095 (AC-10): the two dialogs.
+    pauseTitle: 'Παύση παραγγελιών',
+    pauseLine: 'Οι παραγγελίες που έχουν ήδη σταλεί συνεχίζουν.',
+    pauseFor: 'Για πόσο',
+    busyTitle: 'Λειτουργία φόρτου',
+    busyLine: 'Προσθέτει λεπτά στην ώρα ετοιμότητας κάθε νέας παραγγελίας.',
+    busyExtra: 'Επιπλέον λεπτά',
+    busyOption_one: '+{{count}} λεπτό',
+    busyOption_other: '+{{count}} λεπτά',
+    busyStart: 'Έναρξη φόρτου',
   },
   waitRecord: {
     notEnough: 'Δεν υπάρχουν ακόμη αρκετές παραγγελίες',

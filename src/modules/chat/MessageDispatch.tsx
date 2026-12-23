@@ -144,13 +144,18 @@ export function MessageDispatch({ email = null }: { email?: string | null }) {
     <Sheet open={open} onOpenChange={setOpen}>
       {/* SheetTrigger: Radix gives focus back to its trigger when the sheet closes (WCAG 2.4.3). */}
       <SheetTrigger asChild>
-        <Button type="button" variant="ghost" className="relative h-11 min-w-11 shrink-0 px-3" aria-label={buttonName}>
-          <ChatCircle aria-hidden="true" className="size-5 lg:mr-2 lg:size-4" />
-          {/* Row 238: the label only where the header has room for it; the button keeps its name below. Row 250: 44 px
-              high and at least 44 px wide, the touch size the design asks for. */}
-          <span className="hidden lg:inline">{t('chat.button')}</span>
+        {/* Spec 0095 (AC-1): an icon at every width; its name is read out and shows as the tooltip. */}
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-xl"
+          className="relative shrink-0"
+          aria-label={buttonName}
+          title={buttonName}
+        >
+          <ChatCircle aria-hidden="true" className="size-6" />
           {showDot ? (
-            <span aria-hidden="true" className="absolute right-1.5 top-1.5 size-2.5 rounded-full bg-destructive" />
+            <span aria-hidden="true" className="absolute right-2 top-2 size-2.5 rounded-full bg-destructive" />
           ) : null}
         </Button>
       </SheetTrigger>
