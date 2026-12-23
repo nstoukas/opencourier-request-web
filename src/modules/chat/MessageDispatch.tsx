@@ -1,6 +1,6 @@
-import { KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { ChatCircle } from '@phosphor-icons/react'
-import { fetchChatMessages, sendChatMessage, type ChatMessage } from '../../api/chatApi'
+import { fetchChatMessages, sendChatMessage } from '../../api/chatApi'
 import { usePolledFetch } from '../../hooks/usePolledFetch'
 import {
   Button,
@@ -10,36 +10,18 @@ import {
   SheetHeader,
   SheetTitle,
   SheetTrigger,
-  Textarea,
 } from '../../admin-web-components'
 import { useTranslation } from 'react-i18next'
 import type { i18n as I18n } from 'i18next'
-import { formatDateTime, formatTime } from '../../utils/format'
-import { useFormat } from '../../i18n/useFormat'
-import type { Language } from '../../i18n/language'
 import { serverMessage } from '../../i18n/serverText'
-import { orderCodeOf } from '../../utils/orderCode'
 import { chatSeenKey, hasUnseen, markSeen, newestFromDispatch, readChatSeen, type ChatSeen } from './chatSeen'
+import { CHAT_MESSAGE_MAX_LENGTH, Conversation, focusMessageBox, type Outgoing } from './Conversation'
+import { ChatRequestContext } from './DispatchChatProvider'
 
 // Spec 0034 (chat), AC-14: the restaurant asks again every 5 s while the sheet is open, and every 30 s
 // while it is closed (for the unread dot), only while the tab is visible (usePolledFetch).
 export const OPEN_POLL_MS = 5_000
 export const CLOSED_POLL_MS = 30_000
-export const CHAT_MESSAGE_MAX_LENGTH = 1000
-
-// A message on its way. `reason` is the backend's own sentence when it refused the message (a 4xx),
-// so the restaurant knows a retry will not help; a network failure has none.
-type Outgoing = { clientMessageId: string; body: string; state: 'sending' | 'failed'; reason?: string }
-
-const MESSAGE_BOX_ID = 'dispatch-message'
-
-const athensDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Athens', year: 'numeric', month: '2-digit', day: '2-digit' })
-
-// Today's messages show the time; older ones the date too, since a thread lasts up to 90 days (AC-18).
-function stampOf(iso: string, language: Language): string {
-  const sameDay = athensDay.format(new Date(iso)) === athensDay.format(new Date())
-  return sameDay ? formatTime(iso, language) : formatDateTime(iso, language)
-}
 
 function newClientMessageId(): string {
   const random =
@@ -98,6 +80,28 @@ export function MessageDispatch({ email = null }: { email?: string | null }) {
   }, [open])
 
   const [text, setText] = useState('')
+  // Spec 0096 (AC-15): the order the message being written is about. It lives here beside the text, so a draft that
+  // survives a close keeps its order.
+  const [aboutDeliveryId, setAboutDeliveryId] = useState<string | null>(null)
+  // The page's button that opened the panel, or null when the header's own did.
+  const openerRef = useRef<HTMLElement | null>(null)
+  // useContext reads the nearest provider's value: here the last press of a button on a page.
+  const request = useContext(ChatRequestContext)
+  useEffect(() => {
+    if (!request) return
+    openerRef.current = request.opener
+    // Another order replaces the old one. The text stays, whatever it was about.
+    if (request.deliveryId) setAboutDeliveryId(request.deliveryId)
+    setOpen(true)
+  }, [request])
+
+  function onOpenChange(next: boolean) {
+    if (next) openerRef.current = null
+    // Closed with nothing written: the next message is not about this order.
+    else if (text.trim().length === 0) setAboutDeliveryId(null)
+    setOpen(next)
+  }
+
   const [outgoing, setOutgoing] = useState<Outgoing[]>([])
   const shownClientIds = useMemo(
     () => new Set((data ?? []).map((message) => message.clientMessageId).filter(Boolean)),
@@ -113,7 +117,12 @@ export function MessageDispatch({ email = null }: { email?: string | null }) {
     )
     try {
       // The same clientMessageId on a retry: the server never makes a second message (AC-19).
-      await sendChatMessage({ body: item.body, clientMessageId: item.clientMessageId })
+      await sendChatMessage({
+        body: item.body,
+        clientMessageId: item.clientMessageId,
+        // Named only when there is one, so a message about nothing in particular is sent as before.
+        ...(item.deliveryId ? { deliveryId: item.deliveryId } : {}),
+      })
       void refetch()
     } catch (sendError) {
       const reason = refusalOf(sendError, i18n)
@@ -126,9 +135,10 @@ export function MessageDispatch({ email = null }: { email?: string | null }) {
   function submit() {
     const body = text.trim()
     if (body.length === 0 || body.length > CHAT_MESSAGE_MAX_LENGTH) return
-    const item: Outgoing = { clientMessageId: newClientMessageId(), body, state: 'sending' }
+    const item: Outgoing = { clientMessageId: newClientMessageId(), body, deliveryId: aboutDeliveryId, state: 'sending' }
     setOutgoing((list) => [...list, item])
     setText('')
+    setAboutDeliveryId(null)
     void deliver(item)
   }
 
@@ -141,7 +151,7 @@ export function MessageDispatch({ email = null }: { email?: string | null }) {
       : t('chat.button')
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       {/* SheetTrigger: Radix gives focus back to its trigger when the sheet closes (WCAG 2.4.3). */}
       <SheetTrigger asChild>
         {/* Spec 0095 (AC-1): an icon at every width; its name is read out and shows as the tooltip. */}
@@ -165,11 +175,20 @@ export function MessageDispatch({ email = null }: { email?: string | null }) {
         onOpenAutoFocus={(event) => {
           // Straight into the message box, the reason the sheet was opened.
           event.preventDefault()
-          document.getElementById(MESSAGE_BOX_ID)?.focus()
+          focusMessageBox()
+        }}
+        onCloseAutoFocus={(event) => {
+          // Back to the page's button that opened it. When that is gone or can't take the focus, Radix gives it to the
+          // header's button, as always.
+          const opener = openerRef.current
+          openerRef.current = null
+          opener?.focus()
+          if (opener && document.activeElement === opener) event.preventDefault()
         }}
       >
-        <SheetHeader className="border-b p-4 text-left">
-          <SheetTitle>{t('chat.dispatch')}</SheetTitle>
+        {/* pr-16 keeps the words clear of the close button. */}
+        <SheetHeader className="space-y-1 border-b p-4 pr-16 text-left">
+          <SheetTitle className="text-lg">{t('chat.dispatch')}</SheetTitle>
           <SheetDescription>{t('chat.description')}</SheetDescription>
         </SheetHeader>
         <p role="status" aria-live="polite" className="sr-only">
@@ -181,146 +200,13 @@ export function MessageDispatch({ email = null }: { email?: string | null }) {
           failedToLoad={Boolean(error) && !data}
           pending={pending}
           text={text}
+          aboutDeliveryId={aboutDeliveryId}
           onTextChange={setText}
+          onRemoveOrder={() => setAboutDeliveryId(null)}
           onSubmit={submit}
           onRetry={(item) => void deliver(item)}
         />
       </SheetContent>
     </Sheet>
-  )
-}
-
-function Conversation({
-  messages,
-  loading,
-  failedToLoad,
-  pending,
-  text,
-  onTextChange,
-  onSubmit,
-  onRetry,
-}: {
-  messages: ChatMessage[] | undefined
-  loading: boolean
-  failedToLoad: boolean
-  pending: Outgoing[]
-  text: string
-  onTextChange: (text: string) => void
-  onSubmit: () => void
-  onRetry: (item: Outgoing) => void
-}) {
-  const { t } = useTranslation()
-  const endRef = useRef<HTMLDivElement>(null)
-
-  useEffect(() => {
-    endRef.current?.scrollIntoView({ block: 'end' })
-  }, [messages?.length, pending.length])
-
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault()
-      onSubmit()
-    }
-  }
-
-  return (
-    <>
-      <div className="flex-1 space-y-4 overflow-y-auto p-4">
-        {loading && !messages ? <p className="text-sm text-muted-foreground">{t('chat.loading')}</p> : null}
-        {failedToLoad ? (
-          <p role="status" className="text-sm text-destructive">
-            {t('chat.unreachable')}
-          </p>
-        ) : null}
-        {messages && messages.length === 0 && pending.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('chat.empty')}</p>
-        ) : null}
-        <ol className="space-y-4">
-          {(messages ?? []).map((message) => (
-            <MessageItem key={message.id} message={message} />
-          ))}
-          {pending.map((item) => (
-            <li key={item.clientMessageId} className="flex flex-col items-end gap-1">
-              <p className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-primary px-4 py-2 text-primary-foreground">
-                {item.body}
-              </p>
-              {item.state === 'failed' ? (
-                <>
-                  {item.reason ? <span className="text-xs text-destructive">{item.reason}</span> : null}
-                  <button
-                    type="button"
-                    onClick={() => onRetry(item)}
-                    className="min-h-8 px-1 text-xs font-medium text-destructive underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {t('chat.notSentRetry')}
-                  </button>
-                </>
-              ) : (
-                <span className="text-xs text-muted-foreground">{t('bar.sending')}</span>
-              )}
-            </li>
-          ))}
-        </ol>
-        <div ref={endRef} />
-      </div>
-      <form
-        className="space-y-2 border-t p-4"
-        onSubmit={(event) => {
-          event.preventDefault()
-          onSubmit()
-        }}
-      >
-        <label htmlFor={MESSAGE_BOX_ID} className="sr-only">
-          {t('chat.messageLabel')}
-        </label>
-        <Textarea
-          id={MESSAGE_BOX_ID}
-          value={text}
-          onChange={(event) => onTextChange(event.target.value)}
-          onKeyDown={onKeyDown}
-          placeholder={t('chat.placeholder')}
-          maxLength={CHAT_MESSAGE_MAX_LENGTH}
-          rows={3}
-          className="resize-none"
-        />
-        <div className="flex justify-end">
-          <Button type="submit" disabled={text.trim().length === 0}>
-            {t('chat.send')}
-          </Button>
-        </div>
-      </form>
-    </>
-  )
-}
-
-function MessageItem({ message }: { message: ChatMessage }) {
-  const { t } = useTranslation()
-  const format = useFormat()
-  const stamp = stampOf(message.createdAt, format.language)
-  // The order code the rider and dispatch also read (spec 0021), not the restaurant's free text reference.
-  const code = orderCodeOf(message.deliveryId)
-  const order = code ? ` · #${code}` : ''
-  const mine = message.senderKind === 'PARTNER'
-  return (
-    <li className={mine ? 'flex flex-col items-end gap-1' : 'flex flex-col items-start gap-1'}>
-      <p
-        className={
-          mine
-            ? 'max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-primary px-4 py-2 text-primary-foreground'
-            : 'max-w-[85%] whitespace-pre-wrap break-words rounded-2xl bg-muted px-4 py-2'
-        }
-      >
-        {message.body}
-      </p>
-      <span className="text-xs text-muted-foreground">
-        {/* "You" for a screen reader, so it can tell the restaurant's messages from dispatch's. */}
-        {mine ? <span className="sr-only">{t('chat.you')}</span> : null}
-        {/* AC-5: a restaurant sees dispatch as "Dispatch", never a person, whatever senderName says. */}
-        {mine ? stamp : t('chat.fromDispatch', { stamp })}
-        {order}
-        {/* AC-6: "read" once any dispatcher opened the thread after it. */}
-        {mine && message.readByDispatch ? ` · ${t('chat.read')}` : ''}
-      </span>
-    </li>
   )
 }

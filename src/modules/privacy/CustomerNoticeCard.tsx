@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { Copy } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
-import { Button, Card, CardContent, CardHeader, CardTitle, useToast } from '../../admin-web-components'
+import { Button, Card, useToast } from '../../admin-web-components'
 import { fetchRestaurantNotice } from '../../api/privacyNoticeApi'
+import { PageFailed } from '../portal/components/PageState'
 
 // The customers' notice in one language: the backend's page is Greek by default, English with ?lang=en.
 function inLanguage(url: string, language: 'el' | 'en'): string {
@@ -16,9 +18,12 @@ export function CustomerNoticeCard() {
   const { toast } = useToast()
   const [url, setUrl] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
+  // Goes up by one at each Try again, which makes the effect below ask again.
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let current = true
+    setFailed(false)
     fetchRestaurantNotice()
       .then((notice) => {
         if (current) setUrl(notice.customerNoticeUrl)
@@ -30,13 +35,15 @@ export function CustomerNoticeCard() {
     return () => {
       current = false
     }
-  }, [])
+  }, [attempt])
 
   if (failed) {
     return (
-      <p role="alert" className="text-sm text-destructive">
-        {t('privacy.customers.loadFailed')}
-      </p>
+      <PageFailed
+        title={t('privacy.customers.loadFailed')}
+        line={null}
+        onRetry={() => setAttempt((count) => count + 1)}
+      />
     )
   }
   if (!url) return null
@@ -57,25 +64,24 @@ export function CustomerNoticeCard() {
   }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-xl">{t('privacy.customers.title')}</CardTitle>
-        <p className="text-sm text-muted-foreground">{t('privacy.customers.intro')}</p>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {sentences.map(({ language, text }) => (
-          <div key={language} className="space-y-2">
-            <p className="text-sm font-medium">{t(`privacy.customers.in.${language}`)}</p>
-            <p lang={language} className="break-words rounded-md border bg-muted p-3 text-sm">
-              {text}
-            </p>
-            <Button type="button" variant="outline" className="h-11" onClick={() => void copy(text)}>
-              {t('privacy.customers.copy')}
-              <span className="sr-only"> {t(`privacy.customers.in.${language}`)}</span>
-            </Button>
-          </div>
-        ))}
-      </CardContent>
+    <Card className="max-w-prose space-y-6 p-4 sm:p-6">
+      <div className="space-y-2">
+        <h2 className="text-xl font-semibold">{t('privacy.customers.title')}</h2>
+        <p>{t('privacy.customers.intro')}</p>
+      </div>
+      {sentences.map(({ language, text }) => (
+        <div key={language} className="space-y-2">
+          <h3 className="font-semibold">{t(`privacy.customers.in.${language}`)}</h3>
+          <p lang={language} className="break-words rounded-md bg-muted px-4 py-3">
+            {text}
+          </p>
+          <Button type="button" variant="outline" size="xl" onClick={() => void copy(text)}>
+            <Copy className="mr-2" />
+            {t('privacy.customers.copy')}
+            <span className="sr-only"> {t(`privacy.customers.in.${language}`)}</span>
+          </Button>
+        </div>
+      ))}
     </Card>
   )
 }
