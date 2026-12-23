@@ -42,7 +42,7 @@ strings and attributes such as `placeholder` or `aria-label` (`jsx-only` flags a
   AC-4). Never reuse a fixture customer's phone in a test order.
 - The partner proxy forwards a body only for POST, PATCH and PUT, and only a real one: Next.js turns no
   body into `{}`, which the backend would read as a body it never asked for.
-- A dispatch stop (spec 0014): the order page shows the backend's own sentence from `GET /dispatch-state` through the
+- A dispatch stop (spec 0014, 0095): a strip on every page shows the backend's own sentence from `GET /dispatch-state` through the
   partner proxy, read every minute while the tab is visible; a refused quote already carries the same sentence.
 - The drop off point is the pin the restaurant confirmed on the map (spec 0016). `confirmedPin` keeps the point and the
   `addressPinKey` it was confirmed for, and `isPinConfirmed` derives the state on every render; an address edit clears the
@@ -58,6 +58,9 @@ strings and attributes such as `placeholder` or `aria-label` (`jsx-only` flags a
   `PortalFrame` through `onPartnerUnauthorized` (`src/api/partnerSessionEvents.ts`), which checks the session again; only
   that path shows "Your session ended". The session route answers 502 and keeps the cookie on a backend outage, and
   clears it only on 401 or 403, so an outage never signs a restaurant out.
+- The restaurant's name, pause and busy state are read once, by `PortalProfileProvider` (`src/modules/portal/portalProfile.tsx`, spec 0095);
+  a page takes them with `usePortalProfile()` and never polls for itself. The order form keeps its own single read, on purpose: a poll must
+  not change the pickup of an order being typed. A new strip is a new part in `RestaurantStrips.tsx`, not a box on one page.
 - The partner list and reads refuse an ended order older than the co-op's period with a sentence; show the backend's
   message, never a generic error (spec 0017).
 
