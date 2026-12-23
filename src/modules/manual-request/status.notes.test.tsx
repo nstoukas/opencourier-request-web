@@ -98,8 +98,8 @@ describe('order page: notes keep their line breaks (row 235)', () => {
   })
 
   it.each([
-    ['en', i18nEn, 'Notes', 'Note as first sent', 'Floor', 'Doorbell'],
-    ['el', i18nEl, 'Σημειώσεις', 'Σημείωση όπως στάλθηκε αρχικά', 'Όροφος', 'Κουδούνι'],
+    ['en', i18nEn, 'Note', 'Note as first sent', 'Floor', 'Doorbell'],
+    ['el', i18nEl, 'Σημείωση', 'Σημείωση όπως στάλθηκε αρχικά', 'Όροφος', 'Κουδούνι'],
   ])(
     '(%s) the edited note and the note as first sent each keep their line break, under their own label',
     (_lang, i18n, notesLabel, sellerNotesLabel, floorLabel, doorbellLabel) => {
@@ -127,17 +127,15 @@ describe('order page: notes keep their line breaks (row 235)', () => {
     }
   )
 
-  it('the floor line alone (an order with no note) shows no note under Notes, floor and doorbell in their own rows', () => {
+  it('the floor line alone (an order with no note) has no Note row, floor and doorbell in their own rows', () => {
     ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue(partnerOrder(ADMIN_LINE))
 
     const { container } = renderIn(i18nEn)
 
-    // Row 241: the stored text is only the admin line, so the restaurant has written no note.
-    const dropoffNotes = Array.from(container.querySelectorAll('dd')).filter(
-      (dd) => dd.previousElementSibling?.textContent === 'Notes',
-    )
-    // The pickup's Notes first, then the drop off's.
-    expect(dropoffNotes[dropoffNotes.length - 1]?.textContent).toBe('—')
+    // Row 241: the stored text is only the admin line, so the restaurant has written no note (AC-18: left out).
+    const labels = Array.from(container.querySelectorAll('dt')).map((dt) => dt.textContent)
+    expect(labels).toContain('Floor')
+    expect(labels).not.toContain('Note')
     expect(valueCell(container, '3').previousElementSibling?.textContent).toBe('Floor')
     expect(valueCell(container, 'Papadopoulou').previousElementSibling?.textContent).toBe('Doorbell')
     expect(container.textContent).not.toContain('Floor: 3')

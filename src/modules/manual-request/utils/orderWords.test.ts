@@ -1,4 +1,4 @@
-// Row 241: plain wording for backend vehicle and door-action codes, and filtering out system quote ids
+// Row 241: plain wording for backend door-action codes, and filtering out system quote ids
 // from order references so the restaurant sees only its own reference.
 import { createI18n } from '../../../i18n/createI18n'
 import { en } from '../../../i18n/resources/en'
@@ -7,36 +7,11 @@ import {
   deliverableActionText,
   restaurantReferenceOf,
   undeliverableActionText,
-  vehicleText,
 } from './orderWords'
 
 describe('orderWords pure utilities (row 241)', () => {
   const tEn = createI18n('en').t
   const tEl = createI18n('el').t
-
-  describe('vehicleText', () => {
-    it.each([
-      ['BICYCLE', 'Bicycle', 'Ποδήλατο'],
-      ['MOTORCYCLE', 'Moped', 'Μηχανάκι'],
-      ['CAR', 'Car', 'Αυτοκίνητο'],
-      ['SCOOTER', 'Scooter', 'Σκούτερ'],
-      ['ON_FOOT', 'On foot', 'Με τα πόδια'],
-    ])('translates backend vehicle code %s into English and Greek words', (code, english, greek) => {
-      expect(vehicleText(code, tEn)).toBe(english)
-      expect(vehicleText(code, tEl)).toBe(greek)
-    })
-
-    it('returns an unknown code from a newer server as it is', () => {
-      expect(vehicleText('CARGO_BIKE', tEn)).toBe('CARGO_BIKE')
-      expect(vehicleText('CARGO_BIKE', tEl)).toBe('CARGO_BIKE')
-    })
-
-    it('returns an em dash when code is null, undefined, or empty', () => {
-      expect(vehicleText(null, tEn)).toBe('—')
-      expect(vehicleText(undefined, tEn)).toBe('—')
-      expect(vehicleText('', tEl)).toBe('—')
-    })
-  })
 
   describe('deliverableActionText', () => {
     it.each([

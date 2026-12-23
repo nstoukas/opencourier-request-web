@@ -553,14 +553,14 @@ describe('ReportProductCard (spec 0032 AC-9, row 247)', () => {
       expect(rows).toHaveLength(2)
 
       // Resolved report with item name
-      expect(rows[0]).toHaveTextContent(
-        `Wrong item · Pita Gyros · Sent ${formatDateTime(firstTime, 'en')} · Resolved`,
-      )
+      expect(rows[0]).toHaveTextContent('Wrong item · Pita Gyros')
+      expect(within(rows[0]!).getByText(`Sent ${formatDateTime(firstTime, 'en')}`)).toBeInTheDocument()
+      expect(within(rows[0]!).getByText('Resolved')).toBeInTheDocument()
 
       // Unresolved report with no item name: no "Resolved", no "null"
-      expect(rows[1]).toHaveTextContent(
-        `Missing item · Sent ${formatDateTime(secondTime, 'en')}`,
-      )
+      expect(within(rows[1]!).getByText('Missing item')).toBeInTheDocument()
+      expect(within(rows[1]!).getByText(`Sent ${formatDateTime(secondTime, 'en')}`)).toBeInTheDocument()
+      expect(within(rows[1]!).getByText('With the co-op')).toBeInTheDocument()
       expect(rows[1]).not.toHaveTextContent('Resolved')
       expect(rows[1]).not.toHaveTextContent('null')
 
@@ -605,12 +605,12 @@ describe('ReportProductCard (spec 0032 AC-9, row 247)', () => {
 
       const rows = within(list).getAllByRole('listitem')
       expect(rows).toHaveLength(2)
-      expect(rows[0]).toHaveTextContent(
-        `Λάθος είδος · Πίτα Γύρος · Στάλθηκε ${formatDateTime(firstTime, 'el')} · Επιλύθηκε`,
-      )
-      expect(rows[1]).toHaveTextContent(
-        `Είδος που λείπει · Στάλθηκε ${formatDateTime(secondTime, 'el')}`,
-      )
+      expect(rows[0]).toHaveTextContent('Λάθος είδος · Πίτα Γύρος')
+      expect(within(rows[0]!).getByText(`Στάλθηκε ${formatDateTime(firstTime, 'el')}`)).toBeInTheDocument()
+      expect(within(rows[0]!).getByText('Επιλύθηκε')).toBeInTheDocument()
+      expect(within(rows[1]!).getByText('Είδος που λείπει')).toBeInTheDocument()
+      expect(within(rows[1]!).getByText(`Στάλθηκε ${formatDateTime(secondTime, 'el')}`)).toBeInTheDocument()
+      expect(within(rows[1]!).getByText('Στον συνεταιρισμό')).toBeInTheDocument()
       expect(rows[1]).not.toHaveTextContent('Επιλύθηκε')
     })
 

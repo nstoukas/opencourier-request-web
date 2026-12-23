@@ -22,10 +22,8 @@ const LITERAL_KEY = /\bt\(\s*['"]([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)['"]/g
 
 const TABLE_KEY = /\b(?:labelKey|hintKey):\s*['"]([A-Za-z0-9_]+(?:\.[A-Za-z0-9_]+)+)['"]/g
 
-// Built from a template: `orderPage.${time.labelKey}` and `privacy.customers.in.${language}`.
+// Built from a template: `privacy.customers.in.${language}`.
 const TEMPLATE_KEYS = [
-  'orderPage.delivered',
-  'orderPage.dropoffAsked',
   'privacy.customers.in.en',
   'privacy.customers.in.el',
 ]

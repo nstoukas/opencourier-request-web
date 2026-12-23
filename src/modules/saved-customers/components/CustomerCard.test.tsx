@@ -137,15 +137,16 @@ describe('CustomerCard last used line (row 245)', () => {
     )
   }
 
-  // The line that holds the street and the last use: "Iasonos 12, Volos · ...".
-  const lastUsedLine = () => screen.getByText('Iasonos 12, Volos').parentElement as HTMLElement
+  // The muted line under "phone · street" (spec 0096, AC-26): when an order last used the customer.
+  const lastUsedLine = () =>
+    screen.getByText('Iasonos 12, Volos').closest('p')!.nextElementSibling as HTMLElement
 
   it('a never used customer reads "not used yet" in English, with no <time>, no "used" and no 1970', () => {
     renderIn('en', customer)
 
     expect(screen.getByText('not used yet')).toBeInTheDocument()
     const line = lastUsedLine()
-    expect(line).toHaveTextContent('Iasonos 12, Volos · not used yet')
+    expect(line).toHaveTextContent(/^not used yet$/)
     expect(line.querySelector('time')).toBeNull()
     expect(line.textContent).not.toMatch(/\bused .*ago/)
     expect(line.textContent).not.toMatch(/less than a minute|1970|56 years|Invalid/i)
@@ -156,7 +157,7 @@ describe('CustomerCard last used line (row 245)', () => {
 
     expect(screen.getByText('αχρησιμοποίητος')).toBeInTheDocument()
     const line = lastUsedLine()
-    expect(line).toHaveTextContent('Iasonos 12, Volos · αχρησιμοποίητος')
+    expect(line).toHaveTextContent(/^αχρησιμοποίητος$/)
     expect(line.querySelector('time')).toBeNull()
     expect(line.textContent).not.toMatch(/χρησιμοποιήθηκε|1970|Invalid/)
   })

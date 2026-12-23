@@ -181,7 +181,8 @@ describe('Order form controls: 48px touch size, 16px text at md+, and input vs b
     const radios = screen.getAllByRole('radio').filter((radio) => !sizeGroup.contains(radio))
     expect(radios.length).toBeGreaterThan(5)
     for (const pill of radios) {
-      expect(pill).toHaveClass('h-12', 'min-w-[3rem]', 'border-input')
+      // A smallest height since spec 0096, so a long choice breaks onto a second line.
+      expect(pill).toHaveClass('min-h-12', 'min-w-[3rem]', 'border-input')
       expect(pill).not.toHaveClass('border-border-strong')
     }
 
@@ -232,7 +233,7 @@ describe('Order form controls: 48px touch size, 16px text at md+, and input vs b
     expectOutlineButton48(screen.getByRole('button', { name: 'Change' }))
   })
 
-  it('compact AddressSection (Customers dialog) uses border-border-strong and h-9 on Search, keeping compact input defaults', () => {
+  it('compact AddressSection (Customers dialog) has the same 48 px controls and 16 px text (spec 0096, AC-1)', () => {
     function CompactHarness() {
       const form = useForm({
         defaultValues: {
@@ -251,14 +252,13 @@ describe('Order form controls: 48px touch size, 16px text at md+, and input vs b
     render(<CompactHarness />)
 
     const searchBtn = screen.getByRole('button', { name: 'Search' })
-    expect(searchBtn).toHaveClass('h-9', 'border-border-strong')
-    expect(searchBtn).not.toHaveClass('h-12')
+    expect(searchBtn).toHaveClass('h-12', 'border-border-strong')
+    expect(searchBtn).not.toHaveClass('h-9')
     expect(searchBtn).not.toHaveClass('border-input')
 
-    // Compact dialog inputs keep default 36px height and 14px md+ text.
     const searchInput = screen.getByLabelText('Address')
-    expect(searchInput).toHaveClass('h-9', 'md:text-sm', 'border-input')
-    expect(searchInput).not.toHaveClass('h-12')
-    expect(searchInput).not.toHaveClass('md:text-base')
+    expect(searchInput).toHaveClass('h-12', 'md:text-base', 'border-input')
+    expect(searchInput).not.toHaveClass('h-9')
+    expect(searchInput).not.toHaveClass('md:text-sm')
   })
 })

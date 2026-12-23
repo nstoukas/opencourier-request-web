@@ -56,14 +56,14 @@ describe('LanguageSwitch component (spec 0054, AC-2, decisions 47.2, 47.4 & 47.5
   })
 
   // Row 250: 44 by 44 px, the touch size the design asks for.
-  it('gives both buttons the 44 px touch size', () => {
+  it('gives both buttons the 48 px touch size', () => {
     render(
       <I18nextProvider i18n={createI18n('el')}>
         <LanguageSwitch />
       </I18nextProvider>,
     )
     for (const name of ['Ελληνικά', 'English']) {
-      expect(screen.getByRole('button', { name })).toHaveClass('h-11', 'min-w-11')
+      expect(screen.getByRole('button', { name })).toHaveClass('h-12', 'min-w-12')
     }
   })
 

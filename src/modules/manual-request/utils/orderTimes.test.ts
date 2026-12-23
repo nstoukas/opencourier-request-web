@@ -2,7 +2,7 @@
 // Written from the row's Done when, the review's request-web cases and decisions run9.50/run9.51, not from the code:
 // "Picked up" only when the status (or the status a cancel came from) proves it, the estimate only while the order is
 // on its way, "Delivered" only on a delivered order, otherwise "Drop off time asked".
-import { dropoffTimeLine, estimateShown, pickupProven } from './orderTimes'
+import { deliveredAt, dropoffAskedAt, estimateShown, pickupProven } from './orderTimes'
 
 // Every status the backend's partner answer can carry (its EnumDeliveryStatus), split by what each proves.
 const RIDER_HAS_THE_FOOD = ['PICKED_UP', 'ON_THE_WAY', 'COURIER_ARRIVED_AT_DROPOFF_LOCATION'] as const
@@ -50,22 +50,20 @@ describe('pickupProven (row 242, request-web)', () => {
   })
 })
 
-describe('dropoffTimeLine (row 242, request-web)', () => {
-  it('names the drop off time "Delivered" on a delivered order, carrying dropoffReadyAt (the delivered moment)', () => {
-    expect(dropoffTimeLine('DROPPED_OFF', '2026-12-13T10:40:00Z')).toEqual({
-      labelKey: 'delivered',
-      value: '2026-12-13T10:40:00Z',
-    })
+// Spec 0096 split the one drop off line in two: the delivered moment stands on its step, the asked time under More.
+describe('deliveredAt and dropoffAskedAt (row 242, spec 0096)', () => {
+  it('reads dropoffReadyAt as the delivered moment on a delivered order, never as the time asked', () => {
+    expect(deliveredAt('DROPPED_OFF', '2026-12-13T10:40:00Z')).toBe('2026-12-13T10:40:00Z')
+    expect(dropoffAskedAt('DROPPED_OFF', '2026-12-13T10:40:00Z')).toBeNull()
+    expect(deliveredAt('DROPPED_OFF', null)).toBeNull()
   })
 
   it.each([...BEFORE_PICKUP, ...RIDER_HAS_THE_FOOD, 'CANCELED', 'FAILED'])(
-    'names it "Drop off time asked" for %s, carrying dropoffReadyAt',
+    'reads it as the time asked for %s, never as delivered',
     (status) => {
-      expect(dropoffTimeLine(status, '2026-12-13T11:00:00Z')).toEqual({
-        labelKey: 'dropoffAsked',
-        value: '2026-12-13T11:00:00Z',
-      })
-      expect(dropoffTimeLine(status, null)).toEqual({ labelKey: 'dropoffAsked', value: null })
+      expect(dropoffAskedAt(status, '2026-12-13T11:00:00Z')).toBe('2026-12-13T11:00:00Z')
+      expect(dropoffAskedAt(status, null)).toBeNull()
+      expect(deliveredAt(status, '2026-12-13T11:00:00Z')).toBeNull()
     },
   )
 })

@@ -55,10 +55,9 @@ const WORDS = {
   en: {
     erased: 'Customer details erased',
     pickup: 'Pickup',
-    dropoff: 'Dropoff',
-    notes: 'Notes',
-    name: 'Name',
-    customerRows: ['Recipient', 'Phone', 'Floor', 'Doorbell', 'Notes'],
+    customer: 'Customer',
+    pickupNote: 'Pickup note',
+    customerRows: ['Floor', 'Doorbell', 'Note', 'Note as first sent'],
     report: 'Report a product',
     sentReports: 'Reports you sent',
     complain: 'Complain about the rider',
@@ -70,10 +69,9 @@ const WORDS = {
   el: {
     erased: 'Τα στοιχεία του πελάτη διαγράφηκαν',
     pickup: 'Παραλαβή',
-    dropoff: 'Παράδοση',
-    notes: 'Σημειώσεις',
-    name: 'Όνομα',
-    customerRows: ['Παραλήπτης', 'Τηλέφωνο', 'Όροφος', 'Κουδούνι', 'Σημειώσεις'],
+    customer: 'Πελάτης',
+    pickupNote: 'Σημείωση παραλαβής',
+    customerRows: ['Όροφος', 'Κουδούνι', 'Σημείωση', 'Σημείωση όπως στάλθηκε αρχικά'],
     report: 'Αναφορά προϊόντος',
     sentReports: 'Αναφορές που στείλατε',
     complain: 'Παράπονο για τον διανομέα',
@@ -187,6 +185,9 @@ function section(heading: string): HTMLElement {
   return found
 }
 
+// The closed More box of the order's page (spec 0096, AC-20), where the pickup's details are.
+const more = () => screen.getByTestId('order-more')
+
 // The value beside a label in a section's list.
 const valueOf = (within_: HTMLElement, label: string) =>
   within(within_).getByText(label, { selector: 'dt' }).nextElementSibling?.textContent
@@ -196,7 +197,8 @@ const labelsOf = (within_: HTMLElement) => Array.from(within_.querySelectorAll('
 // AC-5: never a blank, "undefined" or "null" where the customer was.
 function expectNoHoles(container: HTMLElement) {
   expect(container.textContent).not.toMatch(/undefined|null|NaN|Invalid Date|\[object/)
-  container.querySelectorAll('p, dd, li, span').forEach((element) => {
+  // aria-hidden: the steps' marks and lines are drawings, with no words on purpose.
+  container.querySelectorAll('p, dd, li, span:not([aria-hidden])').forEach((element) => {
     if (element.children.length === 0) expect(element.textContent?.trim()).not.toBe('')
   })
 }
@@ -288,20 +290,23 @@ describe.each<Lang>(['en', 'el'])('an order whose customer was erased (spec 0078
   })
 
   describe("the order's page", () => {
-    it('Dropoff holds only the line and the town, with no row for a detail that is gone', async () => {
+    it('Customer holds only the line and the town, with no row or phone link for a detail that is gone', async () => {
       const { container } = await showOrderPage(erase(heldOrder()), lang)
 
-      const dropoff = section(words.dropoff)
-      expect(Array.from(dropoff.children).map((line) => line.textContent)).toEqual([words.dropoff, words.erased, 'Volos'])
-      for (const label of words.customerRows) expect(within(dropoff).queryByText(label)).not.toBeInTheDocument()
+      const customer = section(words.customer)
+      expect(Array.from(customer.children).map((line) => line.textContent)).toEqual([words.customer, words.erased, 'Volos'])
+      for (const label of words.customerRows) expect(within(customer).queryByText(label)).not.toBeInTheDocument()
+      // AC-18: nothing to call.
+      expect(within(customer).queryByRole('link')).not.toBeInTheDocument()
+      expect(container.querySelector('a[href^="tel:"]')).toBeNull()
       expectNoHoles(container)
     })
 
-    it('Dropoff holds the line alone when no town is left, with no dash under it', async () => {
+    it('Customer holds the line alone when no town is left, with no dash under it', async () => {
       await showOrderPage(withoutTown(erase(heldOrder())), lang)
 
-      expect(Array.from(section(words.dropoff).children).map((line) => line.textContent)).toEqual([
-        words.dropoff,
+      expect(Array.from(section(words.customer).children).map((line) => line.textContent)).toEqual([
+        words.customer,
         words.erased,
       ])
     })
@@ -309,10 +314,9 @@ describe.each<Lang>(['en', 'el'])('an order whose customer was erased (spec 0078
     it("Pickup keeps the restaurant's own details, and its note says the line instead of a dash", async () => {
       await showOrderPage(erase(heldOrder()), lang)
 
-      const pickup = section(words.pickup)
-      expect(valueOf(pickup, words.notes)).toBe(words.erased)
-      expect(within(pickup).getByText('Ermou 120, Volos')).toBeInTheDocument()
-      expect(within(pickup).getByText('+302421012345')).toBeInTheDocument()
+      expect(valueOf(more(), words.pickupNote)).toBe(words.erased)
+      expect(valueOf(more(), words.pickup)).toContain('Ermou 120, Volos')
+      expect(more()).toHaveTextContent('+302421012345')
     })
 
     it('offers no product report, whose items are gone, and still shows the ones already sent', async () => {
@@ -363,7 +367,7 @@ it.each(['CANCELED', 'FAILED'])('AC-5: an erased order that ended as %s says it 
   list.unmount()
 
   await showOrderPage(order)
-  expect(within(section('Dropoff')).getByText(WORDS.en.erased)).toBeInTheDocument()
+  expect(within(section('Customer')).getByText(WORDS.en.erased)).toBeInTheDocument()
 })
 
 // `customerErasedAt` null: the customer is still held. Absent: a server older than this spec.
@@ -428,30 +432,31 @@ describe.each<[string, Partial<PartnerDeliveryDto>]>([
   it("the order's page shows every detail, the pickup note and the product report", async () => {
     await showOrderPage(heldOrder(field))
 
-    const dropoff = section('Dropoff')
-    expect(valueOf(dropoff, 'Recipient')).toBe('Vassilis Spanoulis')
-    expect(valueOf(dropoff, 'Phone')).toBe('+306911223344')
-    expect(valueOf(dropoff, 'Floor')).toBe('4')
-    expect(valueOf(dropoff, 'Doorbell')).toBe('Spanoulis')
-    expect(within(dropoff).getByText('Iasonos 80, Volos')).toBeInTheDocument()
-    expect(valueOf(section('Pickup'), 'Notes')).toBe('Bag for Spanoulis')
+    const customer = section('Customer')
+    expect(within(customer).getByText('Vassilis Spanoulis', { selector: 'p' })).toBeInTheDocument()
+    expect(within(customer).getByRole('link', { name: '+306911223344' })).toHaveAttribute('href', 'tel:+306911223344')
+    expect(valueOf(customer, 'Floor')).toBe('4')
+    expect(valueOf(customer, 'Doorbell')).toBe('Spanoulis')
+    expect(within(customer).getByText('Iasonos 80, Volos')).toBeInTheDocument()
+    expect(valueOf(more(), 'Pickup note')).toBe('Bag for Spanoulis')
     expect(screen.getByRole('button', { name: 'Report a product' })).toBeInTheDocument()
   })
 
-  it('a drop off with a business is headed by the business, the person stays in Recipient', async () => {
+  it('a drop off with a business is headed by the business, the person named under it', async () => {
     const order = heldOrder(field)
     await showOrderPage({ ...order, dropoff: { ...order.dropoff!, dropoffBusinessName: 'Spanoulis Books' } })
 
-    const dropoff = section('Dropoff')
-    expect(within(dropoff).getByText('Spanoulis Books')).toBeInTheDocument()
-    expect(valueOf(dropoff, 'Recipient')).toBe('Vassilis Spanoulis')
+    const customer = section('Customer')
+    const business = within(customer).getByText('Spanoulis Books')
+    expect(business.nextElementSibling).toHaveTextContent('Vassilis Spanoulis')
   })
 
-  it('a pickup with no note still reads as a dash', async () => {
+  it('a pickup with no note has no note line (AC-20: an empty value is left out)', async () => {
     const order = heldOrder(field)
     await showOrderPage({ ...order, pickup: { ...order.pickup!, pickupNotes: null } })
 
-    expect(valueOf(section('Pickup'), 'Notes')).toBe('—')
+    expect(within(more()).queryByText('Pickup note')).not.toBeInTheDocument()
+    expect(valueOf(more(), 'Pickup')).toContain('Ermou 120, Volos')
   })
 
   it('a leg that was never sent can still be priced and sent', async () => {

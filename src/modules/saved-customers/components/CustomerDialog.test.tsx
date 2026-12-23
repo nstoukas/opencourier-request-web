@@ -580,7 +580,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
         />,
       )
 
-      expect(screen.getByPlaceholderText('Search address to auto-fill')).toHaveValue('Κουμουνδούρου 20, Βόλος')
+      expect(screen.getByPlaceholderText('Search address')).toHaveValue('Κουμουνδούρου 20, Βόλος')
     })
 
     it('AC-1, AC-2, AC-7, AC-9 & review Minor 5: kept typed number shows the line, dialog Clear keeps the pin and the line, confirm clears it, and Save sends the numbered addressLine1 and composed formattedAddress', async () => {
@@ -599,7 +599,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
       fireEvent.change(screen.getByLabelText(/^Name$/i), { target: { value: 'Μαρία' } })
       fireEvent.change(screen.getByLabelText(/^Phone$/i), { target: { value: '6912345678' } })
 
-      const searchInput = screen.getByPlaceholderText('Search address to auto-fill')
+      const searchInput = screen.getByPlaceholderText('Search address')
       fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου 20' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
       fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου\s*Βόλος/ }))
@@ -647,7 +647,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
         />,
       )
 
-      const searchInput = screen.getByPlaceholderText('Search address to auto-fill')
+      const searchInput = screen.getByPlaceholderText('Search address')
       // First pick without number
       fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
@@ -681,7 +681,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
         />,
       )
 
-      const searchInput = screen.getByPlaceholderText('Search address to auto-fill')
+      const searchInput = screen.getByPlaceholderText('Search address')
       fireEvent.change(searchInput, { target: { value: 'Κουμουνδούρου 20' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
       fireEvent.click(await screen.findByRole('button', { name: /Κουμουνδούρου\s*Βόλος/ }))
@@ -768,7 +768,7 @@ describe('CustomerDialog (spec 0016, AC-1, AC-3, AC-6 & review fixes)', () => {
         />,
       )
 
-      fireEvent.change(screen.getByPlaceholderText('Search address to auto-fill'), {
+      fireEvent.change(screen.getByPlaceholderText('Search address'), {
         target: { value: 'Κουμουνδούρου & Ιάσονος' },
       })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))

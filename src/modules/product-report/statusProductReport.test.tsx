@@ -165,9 +165,7 @@ describe('DeliveryStatusPage product reporting (spec 0032 AC-9, row 247)', () =>
     })
 
     // Thanks line announces with role="status", button returns beside it, and the sent list shows the report
-    expect(screen.getByRole('status')).toHaveTextContent(
-      'Thank you. The co-op has your report.',
-    )
+    expect(screen.getByText('Thank you. The co-op has your report.')).toHaveAttribute('role', 'status')
     expect(screen.getByRole('button', { name: 'Report a product' })).toBeInTheDocument()
     const list = await screen.findByRole('list', { name: 'Reports you sent' })
     expect(within(list).getByRole('listitem')).toHaveTextContent('Missing item · Garlic Bread')

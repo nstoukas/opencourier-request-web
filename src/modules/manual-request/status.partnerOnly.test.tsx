@@ -43,16 +43,16 @@ describe.each([
     global.fetch = originalFetch
   })
 
-  it("shows the restaurant's sections and the All deliveries link", async () => {
+  it("shows the restaurant's sections and the link back to My Orders", async () => {
     render(
       <I18nextProvider i18n={createI18n('en')}>
         <DeliveryStatusPage />
       </I18nextProvider>,
     )
 
-    // "Schedule" and "Recipient" exist only in the restaurant's view.
-    expect(await screen.findByText('Schedule')).toBeInTheDocument()
-    expect(screen.getByText('Recipient')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'All deliveries' })).toHaveAttribute('href', '/manual-request/deliveries')
+    // The steps and the customer of spec 0096's page.
+    expect(await screen.findByRole('heading', { name: 'Steps' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Customer' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'My Orders' })).toHaveAttribute('href', '/manual-request/deliveries')
   })
 })

@@ -86,8 +86,8 @@ describe('ESLint guard for request-web i18n and repo cleanliness (row 129, decis
     expect(i18nErrors).toEqual([])
   })
 
-  it('(e) package.json configures lint with --max-warnings <= 2, lint:fix carries the same number, and the real repo lints with 0 errors (row 133)', async () => {
-    // 1. Verify package.json configures ESLint over src with max warnings <= 2 (the two logo <img> warnings)
+  it('(e) package.json configures lint with --max-warnings <= 1, lint:fix carries the same number, and the real repo lints with 0 errors (row 133)', async () => {
+    // 1. Verify package.json configures ESLint over src with max warnings <= 1 (the sign's one <img> warning; spec 0096 removed the other)
     // and that lint:fix carries the exact same number (row 133, decision 133.1)
     const pkgPath = path.join(repoRoot, 'package.json')
     const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
@@ -104,8 +104,8 @@ describe('ESLint guard for request-web i18n and repo cleanliness (row 129, decis
     const maxWarnings = Number(maxWarningsMatch[1])
     const fixMaxWarnings = Number(fixMaxWarningsMatch[1])
 
-    // The limit must be 2 or lower and lint:fix must carry the same number
-    expect(maxWarnings).toBeLessThanOrEqual(2)
+    // The limit must be 1 or lower and lint:fix must carry the same number
+    expect(maxWarnings).toBeLessThanOrEqual(1)
     expect(fixMaxWarnings).toBe(maxWarnings)
 
     // 2. Run ESLint over the real repo src directory and assert errorCount is 0
@@ -116,7 +116,7 @@ describe('ESLint guard for request-web i18n and repo cleanliness (row 129, decis
     const totalWarnings = results.reduce((acc, r) => acc + r.warningCount, 0)
 
     expect(totalErrors).toBe(0)
-    // Warnings are bounded by the measured baseline in package.json (at most 2)
+    // Warnings are bounded by the measured baseline in package.json (at most 1)
     expect(totalWarnings).toBeLessThanOrEqual(maxWarnings)
   }, 30000)
 

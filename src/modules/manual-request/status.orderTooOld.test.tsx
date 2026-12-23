@@ -6,6 +6,7 @@ import '@testing-library/jest-dom'
 import { render, screen } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import DeliveryStatusPage from '../../pages/manual-request/[deliveryId]/status'
+import { el } from '../../i18n/resources/el'
 import { createI18n } from '../../i18n/createI18n'
 
 const mockRouter = {
@@ -164,7 +165,9 @@ describe('DeliveryStatusPage: order older than history period (row 292)', () => 
 
     const { container } = renderStatusPage('el')
 
-    expect(await screen.findByText('Η παραγγελία δεν φόρτωσε. Δοκιμάστε ξανά σε λίγο.')).toBeInTheDocument()
+    // Spec 0096 (AC-3): the title, then this app's own line, and Try again.
+    expect(await screen.findByText('Η παραγγελία δεν φόρτωσε')).toBeInTheDocument()
+    expect(screen.getByText(el.common.checkConnection)).toBeInTheDocument()
     expect(screen.queryByText('Internal server error')).not.toBeInTheDocument()
     expectNoRawTokens(container)
   })

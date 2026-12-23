@@ -150,7 +150,8 @@ describe('CustomersPage', () => {
 
     render(<CustomersPage />)
 
-    expect(screen.getByLabelText('Loading customers')).toBeInTheDocument()
+    // One "Loading" for a screen reader, said once (spec 0096, AC-3).
+    expect(screen.getByRole('status')).toHaveTextContent('Loading')
   })
 
   it('renders error state when fetch fails, and clicking Try again retries load', async () => {
@@ -158,7 +159,7 @@ describe('CustomersPage', () => {
 
     render(<CustomersPage />)
 
-    expect(await screen.findByText('Your saved customers could not be loaded.')).toBeInTheDocument()
+    expect(await screen.findByText('Your saved customers did not load')).toBeInTheDocument()
 
     // Second call will succeed
     ;(listSavedCustomers as jest.Mock).mockResolvedValueOnce({
@@ -183,7 +184,8 @@ describe('CustomersPage', () => {
     expect(
       await screen.findByText(/Customers you save from an order appear here\./i),
     ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Add a customer/i })).toBeInTheDocument()
+    expect(screen.getByText('No customers yet')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Add customer' })).toBeInTheDocument()
   })
 
   it('renders no match state when searching yields no results', async () => {
@@ -201,7 +203,7 @@ describe('CustomersPage', () => {
     // Wait for debounce (300ms)
     await waitFor(
       () => {
-        expect(screen.getByText('No saved customer matches.')).toBeInTheDocument()
+        expect(screen.getByText('No saved customer matches')).toBeInTheDocument()
       },
       { timeout: 1000 },
     )
@@ -354,8 +356,8 @@ describe('CustomersPage', () => {
 
     await screen.findByText('Giannis Antetokounmpo')
 
-    // Click Add button
-    const addBtn = screen.getByRole('button', { name: /^Add$/i })
+    // Click Add customer
+    const addBtn = screen.getByRole('button', { name: 'Add customer' })
     fireEvent.click(addBtn)
 
     expect(screen.getByTestId('mock-customer-dialog')).toHaveTextContent('Add New Customer')
@@ -374,7 +376,7 @@ describe('CustomersPage', () => {
     expect(screen.queryByTestId('mock-customer-dialog')).not.toBeInTheDocument()
   })
 
-  it("each Edit button's accessible name is 'Edit <that customer's name>', differs per card, and clicking opens that customer's edit dialog", async () => {
+  it("each Edit button's accessible name is 'Edit: <that customer's name>', differs per card, and clicking opens that customer's edit dialog", async () => {
     // When two or more customers are listed, each card's Edit button must uniquely identify the customer for screen readers
     ;(listSavedCustomers as jest.Mock).mockResolvedValue({
       items: [customer1, mariaCustomer],
@@ -386,9 +388,9 @@ describe('CustomersPage', () => {
     await screen.findByText('Giannis Antetokounmpo')
     await screen.findByText('Maria Papadopoulou')
 
-    // Each Edit button has an accessible name of 'Edit <customer name>'
-    const editGiannisBtn = screen.getByRole('button', { name: 'Edit Giannis Antetokounmpo' })
-    const editMariaBtn = screen.getByRole('button', { name: 'Edit Maria Papadopoulou' })
+    // Each Edit button has an accessible name of 'Edit: <customer name>'
+    const editGiannisBtn = screen.getByRole('button', { name: 'Edit: Giannis Antetokounmpo' })
+    const editMariaBtn = screen.getByRole('button', { name: 'Edit: Maria Papadopoulou' })
 
     expect(editGiannisBtn).toBeInTheDocument()
     expect(editMariaBtn).toBeInTheDocument()
@@ -423,8 +425,8 @@ describe('CustomersPage', () => {
 
     await screen.findByText('Giannis Antetokounmpo')
 
-    // Click Edit on second card (Kostas Sloukas) using accessible name 'Edit <name>'
-    const editBtn = screen.getByRole('button', { name: 'Edit Kostas Sloukas' })
+    // Click Edit on second card (Kostas Sloukas) using accessible name 'Edit: <name>'
+    const editBtn = screen.getByRole('button', { name: 'Edit: Kostas Sloukas' })
     fireEvent.click(editBtn)
 
     expect(screen.getByTestId('mock-customer-dialog')).toHaveTextContent('Edit: Kostas Sloukas')
@@ -455,8 +457,8 @@ describe('CustomersPage', () => {
 
     await screen.findByText('Giannis Antetokounmpo')
 
-    // Click Edit on first card (Giannis Antetokounmpo) using accessible name 'Edit <name>'
-    const editBtn = screen.getByRole('button', { name: 'Edit Giannis Antetokounmpo' })
+    // Click Edit on first card (Giannis Antetokounmpo) using accessible name 'Edit: <name>'
+    const editBtn = screen.getByRole('button', { name: 'Edit: Giannis Antetokounmpo' })
     fireEvent.click(editBtn)
 
     // Simulate 404 response in dialog
@@ -485,8 +487,8 @@ describe('CustomersPage', () => {
 
     await screen.findByText('Giannis Antetokounmpo')
 
-    // Click delete on Giannis (aria-label="Delete Giannis Antetokounmpo")
-    const deleteBtn = screen.getByRole('button', { name: 'Delete Giannis Antetokounmpo' })
+    // Click delete on Giannis (aria-label="Delete: Giannis Antetokounmpo")
+    const deleteBtn = screen.getByRole('button', { name: 'Delete: Giannis Antetokounmpo' })
     fireEvent.click(deleteBtn)
 
     // AlertDialog appears asking with customer name
@@ -524,7 +526,7 @@ describe('CustomersPage', () => {
 
     await screen.findByText('Giannis Antetokounmpo')
 
-    const deleteBtn = screen.getByRole('button', { name: 'Delete Giannis Antetokounmpo' })
+    const deleteBtn = screen.getByRole('button', { name: 'Delete: Giannis Antetokounmpo' })
     fireEvent.click(deleteBtn)
 
     const confirmDeleteBtn = screen.getByRole('button', { name: /^Delete$/i })
@@ -548,7 +550,7 @@ describe('CustomersPage', () => {
       })
     }
 
-    it('shows common.tooManyRequests instead of customers.loadFailed when the list load answers 429', async () => {
+    it('shows common.tooManyRequests under the failed title when the list load answers 429', async () => {
       ;(listSavedCustomers as jest.Mock).mockRejectedValueOnce(makeTooManyRequestsError())
 
       render(<CustomersPage />)
@@ -556,7 +558,9 @@ describe('CustomersPage', () => {
       expect(
         await screen.findByText('Too many requests. Wait a minute and try again.'),
       ).toBeInTheDocument()
-      expect(screen.queryByText('Your saved customers could not be loaded.')).not.toBeInTheDocument()
+      // Spec 0096 (AC-3): the title says what did not load, and the line says why, not the connection's line.
+      expect(screen.getByText('Your saved customers did not load')).toBeInTheDocument()
+      expect(screen.queryByText(/internet connection|Check your connection/i)).not.toBeInTheDocument()
       expect(screen.queryByText(/ThrottlerException/)).not.toBeInTheDocument()
 
       // Clicking Try again retries the load and renders customers once accepted.

@@ -697,3 +697,57 @@ describe('SignInScreen component', () => {
     })
   })
 })
+
+describe('SignInScreen colours and titles (spec 0096, AC-27)', () => {
+  const login = api.loginPartner as jest.Mock
+
+  beforeEach(() => {
+    jest.clearAllMocks()
+    forgetChosenBeforeSignIn()
+  })
+
+  function submit(email = 'chef@volos.gr', password = 'longenough') {
+    fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: email } })
+    fireEvent.change(screen.getByLabelText(/^Password/i), { target: { value: password } })
+    fireEvent.click(screen.getByRole('button', { name: 'Sign In' }))
+  }
+
+  const failing = (status?: number) => Object.assign(new Error('raw'), status ? { status } : {})
+
+  it.each([undefined, 500, 503])('no answer (status %p) is yellow, not red, and keeps the email', async (status) => {
+    login.mockRejectedValue(failing(status))
+    render(<SignInScreen onSignedIn={jest.fn()} />)
+    submit()
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveClass('bg-warning-soft')
+    expect(alert).not.toHaveClass('text-destructive')
+    expect(screen.getByLabelText(/^Email/i)).toHaveValue('chef@volos.gr')
+  })
+
+  it.each([401, 429])('a refusal (%i) is red, not yellow, and keeps the email', async (status) => {
+    login.mockRejectedValue(failing(status))
+    render(<SignInScreen onSignedIn={jest.fn()} />)
+    submit()
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveClass('text-destructive')
+    expect(alert).not.toHaveClass('bg-warning-soft')
+    expect(screen.getByLabelText(/^Email/i)).toHaveValue('chef@volos.gr')
+  })
+
+  it('an ended session is told in blue, as a status and not an alert', () => {
+    render(<SignInScreen onSignedIn={jest.fn()} notice="Your session ended. Sign in again." />)
+
+    const notice = screen.getByText('Your session ended. Sign in again.').closest('[role="status"]')
+    expect(notice).toHaveClass('bg-info-soft')
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('a first visit has no box at all', () => {
+    render(<SignInScreen onSignedIn={jest.fn()} />)
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  })
+})

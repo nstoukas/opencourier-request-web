@@ -100,7 +100,7 @@ describe('order page item marks (spec 0028 AC-6)', () => {
   it("an order with only the single Package placeholder reads 'No items listed' with the size and no badge", () => {
     renderWithItems([{ name: 'Package', quantity: 1, size: 'SMALL' }])
 
-    expect(screen.getByText('Items')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Order' })).toBeInTheDocument()
     const row = rowOf('No items listed')
     expect(row).toHaveTextContent('No items listed')
     expect(row).toHaveTextContent('Small')
@@ -112,8 +112,9 @@ describe('order page item marks (spec 0028 AC-6)', () => {
     expect(within(row).getByText('No items listed').children).toHaveLength(0)
   })
 
-  it('an order with no items shows no Items list', () => {
+  it('an order with no items shows no list of items', () => {
     renderWithItems(undefined)
-    expect(screen.queryByText('Items')).not.toBeInTheDocument()
+    const section = screen.getByRole('heading', { name: 'Order' }).closest('section')!
+    expect(section.querySelector('ul')).toBeNull()
   })
 })

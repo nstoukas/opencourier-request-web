@@ -628,15 +628,14 @@ describe('DeliveriesPage (/manual-request/deliveries/index.tsx)', () => {
       return screen.findByRole('dialog')
     }
 
-    it('the edit dialog offers no pickup "Ready At" field (the dropoff one stays)', async () => {
-      const dialog = await openEditDialog({})
+    it('the edit dialog offers no pickup "Ready At" field (the asked drop off time stays, by that name)', async () => {
+      const dialog = await openEditDialog({ dropoffReadyAt: '2026-11-03T13:30:00Z' })
 
       expect(dialog.querySelector('#edit-pickup-ready')).toBeNull()
-      // The only "Ready At" left is the dropoff one.
-      const readyAtLabels = within(dialog).getAllByText(/Ready At/)
-      expect(readyAtLabels).toHaveLength(1)
-      expect(readyAtLabels[0].closest('label')).toHaveAttribute('for', 'edit-dropoff-ready')
-      expect(within(dialog).getByLabelText(/Deadline/, { selector: '#edit-pickup-deadline' })).toBeInTheDocument()
+      // Spec 0096 (AC-23): it never moves the ready promise, so it is not called "Ready At".
+      expect(within(dialog).queryByText(/Ready At/)).not.toBeInTheDocument()
+      expect(within(dialog).getByLabelText('Drop off time asked')).toHaveAttribute('id', 'edit-dropoff-ready')
+      expect(within(dialog).getByLabelText('Pickup deadline', { selector: '#edit-pickup-deadline' })).toBeInTheDocument()
     })
 
     it('Save leaves out pickupReadyAt when a ready time was stored (the edit never moves the ready time)', async () => {

@@ -1,6 +1,7 @@
 import React from 'react'
 import '@testing-library/jest-dom'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { en } from '../../i18n/resources/en'
 import DeliveryStatusPage from '../../pages/manual-request/[deliveryId]/status'
 import {
   useGetManualRequestDeliveryQuery,
@@ -54,7 +55,7 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
     ;(useCancelManualRequestDeliveryMutation as jest.Mock).mockReturnValue([mockCancel, { isLoading: false }])
   })
 
-  it('renders status through StatusBadge and schedule facts through DetailList', () => {
+  it('renders status through StatusBadge, the ready line, the asked time and the rider', () => {
     ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue({
       data: {
         id: 'del-xyz-789',
@@ -66,7 +67,7 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
         readyAt: '2026-09-30T10:20:00Z',
         foodReadyAt: null,
         pickupDeadlineAt: '2026-09-30T10:30:00Z',
-        dropoffReadyAt: null,
+        dropoffReadyAt: '2026-09-30T10:40:00Z',
         dropoffEta: '2026-09-30T10:45:00Z',
         dropoffDeadlineAt: '2026-09-30T11:00:00Z',
         courier: {
@@ -94,15 +95,12 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
     const { container } = render(<DeliveryStatusPage />)
 
     // Clause 2 assertion: StatusBadge renders "Rider coming" with data-status="ACCEPTED" and secondary variant
-    expect(screen.getByText('Rider coming')).toBeInTheDocument()
     const badge = container.querySelector('[data-status="ACCEPTED"]')
-    expect(badge).toBeInTheDocument()
+    expect(badge).toHaveTextContent('Rider coming')
     expect(badge).toHaveClass('bg-secondary')
     // Raw enum text ACCEPTED should not appear bare
     expect(screen.queryByText('ACCEPTED')).not.toBeInTheDocument()
 
-    // Schedule rendered through DetailList
-    expect(screen.getByText('Schedule')).toBeInTheDocument()
     // Spec 0023 (AC-8): the "Pickup ready" row (pickupReadyAt) became the ready line, from readyAt
     // (10:20Z is 13:20 in Athens), with its buttons.
     expect(screen.queryByText('Pickup ready')).not.toBeInTheDocument()
@@ -110,10 +108,10 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
     expect(screen.getByRole('button', { name: '+10' })).toBeInTheDocument()
     expect(screen.getByText('Drop off time asked')).toBeInTheDocument()
 
-    // Courier details rendered through DetailList; Row 241 removes the internal courier ID from the page
-    expect(screen.getByText('Courier')).toBeInTheDocument()
+    // The rider's name and a phone that calls; Row 241 removes the internal courier ID from the page
+    expect(screen.getByRole('heading', { name: 'Rider' })).toBeInTheDocument()
     expect(screen.getByText('Dimitris P.')).toBeInTheDocument()
-    expect(screen.getByText('+30 6900000000')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: '+30 6900000000' })).toHaveAttribute('href', 'tel:+306900000000')
     expect(screen.queryByText('courier-42')).not.toBeInTheDocument()
     expect(screen.queryByText('Courier ID')).not.toBeInTheDocument()
 
@@ -144,7 +142,7 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
     expect(newOrderLink).toHaveClass('h-12')
   })
 
-  it('renders StatusBadge and disables cancel button for terminal status (DROPPED_OFF)', () => {
+  it('renders StatusBadge and offers no cancel button for terminal status (DROPPED_OFF)', () => {
     ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue({
       data: {
         id: 'del-xyz-789',
@@ -164,10 +162,7 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
     expect(badge).toHaveTextContent('Delivered')
     expect(badge).toHaveClass('bg-primary')
 
-    // Terminal status message and disabled button
-    expect(screen.getByText('This delivery can no longer be cancelled.')).toBeInTheDocument()
-    const cancelBtn = screen.getByRole('button', { name: /Cancel delivery/i })
-    expect(cancelBtn).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Cancel delivery/i })).not.toBeInTheDocument()
   })
 
   it('renders StatusBadge with destructive variant for CANCELED status', () => {
@@ -185,15 +180,13 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
 
     const { container } = render(<DeliveryStatusPage />)
 
-    expect(screen.getByText('Cancelled')).toBeInTheDocument()
     const badge = container.querySelector('[data-status="CANCELED"]')
-    expect(badge).toBeInTheDocument()
+    expect(badge).toHaveTextContent('Cancelled')
     expect(badge).toHaveClass('bg-destructive')
-    expect(screen.getByText('This delivery can no longer be cancelled.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Cancel delivery/i })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Cancel delivery/i })).not.toBeInTheDocument()
   })
 
-  it('renders StatusBadge and disables cancel button for FAILED status', () => {
+  it('offers no cancel button for FAILED status', () => {
     ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue({
       data: {
         id: 'del-xyz-789',
@@ -208,8 +201,7 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
 
     render(<DeliveryStatusPage />)
 
-    expect(screen.getByText('This delivery can no longer be cancelled.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Cancel delivery/i })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: /Cancel delivery/i })).not.toBeInTheDocument()
   })
 
   it('calls cancel mutation when cancel button is clicked and confirmed in dialog', async () => {
@@ -385,7 +377,7 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
   })
 
   describe('spec 0016: Floor and Doorbell rows', () => {
-    it('renders Floor and Doorbell values when present, and dash when absent', () => {
+    it('renders Floor and Doorbell values when present, and leaves the rows out when absent', () => {
       ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue({
         data: {
           id: 'del-xyz-789',
@@ -416,7 +408,7 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       expect(screen.getByText('Doorbell')).toBeInTheDocument()
       expect(screen.getByText('Papadopoulou')).toBeInTheDocument()
 
-      // When absent (null / undefined): renders '—'
+      // When absent (null / undefined): the row is left out (spec 0096, AC-18)
       ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue({
         data: {
           id: 'del-xyz-789',
@@ -439,7 +431,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       })
 
       rerender(<DeliveryStatusPage />)
-      expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(2)
+      expect(screen.queryByText('Floor')).not.toBeInTheDocument()
+      expect(screen.queryByText('Doorbell')).not.toBeInTheDocument()
     })
   })
 
@@ -458,13 +451,15 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
 
       render(<DeliveryStatusPage />)
 
+      expect(screen.getByText('The order did not load')).toBeInTheDocument()
       expect(
         screen.getByText('This order is older than 1 day. The co-op can look it up for you.')
       ).toBeInTheDocument()
     })
 
     it('shows general line for 500, generic Request failed HTTP 4xx, network errors, and timeouts', () => {
-      const generalLine = 'The order could not be loaded. Try again in a moment.'
+      // A title and a line (spec 0096, AC-3); never the raw text of a 500, a timeout or a lost network.
+      const generalLine = en.common.checkConnection
 
       // 500 status code
       ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue({
@@ -475,7 +470,9 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       })
 
       const { rerender } = render(<DeliveryStatusPage />)
+      expect(screen.getByText('The order did not load')).toBeInTheDocument()
       expect(screen.getByText(generalLine)).toBeInTheDocument()
+      expect(document.body).not.toHaveTextContent('Request failed')
 
       // 500 status code with server internal error text
       ;(useGetManualRequestDeliveryQuery as jest.Mock).mockReturnValue({
@@ -536,13 +533,13 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       render(<DeliveryStatusPage />)
 
       // Order details remain on screen
-      expect(screen.getByText('Rider coming')).toBeInTheDocument()
+      expect(document.querySelector('[data-status="ACCEPTED"]')).toHaveTextContent('Rider coming')
       expect(screen.getByText('Taverna Volos')).toBeInTheDocument()
       expect(screen.getAllByText('Elena K.').length).toBeGreaterThanOrEqual(1)
 
       // Status role refresh notice is shown
-      const notice = screen.getByRole('status')
-      expect(notice).toHaveTextContent('Could not refresh just now. It tries again in 30 seconds.')
+      const notice = screen.getByText('Could not refresh just now. It tries again in 30 seconds.')
+      expect(notice.closest('[role="status"]')).not.toBeNull()
     })
   })
 
@@ -565,7 +562,7 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       })
     }
 
-    it('in the Schedule section: "Ready at 14:32" from readyAt (not pickupReadyAt) with +5, +10, +15 and Food ready', () => {
+    it('among the order\'s buttons: "Ready at 14:32" from readyAt (not pickupReadyAt) with +5, +10, +15 and Food ready', () => {
       orderWith({})
 
       render(<DeliveryStatusPage />)
@@ -576,9 +573,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       for (const name of ['+5', '+10', '+15', 'Food ready']) {
         expect(within(controls).getByRole('button', { name })).toBeEnabled()
       }
-      // It sits in the Schedule section.
-      const schedule = screen.getByText('Schedule').closest('section')!
-      expect(schedule).toContainElement(controls)
+      // It sits with the order's buttons, under the sentence (spec 0096, AC-14).
+      expect(screen.getByTestId('order-actions')).toContainElement(controls)
     })
 
     it('food marked ready: "Food ready at 14:30" and no ready buttons', () => {
@@ -670,8 +666,8 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
       const codeElement = screen.getByTestId('order-code')
       expect(codeElement).toBeInTheDocument()
       expect(codeElement).toHaveTextContent('#456789')
-      expect(codeElement).toHaveClass('block', 'font-mono', 'text-4xl', 'font-bold')
-      expect(screen.getByText(/Order code/)).toBeInTheDocument()
+      expect(codeElement).toHaveClass('block', 'font-mono', 'text-5xl', 'font-bold')
+      expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Order #456789')
 
       // Row 241: the full internal delivery id is no longer shown under the big code
       expect(screen.queryByText('cly123456789')).not.toBeInTheDocument()
@@ -710,9 +706,9 @@ describe('DeliveryStatusPage (/manual-request/[deliveryId]/status.tsx)', () => {
 
       render(<DeliveryStatusPage />)
 
-      // Neither the order code badge nor the "Order code" label should be rendered
+      // No code at all, so the heading is the word alone
       expect(screen.queryByTestId('order-code')).not.toBeInTheDocument()
-      expect(screen.queryByText(/Order code/)).not.toBeInTheDocument()
+      expect(screen.getByRole('heading', { level: 1 })).not.toHaveTextContent('#')
     })
   })
 })

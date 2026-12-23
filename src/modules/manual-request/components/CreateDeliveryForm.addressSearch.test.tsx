@@ -617,3 +617,117 @@ describe('CreateDeliveryForm — own address service via backend (spec 0073, AC-
     })
   })
 })
+
+// Spec 0096 (AC-26): the postal code has no box in the order form either. Checked on what pricing sends.
+describe('CreateDeliveryForm: the postal code (spec 0096, AC-26)', () => {
+  const mockCreateQuote = jest.fn()
+  const originalFetch = global.fetch
+  const resultWith = (postcode: string) => ({
+    place_id: 1,
+    lat: '39.3601',
+    lon: '22.9412',
+    display_name: `Ermou 7, Volos, ${postcode}, Greece`,
+    address: { road: 'Ermou', house_number: '7', city: 'Volos', postcode, country_code: 'gr' },
+  })
+
+  beforeEach(() => {
+    jest.resetAllMocks()
+    ;(usePartnerProfileQuery as jest.Mock).mockReturnValue({ data: fixtureProfile, isLoading: false })
+    ;(useCreateManualRequestQuoteMutation as jest.Mock).mockReturnValue([mockCreateQuote, { isLoading: false }])
+    ;(useConfirmManualRequestDeliveryMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }])
+    ;(useSavedCustomerSearch as jest.Mock).mockReturnValue({ status: 'idle' })
+    ;(checkPartnerPickupUsable as jest.Mock).mockImplementation((profile) =>
+      actualPickupUtils.checkPartnerPickupUsable(profile),
+    )
+    mockCreateQuote.mockResolvedValue({
+      id: 'quote-96',
+      quoteRangeFrom: 350,
+      quoteRangeTo: 350,
+      currency: 'EUR',
+      duration: 12,
+      distance: 1.5,
+      distanceUnit: 'km',
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      dropoffEta: null,
+      createdAt: new Date().toISOString(),
+    })
+    global.fetch = jest.fn().mockResolvedValue(okEnvelope([resultWith('38333')]))
+  })
+
+  afterEach(() => {
+    global.fetch = originalFetch
+  })
+
+  async function pickResult() {
+    // The search box comes first: the typed Street field, once open, has the same example in it.
+    fireEvent.change(screen.getAllByPlaceholderText('e.g. Iasonos 12')[0]!, { target: { value: 'Ermou 7' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    fireEvent.click(await screen.findByRole('button', { name: /Ermou 7/ }))
+  }
+
+  async function startOrder() {
+    render(<CreateDeliveryForm />)
+    fireEvent.change(screen.getByLabelText(/Customer name/i), { target: { value: 'Kostas' } })
+    fireEvent.change(screen.getByLabelText(/Phone/i), { target: { value: '6912345678' } })
+    fireEvent.click(screen.getByRole('radio', { name: 'Now' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'Small' }))
+    fireEvent.change(screen.getByLabelText(/Order total/i), { target: { value: '15' } })
+    await pickResult()
+  }
+
+  const retype = (label: RegExp, value: string) => {
+    const openTyping = screen.queryByRole('button', { name: "Can't find it? Type it" })
+    if (openTyping) fireEvent.click(openTyping)
+    fireEvent.change(screen.getByLabelText(label), { target: { value } })
+  }
+
+  async function movePinAndConfirm() {
+    fireEvent.click(screen.getByRole('button', { name: 'Show on map' }))
+    fireEvent.click(await screen.findByTestId('mock-pin-map-canvas'))
+    fireEvent.click(screen.getByRole('button', { name: 'Pin is on the entrance' }))
+  }
+
+  async function priced() {
+    const confirm = screen.queryByRole('button', { name: 'Pin is on the entrance' })
+    if (confirm) fireEvent.click(confirm)
+    fireEvent.click(screen.getByRole('button', { name: 'Get price' }))
+    await waitFor(() => expect(mockCreateQuote).toHaveBeenCalled())
+    return mockCreateQuote.mock.calls[0][0].dropoffAddress
+  }
+
+  it('a search result sets it', async () => {
+    await startOrder()
+
+    expect(await priced()).toMatchObject({ zipCode: '38333' })
+  })
+
+  it('opening the typed fields, and focus and blur on them, keep it', async () => {
+    await startOrder()
+    fireEvent.click(screen.getByRole('button', { name: "Can't find it? Type it" }))
+    for (const label of [/Street and number/i, /Town/i]) {
+      fireEvent.focus(screen.getByLabelText(label))
+      fireEvent.blur(screen.getByLabelText(label))
+    }
+
+    expect(await priced()).toMatchObject({ zipCode: '38333' })
+  })
+
+  it.each([
+    ['street', /Street and number/i, 'Iasonos 80'],
+    ['town', /Town/i, 'Nea Ionia'],
+  ])('a retyped %s clears it', async (_what, label, value) => {
+    await startOrder()
+    retype(label, value)
+    await movePinAndConfirm()
+
+    expect(await priced()).toMatchObject({ zipCode: '' })
+  })
+
+  it('another search result after a retyped street sets it again', async () => {
+    await startOrder()
+    retype(/Street and number/i, 'Iasonos 80')
+    await pickResult()
+
+    expect(await priced()).toMatchObject({ zipCode: '38333' })
+  })
+})

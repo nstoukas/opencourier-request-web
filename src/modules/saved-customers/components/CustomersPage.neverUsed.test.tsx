@@ -171,7 +171,7 @@ describe('CustomersPage, a saved customer never used (row 245)', () => {
     renderPage('en')
     await shownCards()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Add' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add customer' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText(/^Name$/i), { target: { value: 'Dora Added' } })
     fireEvent.change(within(dialog).getByLabelText(/^Phone$/i), { target: { value: '+306912345245' } })
@@ -203,7 +203,7 @@ describe('CustomersPage, a saved customer never used (row 245)', () => {
     renderPage('en')
     await shownCards()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit Babis Never' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Edit: Babis Never' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.change(within(dialog).getByLabelText(/^Name$/i), { target: { value: 'Babis Edited' } })
     fireEvent.click(within(dialog).getByRole('button', { name: /^Save$/i }))

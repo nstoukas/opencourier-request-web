@@ -5,6 +5,7 @@ import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../../../i18n/createI18n'
 import { PasswordReset } from './PasswordReset'
 import * as api from '../../../api/manualRequestApi'
+import { NO_ANSWER_CODE } from '../../../i18n/serverText'
 
 // Mock API calls
 jest.mock('../../../api/manualRequestApi', () => ({
@@ -275,9 +276,8 @@ describe('PasswordReset component (Row 153)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Set new password' }))
 
       expect(await screen.findByText('Password changed')).toBeInTheDocument()
-      expect(screen.getByRole('status')).toHaveTextContent(
-        'Sign in with your new password. Your API key was switched off. Ask the co-op for a new one.'
-      )
+      expect(screen.getByRole('status')).toHaveTextContent('Sign in with your new password.')
+      expect(screen.getByText('Your API key was switched off. Ask the co-op for a new one.')).toBeInTheDocument()
 
       // Sign In button calls onBack with the email
       fireEvent.click(screen.getByRole('button', { name: 'Sign In' }))
@@ -336,9 +336,10 @@ describe('PasswordReset component (Row 153)', () => {
 
       // Step 3 in Greek
       expect(await screen.findByText('Ο κωδικός πρόσβασης άλλαξε')).toBeInTheDocument()
-      expect(screen.getByRole('status')).toHaveTextContent(
-        'Συνδεθείτε με τον νέο σας κωδικό πρόσβασης. Το κλειδί API σας απενεργοποιήθηκε. Ζητήστε νέο από τον συνεταιρισμό.'
-      )
+      expect(screen.getByRole('status')).toHaveTextContent('Συνδεθείτε με τον νέο σας κωδικό πρόσβασης.')
+      expect(
+        screen.getByText('Το κλειδί API σας απενεργοποιήθηκε. Ζητήστε νέο από τον συνεταιρισμό.'),
+      ).toBeInTheDocument()
       expect(screen.getByRole('button', { name: 'Σύνδεση' })).toBeInTheDocument()
     })
 
@@ -364,5 +365,53 @@ describe('PasswordReset component (Row 153)', () => {
 
       expect(await screen.findByText('Ο κωδικός επαναφοράς είναι λάθος ή έχει λήξει. Ζητήστε νέο.')).toBeInTheDocument()
     })
+  })
+})
+
+describe('PasswordReset titles and colours (spec 0096, AC-27, AC-28)', () => {
+  beforeEach(() => jest.resetAllMocks())
+
+  const title = () => screen.getByRole('heading', { level: 1 }).textContent
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
+  function show() {
+    render(
+      <I18nextProvider i18n={createI18n('en')}>
+        <main id="main">
+          <PasswordReset initialEmail="chef@volos.gr" onBack={jest.fn()} />
+        </main>
+      </I18nextProvider>,
+    )
+  }
+
+  it('each step has its own title, which takes the focus', async () => {
+    ;(api.requestPasswordResetCode as jest.Mock).mockResolvedValue(undefined)
+    ;(api.resetPartnerPassword as jest.Mock).mockResolvedValue({ apiKeyRemoved: false })
+    show()
+    expect(title()).toBe('Reset your password')
+
+    press('Email me a code')
+    await waitFor(() => expect(title()).toBe('New password'))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+
+    fireEvent.change(screen.getByLabelText(/^Code/i), { target: { value: '123456' } })
+    fireEvent.change(screen.getByLabelText(/^New password/i), { target: { value: 'longenough' } })
+    press('Set new password')
+    await waitFor(() => expect(title()).toBe('Password changed'))
+    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus()
+  })
+
+  it.each([
+    ['no answer', Object.assign(new Error('down'), { code: NO_ANSWER_CODE }), 'bg-warning-soft', 'text-destructive'],
+    ['a rate limit', Object.assign(new Error('slow'), { statusCode: 429 }), 'text-destructive', 'bg-warning-soft'],
+  ])('%s: the box says which it is by its colour', async (_what, error, has, hasNot) => {
+    ;(api.requestPasswordResetCode as jest.Mock).mockRejectedValue(error)
+    show()
+    press('Email me a code')
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveClass(has)
+    expect(alert).not.toHaveClass(hasNot)
+    expect(screen.getByLabelText(/^Email/i)).toHaveValue('chef@volos.gr')
   })
 })

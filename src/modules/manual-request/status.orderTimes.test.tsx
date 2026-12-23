@@ -11,7 +11,8 @@ import { I18nextProvider } from 'react-i18next'
 import DeliveryStatusPage from '../../pages/manual-request/[deliveryId]/status'
 import { createI18n } from '../../i18n/createI18n'
 import type { Language } from '../../i18n/language'
-import { formatDateTime } from '../../utils/format'
+import { stepNamed } from '../../test-utils/orderPageDom'
+import { formatDateTime, formatTime } from '../../utils/format'
 import { legFixture } from '../legs/legFixtures'
 import type { PartnerDeliveryDto } from './types'
 
@@ -44,27 +45,24 @@ const DROPOFF_READY_AT = '2026-12-13T10:47:00Z' // asked drop off time before de
 const PICKUP_DEADLINE = '2026-12-13T10:15:00Z'
 const DROPOFF_DEADLINE = '2026-12-13T11:30:00Z'
 
-// The labels, as each language must read them (row 242: the same words as adminweb's).
+// The words, as each language must read them. Spec 0096 moved the times: a pickup and a delivery stand beside their
+// step (the time of day alone), the estimate under the next sentence, the asked time and the deadlines under More.
 const LABELS = {
   en: {
     pickedUp: 'Picked up',
-    pickupTime: 'Pickup time',
+    delivered: 'Delivered',
     estimate: 'Estimated delivery',
     asked: 'Drop off time asked',
-    delivered: 'Delivered',
-    oldReady: 'Dropoff ready',
-    oldEta: 'Dropoff ETA',
-    schedule: 'Schedule',
+    pickupDeadline: 'Pickup deadline',
+    dropoffDeadline: 'Dropoff deadline',
   },
   el: {
     pickedUp: 'Παραλήφθηκε',
-    pickupTime: 'Ώρα παραλαβής',
-    estimate: 'Εκτιμώμενη ώρα παράδοσης',
-    asked: 'Ζητούμενη ώρα παράδοσης',
     delivered: 'Παραδόθηκε',
-    oldReady: 'Έτοιμο για παράδοση',
-    oldEta: 'Εκτιμώμενη άφιξη',
-    schedule: 'Χρόνοι',
+    estimate: 'Εκτιμώμενη παράδοση',
+    asked: 'Ζητούμενη ώρα παράδοσης',
+    pickupDeadline: 'Προθεσμία παραλαβής',
+    dropoffDeadline: 'Προθεσμία παράδοσης',
   },
 } as const
 
@@ -133,9 +131,9 @@ function showPage(lang: Language = 'en') {
   )
 }
 
-// Every label and value pair on the page (DetailList renders a <dt> and its <dd>), in page order.
+// Every label and value pair under More (DetailList renders a <dt> and its <dd>), in page order.
 function shownLines(): Array<[string, string]> {
-  return Array.from(document.querySelectorAll('dt')).map((dt) => [
+  return Array.from(screen.getByTestId('order-more').querySelectorAll('dt')).map((dt) => [
     (dt.textContent ?? '').trim(),
     (dt.nextElementSibling?.textContent ?? '').trim(),
   ])
@@ -145,17 +143,26 @@ function valueOf(label: string): string | undefined {
   return shownLines().find(([shown]) => shown === label)?.[1]
 }
 
-function labelsShown(): string[] {
-  return shownLines().map(([label]) => label)
-}
-
-// The order page's Schedule section's labels, in order.
-function scheduleLabels(lang: Language): string[] {
-  const section = screen.getByText(LABELS[lang].schedule).closest('section')!
-  return Array.from(section.querySelectorAll('dt')).map((dt) => (dt.textContent ?? '').trim())
+// The three time lines More can hold (AC-20), in the order shown.
+function timeLines(lang: Language): string[] {
+  const words = LABELS[lang]
+  const times: string[] = [words.asked, words.pickupDeadline, words.dropoffDeadline]
+  return shownLines()
+    .map(([label]) => label)
+    .filter((label) => times.includes(label))
 }
 
 const at = (iso: string | null, lang: Language = 'en') => formatDateTime(iso, lang)
+const clock = (iso: string | null, lang: Language = 'en') => formatTime(iso, lang)
+
+// The time beside the step of this name, or null when the step shows none.
+const stepTime = (name: string) => stepNamed(name)?.time ?? null
+
+// The estimate line under the next sentence, or null when there is none.
+function estimateLine(lang: Language = 'en'): string | null {
+  return screen.queryByText(new RegExp(`^${LABELS[lang].estimate}: `))?.textContent ?? null
+}
+const estimateAt = (iso: string, lang: Language = 'en') => `${LABELS[lang].estimate}: ${at(iso, lang)}`
 
 const originalFetch = global.fetch
 
@@ -170,7 +177,7 @@ afterEach(() => {
 async function openOrder(order: unknown, lang: Language = 'en') {
   const calls = fakeProxy([order])
   showPage(lang)
-  await screen.findByText(LABELS[lang].schedule)
+  await screen.findByTestId('order-more')
   return calls
 }
 
@@ -181,8 +188,7 @@ describe('row 242: the order page names each time for what it holds (restaurant 
       async (status) => {
         await openOrder(partnerOrder({ status }))
 
-        expect(valueOf('Picked up')).toBe(at(PICKUP_READY_AT))
-        expect(labelsShown()).not.toContain('Pickup time')
+        expect(stepTime('Picked up')).toBe(clock(PICKUP_READY_AT))
       },
     )
 
@@ -191,19 +197,19 @@ describe('row 242: the order page names each time for what it holds (restaurant 
       async (from) => {
         await openOrder(partnerOrder({ status: 'CANCELED', cancelledFromStatus: from }))
 
-        expect(valueOf('Picked up')).toBe(at(PICKUP_READY_AT))
+        expect(stepTime('Picked up')).toBe(clock(PICKUP_READY_AT))
       },
     )
 
     it.each(['CREATED', 'ASSIGNING_COURIER', 'ACCEPTED', 'DISPATCHED', 'COURIER_ARRIVED_AT_PICKUP_LOCATION'])(
-      '%s, with a pickupReadyAt present: no pickup line at all (left out, not guessed)',
+      '%s, with a pickupReadyAt present: no pickup time at all (left out, not guessed)',
       async (status) => {
         await openOrder(partnerOrder({ status }))
 
-        expect(labelsShown()).not.toContain('Picked up')
-        // The restaurant's view leaves the line out rather than naming the asked ready time a second way;
-        // the ready time has its own line in ReadyControls.
-        expect(labelsShown()).not.toContain('Pickup time')
+        // The step is still named, as one to come, with no time beside it.
+        expect(stepNamed('Picked up')).toEqual({ state: 'todo', words: 'Picked up', time: null })
+        // The ready time has its own line in ReadyControls.
+        expect(screen.queryByText(clock(PICKUP_READY_AT))).not.toBeInTheDocument()
         expect(screen.getByText('Ready at 12:20')).toBeInTheDocument()
       },
     )
@@ -214,7 +220,8 @@ describe('row 242: the order page names each time for what it holds (restaurant 
     ])('CANCELED from %s: no "Picked up", though pickupReadyAt is set', async (_name, from) => {
       await openOrder(partnerOrder({ status: 'CANCELED', cancelledFromStatus: from }))
 
-      expect(labelsShown()).not.toContain('Picked up')
+      expect(stepTime('Picked up')).toBeNull()
+      expect(screen.queryByText(clock(PICKUP_READY_AT))).not.toBeInTheDocument()
     })
 
     it('CANCELED from an older server that sends no cancelledFromStatus: no "Picked up"', async () => {
@@ -222,13 +229,15 @@ describe('row 242: the order page names each time for what it holds (restaurant 
       delete order.cancelledFromStatus
       await openOrder(order)
 
-      expect(labelsShown()).not.toContain('Picked up')
+      expect(stepTime('Picked up')).toBeNull()
+      expect(screen.queryByText(clock(PICKUP_READY_AT))).not.toBeInTheDocument()
     })
 
     it('FAILED: no "Picked up", though pickupReadyAt is set', async () => {
       await openOrder(partnerOrder({ status: 'FAILED' }))
 
-      expect(labelsShown()).not.toContain('Picked up')
+      expect(stepTime('Picked up')).toBeNull()
+      expect(screen.queryByText(clock(PICKUP_READY_AT))).not.toBeInTheDocument()
     })
   })
 
@@ -245,8 +254,7 @@ describe('row 242: the order page names each time for what it holds (restaurant 
     ])('%s: "Estimated delivery" with dropoffEta', async (status) => {
       await openOrder(partnerOrder({ status }))
 
-      expect(valueOf('Estimated delivery')).toBe(at(ETA))
-      expect(labelsShown()).not.toContain('Dropoff ETA')
+      expect(estimateLine()).toBe(estimateAt(ETA))
     })
 
     it.each([
@@ -257,20 +265,19 @@ describe('row 242: the order page names each time for what it holds (restaurant 
     ])('%s (cancelled from %s): no estimate once the order has ended', async (status, from) => {
       await openOrder(partnerOrder({ status, cancelledFromStatus: from }))
 
-      expect(labelsShown()).not.toContain('Estimated delivery')
-      expect(labelsShown()).not.toContain('Dropoff ETA')
+      expect(estimateLine()).toBeNull()
       // Its time appears nowhere under another name either.
-      expect(shownLines().map(([, value]) => value)).not.toContain(at(ETA))
+      expect(document.body).not.toHaveTextContent(at(ETA))
+      expect(document.body).not.toHaveTextContent(clock(ETA))
     })
   })
 
   describe('3. "Delivered" on a delivered order, else "Drop off time asked", each with dropoffReadyAt', () => {
-    it('DROPPED_OFF: "Delivered" with the delivered moment, never "Dropoff ready" or "Drop off time asked"', async () => {
+    it('DROPPED_OFF: "Delivered" with the delivered moment, never "Drop off time asked"', async () => {
       await openOrder(partnerOrder({ status: 'DROPPED_OFF' }))
 
-      expect(valueOf('Delivered')).toBe(at(DROPOFF_READY_AT))
-      expect(labelsShown()).not.toContain('Drop off time asked')
-      expect(labelsShown()).not.toContain('Dropoff ready')
+      expect(stepTime('Delivered')).toBe(clock(DROPOFF_READY_AT))
+      expect(timeLines('en')).toEqual(['Pickup deadline', 'Dropoff deadline'])
     })
 
     it.each([
@@ -284,65 +291,41 @@ describe('row 242: the order page names each time for what it holds (restaurant 
       await openOrder(partnerOrder({ status, cancelledFromStatus: from }))
 
       expect(valueOf('Drop off time asked')).toBe(at(DROPOFF_READY_AT))
-      expect(labelsShown()).not.toContain('Delivered')
-      expect(labelsShown()).not.toContain('Dropoff ready')
+      expect(stepTime('Delivered')).toBeNull()
     })
 
-    it('no drop off time asked: the line reads an em dash, still under "Drop off time asked"', async () => {
+    it('no drop off time asked: no such line (AC-20: the asked time shows only when set)', async () => {
       await openOrder(partnerOrder({ status: 'ACCEPTED', dropoffReadyAt: null }))
 
-      expect(valueOf('Drop off time asked')).toBe('—')
+      expect(timeLines('en')).toEqual(['Pickup deadline', 'Dropoff deadline'])
     })
 
-    it('the Schedule lines in order: Picked up, Estimated delivery, Drop off time asked, then the two deadlines', async () => {
+    it('the time lines under More: the two deadlines and the asked drop off time between them', async () => {
       await openOrder(partnerOrder({ status: 'ON_THE_WAY' }))
 
-      expect(scheduleLabels('en')).toEqual([
-        'Picked up',
-        'Estimated delivery',
-        'Drop off time asked',
-        'Pickup deadline',
-        'Dropoff deadline',
-      ])
+      expect(timeLines('en')).toEqual(['Pickup deadline', 'Drop off time asked', 'Dropoff deadline'])
       expect(valueOf('Pickup deadline')).toBe(at(PICKUP_DEADLINE))
       expect(valueOf('Dropoff deadline')).toBe(at(DROPOFF_DEADLINE))
     })
   })
 
-  describe('4. the Greek labels', () => {
-    it('a picked up order in Greek: «Παραλήφθηκε», «Εκτιμώμενη ώρα παράδοσης», «Ζητούμενη ώρα παράδοσης»', async () => {
+  describe('4. the Greek words', () => {
+    it('a picked up order in Greek: «Παραλήφθηκε», «Εκτιμώμενη παράδοση», «Ζητούμενη ώρα παράδοσης»', async () => {
       await openOrder(partnerOrder({ status: 'PICKED_UP' }), 'el')
 
-      expect(scheduleLabels('el')).toEqual([
-        'Παραλήφθηκε',
-        'Εκτιμώμενη ώρα παράδοσης',
-        'Ζητούμενη ώρα παράδοσης',
-        'Προθεσμία παραλαβής',
-        'Προθεσμία παράδοσης',
-      ])
-      expect(valueOf('Παραλήφθηκε')).toBe(at(PICKUP_READY_AT, 'el'))
-      expect(valueOf('Εκτιμώμενη ώρα παράδοσης')).toBe(at(ETA, 'el'))
+      expect(timeLines('el')).toEqual(['Προθεσμία παραλαβής', 'Ζητούμενη ώρα παράδοσης', 'Προθεσμία παράδοσης'])
+      expect(stepTime('Παραλήφθηκε')).toBe(clock(PICKUP_READY_AT, 'el'))
+      expect(estimateLine('el')).toBe(estimateAt(ETA, 'el'))
       expect(valueOf('Ζητούμενη ώρα παράδοσης')).toBe(at(DROPOFF_READY_AT, 'el'))
     })
 
-    it('a delivered order in Greek: «Παραδόθηκε» with the delivered moment, no estimate, no «Έτοιμο για παράδοση»', async () => {
+    it('a delivered order in Greek: «Παραδόθηκε» with the delivered moment and no estimate', async () => {
       await openOrder(partnerOrder({ status: 'DROPPED_OFF' }), 'el')
 
-      expect(scheduleLabels('el')).toEqual([
-        'Παραλήφθηκε',
-        'Παραδόθηκε',
-        'Προθεσμία παραλαβής',
-        'Προθεσμία παράδοσης',
-      ])
-      expect(valueOf('Παραδόθηκε')).toBe(at(DROPOFF_READY_AT, 'el'))
-      expect(labelsShown()).not.toContain('Εκτιμώμενη ώρα παράδοσης')
-      expect(labelsShown()).not.toContain('Έτοιμο για παράδοση')
-    })
-
-    it('the English delivered order reads the same lines in English', async () => {
-      await openOrder(partnerOrder({ status: 'DROPPED_OFF' }))
-
-      expect(scheduleLabels('en')).toEqual(['Picked up', 'Delivered', 'Pickup deadline', 'Dropoff deadline'])
+      expect(timeLines('el')).toEqual(['Προθεσμία παραλαβής', 'Προθεσμία παράδοσης'])
+      expect(stepTime('Παραλήφθηκε')).toBe(clock(PICKUP_READY_AT, 'el'))
+      expect(stepTime('Παραδόθηκε')).toBe(clock(DROPOFF_READY_AT, 'el'))
+      expect(estimateLine('el')).toBeNull()
     })
   })
 
@@ -352,12 +335,12 @@ describe('row 242: the order page names each time for what it holds (restaurant 
       const after = partnerOrder({ status: 'ACCEPTED', readyAt: '2026-12-13T10:30:00Z', dropoffEta: LATER_ETA })
       const calls = fakeProxy([before, after], after)
       showPage()
-      await screen.findByText('Schedule')
-      expect(valueOf('Estimated delivery')).toBe(at(ETA))
+      await screen.findByTestId('order-more')
+      expect(estimateLine()).toBe(estimateAt(ETA))
 
       fireEvent.click(screen.getByRole('button', { name: '+10' }))
 
-      await waitFor(() => expect(valueOf('Estimated delivery')).toBe(at(LATER_ETA)))
+      await waitFor(() => expect(estimateLine()).toBe(estimateAt(LATER_ETA)))
       const delay = calls.find((call) => call.method === 'POST' && call.url.endsWith('/ready-delay'))
       expect(delay?.body).toEqual({ minutes: 10, expectedReadyAt: READY_AT })
       // The new estimate came from a fresh read of the order, through the partner proxy.
@@ -382,25 +365,21 @@ describe('row 242: the order page names each time for what it holds (restaurant 
       })
       fakeProxy([accepted, pickedUp, delivered])
       showPage()
-      await screen.findByText('Schedule')
-      expect(scheduleLabels('en')).toEqual([
-        'Estimated delivery',
-        'Drop off time asked',
-        'Pickup deadline',
-        'Dropoff deadline',
-      ])
-      expect(valueOf('Estimated delivery')).toBe(at(ETA))
+      await screen.findByTestId('order-more')
+      expect(timeLines('en')).toEqual(['Pickup deadline', 'Dropoff deadline'])
+      expect(stepTime('Picked up')).toBeNull()
+      expect(estimateLine()).toBe(estimateAt(ETA))
 
       fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-      await waitFor(() => expect(valueOf('Picked up')).toBe(at('2026-12-13T10:24:00Z')))
-      expect(valueOf('Estimated delivery')).toBe(at(PICKUP_ETA))
-      expect(valueOf('Drop off time asked')).toBe('—')
+      await waitFor(() => expect(stepTime('Picked up')).toBe(clock('2026-12-13T10:24:00Z')))
+      expect(estimateLine()).toBe(estimateAt(PICKUP_ETA))
+      expect(stepTime('Delivered')).toBeNull()
 
       fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
-      await waitFor(() => expect(valueOf('Delivered')).toBe(at('2026-12-13T10:49:00Z')))
-      expect(valueOf('Picked up')).toBe(at('2026-12-13T10:24:00Z'))
-      expect(labelsShown()).not.toContain('Estimated delivery')
-      expect(labelsShown()).not.toContain('Drop off time asked')
+      await waitFor(() => expect(stepTime('Delivered')).toBe(clock('2026-12-13T10:49:00Z')))
+      expect(stepTime('Picked up')).toBe(clock('2026-12-13T10:24:00Z'))
+      expect(estimateLine()).toBeNull()
+      expect(timeLines('en')).toEqual(['Pickup deadline', 'Dropoff deadline'])
     })
   })
 })

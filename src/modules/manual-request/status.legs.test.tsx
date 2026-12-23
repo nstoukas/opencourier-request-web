@@ -10,6 +10,7 @@ import {
   useGetManualRequestDeliveryQuery,
   useCancelManualRequestDeliveryMutation,
 } from '../../api/manualRequestApi'
+import { orderCodeOf } from '../../utils/orderCode'
 import { legFixture } from '../legs/legFixtures'
 
 const mockRouter = { query: { deliveryId: 'del-leg-1' } as Record<string, any> }
@@ -76,7 +77,8 @@ describe('the order page of a leg (spec 0046)', () => {
     const section = await screen.findByTestId('order-legs')
     expect(fetchOrderLegs).toHaveBeenCalledWith('del-leg-1')
     expect(within(section).getAllByRole('listitem')).toHaveLength(2)
-    expect(within(section).getByRole('link', { name: 'View' })).toHaveAttribute('href', '/manual-request/del-leg-2/status')
+    // The code is read with the link, so two legs' links are told apart.
+    expect(within(section).getByRole('link', { name: `View #${orderCodeOf('del-leg-2')}` })).toHaveAttribute('href', '/manual-request/del-leg-2/status')
   })
 
   // Row 10 review (decision OR.8): a leg's page renders ready controls only after the order's legs have

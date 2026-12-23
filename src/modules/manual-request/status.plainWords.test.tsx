@@ -128,44 +128,35 @@ describe('Order page plain words, order code, reference, and notes (row 241)', (
   })
 
   describe('Clause 1: every value is worded in the restaurant\'s language', () => {
-    it.each([
-      ['BICYCLE', 'Bicycle', 'Ποδήλατο'],
-      ['MOTORCYCLE', 'Moped', 'Μηχανάκι'],
-      ['CAR', 'Car', 'Αυτοκίνητο'],
-      ['SCOOTER', 'Scooter', 'Σκούτερ'],
-      ['ON_FOOT', 'On foot', 'Με τα πόδια'],
-    ])('shows vehicle %s as plain words in English and Greek, never the raw code', (code, english, greek) => {
-      const enRender = renderStatus(
-        makeDelivery({ courier: { id: 'c1', firstName: 'Nikos', vehicleType: code } }),
-        'en',
-      )
-      expect(screen.getByText(english)).toBeInTheDocument()
-      expect(screen.queryByText(code)).not.toBeInTheDocument()
-      enRender.unmount()
+    // Spec 0096 (AC-17): all riders are on mopeds, so no vehicle is shown.
+    it('shows no vehicle, neither the word nor the code', () => {
+      renderStatus(makeDelivery(), 'en')
 
-      renderStatus(makeDelivery({ courier: { id: 'c1', firstName: 'Nikos', vehicleType: code } }), 'el')
-      expect(screen.getByText(greek)).toBeInTheDocument()
-      expect(screen.queryByText(code)).not.toBeInTheDocument()
+      expect(document.body).not.toHaveTextContent('MOTORCYCLE')
+      expect(document.body).not.toHaveTextContent('Moped')
+      expect(screen.queryByText('Vehicle')).not.toBeInTheDocument()
     })
 
-    it.each([
-      ['MEET_AT_DOOR', 'Handed to the customer', 'Στα χέρια του πελάτη'],
-      ['LEAVE_AT_DOOR', 'Left at the door', 'Αφήνεται στην πόρτα'],
-    ])('shows deliverable action %s in words under Handover / Τρόπος παράδοσης', (code, english, greek) => {
-      const enRender = renderStatus(
-        makeDelivery({ deliverableAction: code, undeliverableAction: 'RETURN' }),
-        'en',
-      )
+    // AC-20: Handover shows only when an order from the API carries one other than at the door.
+    it('shows no Handover line for the usual handover at the door', () => {
+      renderStatus(makeDelivery({ deliverableAction: 'MEET_AT_DOOR' }), 'en')
+
+      expect(screen.queryByText('Handover')).not.toBeInTheDocument()
+      expect(screen.queryByText('Handed to the customer')).not.toBeInTheDocument()
+      expect(document.body).not.toHaveTextContent('MEET_AT_DOOR')
+    })
+
+    it('shows Leave at door in words under Handover / Τρόπος παράδοσης', () => {
+      const delivery = makeDelivery({ deliverableAction: 'LEAVE_AT_DOOR', undeliverableAction: 'RETURN' })
+      const enRender = renderStatus(delivery, 'en')
       expect(screen.getByText('Handover')).toBeInTheDocument()
-      expect(screen.getByText(english)).toBeInTheDocument()
-      expect(screen.queryByText(code)).not.toBeInTheDocument()
-      expect(screen.queryByText(code.replace(/_/g, ' '))).not.toBeInTheDocument()
+      expect(screen.getByText('Left at the door')).toBeInTheDocument()
+      expect(document.body).not.toHaveTextContent('LEAVE_AT_DOOR')
       enRender.unmount()
 
-      renderStatus(makeDelivery({ deliverableAction: code, undeliverableAction: 'RETURN' }), 'el')
+      renderStatus(delivery, 'el')
       expect(screen.getByText('Τρόπος παράδοσης')).toBeInTheDocument()
-      expect(screen.getByText(greek)).toBeInTheDocument()
-      expect(screen.queryByText(code)).not.toBeInTheDocument()
+      expect(screen.getByText('Αφήνεται στην πόρτα')).toBeInTheDocument()
     })
 
     it.each([
@@ -191,31 +182,27 @@ describe('Order page plain words, order code, reference, and notes (row 241)', (
     it('shows unknown future server codes as they are so nothing is hidden', () => {
       renderStatus(
         makeDelivery({
-          courier: { id: 'c1', firstName: 'Nikos', vehicleType: 'CARGO_BIKE' },
           deliverableAction: 'DROP_IN_LOCKER',
           undeliverableAction: 'HOLD_AT_HUB',
         }),
         'en',
       )
 
-      expect(screen.getByText('CARGO_BIKE')).toBeInTheDocument()
       expect(screen.getByText('DROP_IN_LOCKER')).toBeInTheDocument()
       expect(screen.getByText('HOLD_AT_HUB')).toBeInTheDocument()
     })
 
-    it('shows "Why it was not delivered" only when undeliverableReason is present', () => {
+    it("shows the rider's report only when undeliverableReason is present", () => {
       const emptyRender = renderStatus(makeDelivery({ undeliverableReason: null }), 'en')
-      expect(screen.queryByText('Why it was not delivered')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('rider-report')).not.toBeInTheDocument()
       emptyRender.unmount()
 
       const enRender = renderStatus(makeDelivery({ undeliverableReason: 'Customer did not answer phone' }), 'en')
-      expect(screen.getByText('Why it was not delivered')).toBeInTheDocument()
-      expect(screen.getByText('Customer did not answer phone')).toBeInTheDocument()
+      expect(screen.getByTestId('rider-report')).toHaveTextContent('The rider reported: Customer did not answer phone')
       enRender.unmount()
 
       renderStatus(makeDelivery({ undeliverableReason: 'Δεν απάντησε στο τηλέφωνο' }), 'el')
-      expect(screen.getByText('Γιατί δεν παραδόθηκε')).toBeInTheDocument()
-      expect(screen.getByText('Δεν απάντησε στο τηλέφωνο')).toBeInTheDocument()
+      expect(screen.getByTestId('rider-report')).toHaveTextContent('Ο διανομέας ανέφερε: Δεν απάντησε στο τηλέφωνο')
     })
   })
 
@@ -238,8 +225,8 @@ describe('Order page plain words, order code, reference, and notes (row 241)', (
       renderStatus(makeDelivery({ orderReference: 'ORD-12345' }), 'el')
       expect(screen.getByText('Δικός σας αριθμός')).toBeInTheDocument()
       expect(screen.getByText('ORD-12345')).toBeInTheDocument()
-      // Κωδικός παραγγελίας appears only for the order code, never as the reference row label
-      expect(screen.getAllByText(/Κωδικός παραγγελίας/)).toHaveLength(1)
+      // Κωδικός παραγγελίας is the rider's order code, never the reference row label
+      expect(screen.queryByText(/Κωδικός παραγγελίας/)).not.toBeInTheDocument()
     })
 
     it('shows only the typed part of "typed#quoteId"', () => {
@@ -324,11 +311,11 @@ describe('Order page plain words, order code, reference, and notes (row 241)', (
       expect(screen.queryByText(/ignored/)).not.toBeInTheDocument()
     })
 
-    it('omits the Customer notes section when customerNotes has no non-empty strings', () => {
+    it("omits the restaurant system's notes section when customerNotes has no non-empty strings", () => {
       renderStatus(makeDelivery({ customerNotes: ['   ', { bad: true }] }), 'en')
 
       expect(screen.queryByTestId('customer-notes')).not.toBeInTheDocument()
-      expect(screen.queryByText('Customer notes')).not.toBeInTheDocument()
+      expect(screen.queryByText('Notes from your own system')).not.toBeInTheDocument()
     })
   })
 

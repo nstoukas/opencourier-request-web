@@ -117,7 +117,8 @@ async function renderOrderPage(order: PartnerDeliveryDto, lang: Lang = 'en') {
 
 // Helper to get the Dropoff section on the order's own page.
 function orderPageDropoffSection(lang: Lang = 'en'): HTMLElement {
-  const section = screen.getByRole('heading', { name: WORDS[lang].dropoff }).closest('section')
+  const heading = lang === 'en' ? 'Customer' : 'Πελάτης'
+  const section = screen.getByRole('heading', { name: heading }).closest('section')
   if (!section) throw new Error('Dropoff section not found on order page')
   return section
 }
@@ -170,7 +171,7 @@ describe('Row 325: My Orders shows who each order is for', () => {
       // 2. Check the order's own page for the exact same order
       await renderOrderPage(order, 'en')
       const pageDropoff = orderPageDropoffSection('en')
-      // Children: <h2>Dropoff</h2>, <p>name</p>, <p>address</p>, ...
+      // Children: <h2>Customer</h2>, <p>name</p>, <p>address</p>, ...
       const pageAddressText = pageDropoff.querySelectorAll('p')[1]?.textContent
       expect(pageAddressText).toBe(expectedAddress)
       expect(listAddressText).toBe(pageAddressText)

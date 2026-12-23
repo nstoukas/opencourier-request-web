@@ -47,18 +47,18 @@ function decided(overrides: Partial<PartnerComplaint> = {}): PartnerComplaint {
   }
 }
 
-// The decision block of one complaint card: the bordered box holding the heading and the note.
+// The decision block of one complaint card: the bordered box holding the note and the date.
 function decisionBlock(card: HTMLElement): HTMLElement {
   const block = card.querySelector('div.border-l-2')
   if (!block) throw new Error('no decision block in the complaint card')
   return block as HTMLElement
 }
 
-// The heading line of the decision block, without the " · date" part.
+// The finding's word: the badge beside the complaint's category (spec 0096, AC-21).
 function headingWord(card: HTMLElement): string {
-  const heading = decisionBlock(card).querySelector('p')
-  if (!heading) throw new Error('no heading in the decision block')
-  return (heading.firstChild?.textContent ?? '').trim()
+  const badge = card.firstElementChild?.children[1]
+  if (!badge) throw new Error('no badge on the complaint card')
+  return (badge.textContent ?? '').trim()
 }
 
 async function renderIn(lang: 'en' | 'el', complaints: PartnerComplaint[]) {
@@ -117,10 +117,10 @@ describe('RiderComplaintSection shows the finding on a decided complaint (row 26
       expect(headingWord(card)).toBe(WORDS[lang][finding])
       expect(within(card).queryByText(new RegExp(`^${WORDS[lang].outcome}$`))).not.toBeInTheDocument()
       expect(decisionBlock(card).textContent).not.toContain(WORDS[lang].outcome)
-      // The note is its own line under the heading.
+      // The note is its own line, above the date.
       const lines = decisionBlock(card).querySelectorAll('p')
       expect(lines).toHaveLength(2)
-      expect(lines[1]).toHaveTextContent(note)
+      expect(lines[0]).toHaveTextContent(note)
       // The raw code never reaches the page.
       expect(card.textContent).not.toContain(finding)
     })

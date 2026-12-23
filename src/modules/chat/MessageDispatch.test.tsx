@@ -3,7 +3,7 @@ import { render, screen, fireEvent, act, waitFor, within } from '@testing-librar
 import { I18nextProvider } from 'react-i18next'
 import { MessageDispatch, OPEN_POLL_MS, CLOSED_POLL_MS } from './MessageDispatch'
 import { fetchChatMessages, sendChatMessage, type ChatMessage } from '../../api/chatApi'
-import { formatDateTime, formatTime } from '../../utils/format'
+import { formatDate, formatTime } from '../../utils/format'
 import { createI18n } from '../../i18n/createI18n'
 import { CHAT_SEEN_KEY } from './chatSeen'
 
@@ -590,11 +590,11 @@ describe('MessageDispatch (spec 0034, AC-5, AC-6, AC-14, AC-19)', () => {
       fireEvent.change(textarea, { target: { value: 'Too long message...' } })
       fireEvent.click(screen.getByRole('button', { name: 'Send' }))
 
-      // Shows backend sentence and retry button (min-h-8)
+      // Shows backend sentence and retry button (48 px, spec 0096, AC-1)
       expect(await screen.findByText('Body too long')).toBeInTheDocument()
       const retryBtn = screen.getByRole('button', { name: 'Not sent, tap to retry' })
       expect(retryBtn).toBeInTheDocument()
-      expect(retryBtn).toHaveClass('min-h-8')
+      expect(retryBtn).toHaveClass('min-h-12')
 
       // 2. Network failure (no statusCode)
       ;(sendChatMessage as jest.Mock).mockRejectedValueOnce(new Error('Failed to fetch'))
@@ -662,7 +662,7 @@ describe('MessageDispatch (spec 0034, AC-5, AC-6, AC-14, AC-19)', () => {
       expect(dispatchMeta).not.toHaveTextContent('You')
     })
 
-    it('today messages show formatTime; messages from earlier days show formatDateTime (date and time)', async () => {
+    it('each message shows its time, under a day line: "Today", or the date of an earlier day', async () => {
       const athensDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Athens', year: 'numeric', month: '2-digit', day: '2-digit' })
       const todayAthens = athensDay.format(new Date())
 
@@ -697,11 +697,14 @@ describe('MessageDispatch (spec 0034, AC-5, AC-6, AC-14, AC-19)', () => {
       expect(await screen.findByText('Message from last month')).toBeInTheDocument()
       expect(screen.getByText('Message from today')).toBeInTheDocument()
 
-      // Older message shows formatDateTime (date and time)
-      expect(screen.getByText(new RegExp(formatDateTime(oldIso)))).toBeInTheDocument()
-
-      // Today's message shows formatTime (time only, without date)
-      expect(screen.getByText(new RegExp(`Dispatch · ${formatTime(todayIso)}$`))).toBeInTheDocument()
+      // Day lines (spec 0096, AC-29): the older day's date, then "Today", each above its own message.
+      const lines = screen.getAllByRole('listitem').map((item) => item.textContent)
+      expect(lines).toEqual([
+        formatDate(oldIso),
+        `Dispatch · ${formatTime(oldIso)}Message from last month`,
+        'Today',
+        `Dispatch · ${formatTime(todayIso)}Message from today`,
+      ])
     })
   })
 

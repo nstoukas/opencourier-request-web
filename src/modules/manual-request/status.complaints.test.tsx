@@ -2,7 +2,7 @@
 // under Courier details once the order is delivered or cancelled, or when it has existing complaints.
 import React from 'react'
 import '@testing-library/jest-dom'
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, within, waitFor } from '@testing-library/react'
 import DeliveryStatusPage from '../../pages/manual-request/[deliveryId]/status'
 import {
   useGetManualRequestDeliveryQuery,
@@ -173,7 +173,7 @@ describe('DeliveryStatusPage rider complaints (spec 0052, AC-3, AC-7)', () => {
       expect(screen.getByTestId('order-complaint')).toBeInTheDocument()
     })
     const card = screen.getByTestId('order-complaint')
-    expect(card).toHaveTextContent(/Upheld · /)
+    expect(within(card).getByText('Upheld')).toBeInTheDocument()
     expect(card).not.toHaveTextContent('Outcome')
     expect(card).not.toHaveTextContent('UPHELD')
     expect(card).toHaveTextContent('The co-op spoke with the rider.')

@@ -1010,10 +1010,10 @@ describe('Row 168: EditDeliveryDialog - keeping order times as they are', () => 
       render(<EditDeliveryDialog delivery={delivery} onClose={onClose} onSaved={onSaved} />)
 
       const inputs = getInputs()
-      // Boxes must be initialized empty
-      expect(inputs.pickupDeadline.value).toBe('')
-      expect(inputs.dropoffReady.value).toBe('')
-      expect(inputs.dropoffDeadline.value).toBe('')
+      // Spec 0096 (AC-23): an order with no such time has no box for it, so none can be added here.
+      expect(inputs.pickupDeadline).toBeNull()
+      expect(inputs.dropoffReady).toBeNull()
+      expect(inputs.dropoffDeadline).toBeNull()
 
       fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
@@ -1852,6 +1852,42 @@ describe('Row 178: EditDeliveryDialog - sending only changed fields and keeping 
       expect(secondSavePayload.dropoffNotes).not.toBe('Reread dropoff note')
 
       expect(onSaved).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('spec 0096 (AC-23, AC-32): only the times the order carries, each untouched one not sent', () => {
+    const TIMES = [
+      ['pickupDeadlineAt', 'Pickup deadline', 'edit-pickup-deadline'],
+      ['dropoffReadyAt', 'Drop off time asked', 'edit-dropoff-ready'],
+      ['dropoffDeadlineAt', 'Dropoff deadline', 'edit-dropoff-deadline'],
+    ] as const
+
+    it.each(TIMES)('an order with %s alone shows that box alone, named "%s"', async (field, label, id) => {
+      mockUpdateDelivery.mockResolvedValueOnce({ id: 'del-1', status: 'ACCEPTED' })
+      const delivery = mockDelivery({
+        pickupDeadlineAt: null,
+        dropoffReadyAt: null,
+        dropoffDeadlineAt: null,
+        [field]: '2026-11-25T11:00:00.000Z',
+      })
+
+      render(<EditDeliveryDialog delivery={delivery} onClose={onClose} onSaved={onSaved} />)
+
+      expect(document.querySelectorAll('input[type="datetime-local"]')).toHaveLength(1)
+      expect(screen.getByLabelText(label)).toHaveAttribute('id', id)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+      await waitFor(() => expect(mockUpdateDelivery).toHaveBeenCalledTimes(1))
+      const sent = mockUpdateDelivery.mock.calls[0][0]
+      for (const [other] of TIMES) expect(sent[other]).toBeUndefined()
+    })
+
+    it('puts Save first and Cancel under it', () => {
+      render(<EditDeliveryDialog delivery={mockDelivery()} onClose={onClose} onSaved={onSaved} />)
+
+      const save = screen.getByRole('button', { name: 'Save changes' })
+      expect(save.parentElement).toHaveClass('grid')
+      expect(Array.from(save.parentElement!.children).map((el) => el.textContent)).toEqual(['Save changes', 'Cancel'])
     })
   })
 })

@@ -452,18 +452,19 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
   })
 
   describe('compact mode (compact=true, for Customers dialog)', () => {
-    it('does not render "Floor and doorbell" (moved to CustomerDialog in spec 0016), renders Street, City and Zip', () => {
+    it('does not render "Floor and doorbell" (moved to CustomerDialog in spec 0016), renders Street and City, with no postal code box', () => {
       render(<AddressSectionWrapper compact={true} />)
       expect(screen.queryByLabelText(/Floor and doorbell/i)).not.toBeInTheDocument()
       expect(screen.getByLabelText(/Street and number/i)).toBeInTheDocument()
       expect(screen.getByLabelText(/^City$/i)).toBeInTheDocument()
-      expect(screen.getByLabelText(/ZIP \/ Postal code/i)).toBeInTheDocument()
+      // Spec 0096 (AC-26): the postal code has no box.
+      expect(screen.queryByLabelText(/ZIP|Postal/i)).not.toBeInTheDocument()
     })
 
     it('hides State and Country inputs and the helper lines, and starts with initialQuery', () => {
       render(<AddressSectionWrapper compact={true} initialQuery="Iasonos 45, Volos" />)
 
-      const searchInput = screen.getByPlaceholderText('Search address to auto-fill')
+      const searchInput = screen.getByPlaceholderText('Search address')
       expect(searchInput).toHaveValue('Iasonos 45, Volos')
 
       expect(screen.queryByLabelText(/State \/ Province/i)).not.toBeInTheDocument()
@@ -509,7 +510,7 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       let formMethods: any
       render(<AddressSectionWrapper compact={true} defaultTown="Volos" onFormReady={(m) => (formMethods = m)} />)
 
-      fireEvent.change(screen.getByPlaceholderText('Search address to auto-fill'), {
+      fireEvent.change(screen.getByPlaceholderText('Search address'), {
         target: { value: 'Κουμουνδούρου 20' },
       })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
@@ -528,7 +529,7 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
 
       const { container } = render(<AddressSectionWrapper compact={true} />)
 
-      const searchInput = screen.getByPlaceholderText('Search address to auto-fill')
+      const searchInput = screen.getByPlaceholderText('Search address')
       fireEvent.change(searchInput, { target: { value: 'Rate Limited Street' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
@@ -564,7 +565,7 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       let formMethods: any
       render(<AddressSectionWrapper compact={true} onFormReady={(m) => (formMethods = m)} />)
 
-      const searchInput = screen.getByPlaceholderText('Search address to auto-fill')
+      const searchInput = screen.getByPlaceholderText('Search address')
       fireEvent.change(searchInput, { target: { value: 'Iasonos 45' } })
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 

@@ -44,7 +44,7 @@ function fieldParts(input: HTMLElement) {
 const WORDS = {
   en: {
     address: 'Address',
-    searchPlaceholder: 'Search address to auto-fill',
+    searchPlaceholder: 'Search address',
     floor: /^Floor/,
     doorbell: /^Name on the doorbell/,
     floorPlaceholder: 'e.g. 3',
@@ -52,7 +52,7 @@ const WORDS = {
   },
   el: {
     address: 'Διεύθυνση',
-    searchPlaceholder: 'Αναζήτηση διεύθυνσης για αυτόματη συμπλήρωση',
+    searchPlaceholder: 'Αναζήτηση διεύθυνσης',
     floor: /^Όροφος/,
     doorbell: /^Όνομα στο κουδούνι/,
     floorPlaceholder: 'π.χ. 3',
