@@ -30,7 +30,7 @@ export interface PinMapProps {
   onConfirm: () => void
   // Shown above the map, already translated, e.g. "Address not found. Move the map to the customer's entrance."
   message?: string | null
-  // 48 px controls in the order form (spec 0006, AC-3); the dialog keeps its own sizes.
+  // 48 px controls and the message in a yellow box: both callers ask for it (spec 0006, AC-3; spec 0096, AC-1).
   large?: boolean
 }
 
@@ -42,7 +42,7 @@ export const PinMap = React.forwardRef<HTMLDivElement, PinMapProps>(function Pin
   return (
     <div ref={ref} className="space-y-2" data-testid="pin-map">
       {message && large ? (
-        // The order form's yellow box (spec 0095, AC-14); the customer dialog keeps its line.
+        // The yellow box (spec 0095, AC-14).
         <Alert role="status" variant="warning">
           <AlertDescription className="flex items-center gap-3 text-base">
             <MapPin className="size-5 shrink-0" aria-hidden="true" />

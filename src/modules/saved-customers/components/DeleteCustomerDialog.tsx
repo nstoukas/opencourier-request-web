@@ -5,7 +5,6 @@ import {
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
-  AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
@@ -48,23 +47,27 @@ export function DeleteCustomerDialog({ customer, onClose, onDeleted }: DeleteCus
   return (
     <AlertDialog open onOpenChange={(open) => !open && !isDeleting && onClose()}>
       <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t('customers.deleteTitle', { name: customer.name })}</AlertDialogTitle>
-          <AlertDialogDescription>{t('customers.deleteDescription')}</AlertDialogDescription>
+        <AlertDialogHeader className="min-w-0 text-left">
+          <AlertDialogTitle className="break-words text-xl">{t('customers.deleteTitle', { name: customer.name })}</AlertDialogTitle>
+          <AlertDialogDescription className="text-base">{t('customers.deleteDescription')}</AlertDialogDescription>
         </AlertDialogHeader>
         {errorKey ? (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="font-medium text-destructive">
             {t(errorKey)}
           </p>
         ) : null}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isDeleting}>{t('common.cancel')}</AlertDialogCancel>
+        {/* Spec 0096 (AC-32): full width, one under the other, the action first. The focus still starts on Cancel
+            (Radix does that for an alert dialog), so Enter alone never deletes. */}
+        <div className="grid gap-2">
           {/* A plain Button, not AlertDialogAction, so the dialog stays open until the delete is done. */}
-          <Button variant="destructive" onClick={confirm} disabled={isDeleting}>
+          <Button type="button" variant="destructive" size="xl" onClick={confirm} disabled={isDeleting}>
             {isDeleting ? <Spinner className="mr-2" label={t('customers.deleting')} /> : null}
             {t('customers.delete')}
           </Button>
-        </AlertDialogFooter>
+          <AlertDialogCancel className="h-12 text-base font-semibold" disabled={isDeleting}>
+            {t('common.cancel')}
+          </AlertDialogCancel>
+        </div>
       </AlertDialogContent>
     </AlertDialog>
   )
