@@ -23,11 +23,7 @@ import {
 import {
   useGetManualRequestDeliveryQuery,
 } from '../../../api/manualRequestApi'
-import type {
-  ManualRequestDeliveryDto,
-  PartnerDeliveryDto,
-} from '../../../modules/manual-request/types'
-import { getManualRequestApiMode } from '../../../utils/manualRequestAuth'
+import type { PartnerDeliveryDto } from '../../../modules/manual-request/types'
 import { CustomerSaveNotice } from '../../../modules/saved-customers/components/CustomerSaveNotice'
 import { useFormat } from '../../../i18n/useFormat'
 import { orderCodeOf } from '../../../utils/orderCode'
@@ -48,7 +44,6 @@ import {
   dropoffTimeLine,
   estimateShown,
   pickupProven,
-  pickupTimeLine,
 } from '../../../modules/manual-request/utils/orderTimes'
 
 const TERMINAL_STATUSES = new Set(['DROPPED_OFF', 'CANCELED', 'FAILED'])
@@ -311,101 +306,10 @@ function PartnerDeliveryDetails({
   )
 }
 
-function AdminDeliveryDetails({ data }: { data: ManualRequestDeliveryDto }) {
-  const { t } = useTranslation()
-  const format = useFormat()
-  // Row 242: the same names as the restaurant's view. This answer has no cancel status, so only the status proves
-  // a pickup; otherwise the neutral "Pickup time".
-  const pickupLine = pickupTimeLine(data.pickupReadyAt, pickupProven(data.status))
-  const dropoffLine = dropoffTimeLine(data.status, data.dropoffReadyAt)
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <StatusBadge status={data.status} className="text-sm" />
-        <p className="text-xs text-muted-foreground">
-          {t('orderPage.createdAt', { time: format.dateTime(data.createdAt) })} ·{' '}
-          {t('orderPage.updatedAt', { time: format.dateTime(data.updatedAt) })}
-        </p>
-      </div>
-
-      <section className="space-y-2">
-        <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t('orderPage.delivery')}</h2>
-        <DetailList
-          items={[
-            { label: t('orderPage.courierId'), value: data.courierId ?? t('orderPage.unassigned') },
-            { label: t('orderPage.partnerId'), value: data.partnerId ?? '—', mono: true },
-            { label: t('orderPage.deliveryQuoteId'), value: data.deliveryQuoteId, mono: true },
-            { label: t('orderPage.orderReference'), value: data.orderReference ?? '—' },
-          ]}
-        />
-      </section>
-
-      <Separator />
-
-      <section className="space-y-2">
-        <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t('orderPage.pickup')}</h2>
-        <DetailList
-          items={[
-            { label: t('orderPage.locationId'), value: data.pickupLocationId, mono: true },
-            { label: t('orderPage.name'), value: data.pickupName },
-            { label: t('orderPage.business'), value: data.pickupBusinessName },
-            { label: t('orderPage.phone'), value: data.pickupPhoneNumber },
-            // The pickup note is erased too, as on the restaurant's page above.
-            { label: t('orderPage.notes'), value: data.customerErasedAt ? t('orderPage.customerErased') : data.pickupNotes ?? '—' },
-            { label: t(`orderPage.${pickupLine.labelKey}`), value: format.dateTime(pickupLine.value) },
-            { label: t('orderPage.deadline'), value: format.dateTime(data.pickupDeadlineAt) },
-          ]}
-        />
-      </section>
-
-      <Separator />
-
-      <section className="space-y-2">
-        <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t('orderPage.dropoff')}</h2>
-        <DetailList
-          items={[
-            { label: t('orderPage.locationId'), value: data.dropoffLocationId, mono: true },
-            ...(data.customerErasedAt
-              ? [{ label: t('orderPage.name'), value: t('orderPage.customerErased') }]
-              : [
-                  { label: t('orderPage.name'), value: data.dropoffName },
-                  { label: t('orderPage.business'), value: data.dropoffBusinessName || '—' },
-                  { label: t('orderPage.phone'), value: data.dropoffPhoneNumber },
-                  { label: t('orderPage.notes'), value: data.dropoffNotes ?? '—' },
-                ]),
-            { label: t(`orderPage.${dropoffLine.labelKey}`), value: format.dateTime(dropoffLine.value) },
-            ...(estimateShown(data.status)
-              ? [{ label: t('orderPage.dropoffEta'), value: format.dateTime(data.dropoffEta) }]
-              : []),
-            { label: t('orderPage.deadline'), value: format.dateTime(data.dropoffDeadlineAt) },
-          ]}
-        />
-      </section>
-
-      <Separator />
-
-      <section className="space-y-2">
-        <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t('orderPage.pricingAndActions')}</h2>
-        <DetailList
-          items={[
-            { label: t('orderPage.currency'), value: data.currencyCode },
-            { label: t('orderPage.totalCost'), value: format.money(data.totalCost, data.currencyCode) },
-            { label: t('orderPage.pay'), value: format.money(data.pay, data.currencyCode) },
-            { label: t('orderPage.fee'), value: format.money(data.fee, data.currencyCode) },
-            { label: t('orderPage.deliverableAction'), value: deliverableActionText(data.deliverableAction, t) },
-            { label: t('orderPage.undeliverableAction'), value: undeliverableActionText(data.undeliverableAction, t) },
-          ]}
-        />
-      </section>
-    </div>
-  )
-}
-
 export default function ManualRequestStatusPage() {
   const { t, i18n } = useTranslation()
   const router = useRouter()
   const deliveryId = typeof router.query.deliveryId === 'string' ? router.query.deliveryId : ''
-  const partnerMode = getManualRequestApiMode() === 'partner'
 
   const { data, isLoading, error, refetch } = useGetManualRequestDeliveryQuery(deliveryId, {
     skip: !deliveryId,
@@ -424,12 +328,11 @@ export default function ManualRequestStatusPage() {
     },
     [deliveryId],
   )
-  const partnerData = partnerMode ? (data as PartnerDeliveryDto | undefined) : undefined
   // Spec 0047: split at pickup, or left because it didn't fit one box.
-  const splitLine = partnerData ? splitOutcomeLine(partnerData, t) : null
+  const splitLine = data ? splitOutcomeLine(data, t) : null
   // Decision 11.10: what the split costs the restaurant, and why a leg the split made reads cost 0.
-  const splitNoteKey = partnerData ? splitChargeNote(partnerData) : null
-  const isLeg = Boolean(partnerData?.legCount)
+  const splitNoteKey = data ? splitChargeNote(data) : null
+  const isLeg = Boolean(data?.legCount)
   // The server's own sentence for a refusal, else a general line (restaurantErrorText). A 401 is handled
   // by the frame, which checks the session.
   const errorMessage = restaurantErrorText(error, t('orderPage.loadFailed'), i18n)
@@ -448,11 +351,9 @@ export default function ManualRequestStatusPage() {
           title={t('orderPage.title')}
           actions={
             <>
-              {partnerMode ? (
-                <Link href="/manual-request/deliveries" className="underline">
-                  {t('orderPage.allDeliveries')}
-                </Link>
-              ) : null}
+              <Link href="/manual-request/deliveries" className="underline">
+                {t('orderPage.allDeliveries')}
+              </Link>
               {/* asChild: the Button's look on the Link itself, so it stays a real link (spec 0006, AC-14).
                   The order form mounts afresh there, so it opens empty. */}
               <Button asChild size="xl">
@@ -489,9 +390,9 @@ export default function ManualRequestStatusPage() {
             ) : null}
 
             {/* Spec 0046 (AC-6): which leg this is, and the order's other legs. */}
-            {partnerData?.legNumber && partnerData.legCount ? (
+            {data?.legNumber && data.legCount ? (
               <p className="text-base font-medium" data-testid="leg-label">
-                {legLabel(partnerData.legNumber, partnerData.legCount, t)}
+                {legLabel(data.legNumber, data.legCount, t)}
               </p>
             ) : null}
             {/* Spec 0047 (AC-8, AC-10): split by dispatch at pickup, or left because it didn't fit one box. */}
@@ -506,10 +407,10 @@ export default function ManualRequestStatusPage() {
               </p>
             ) : null}
             {/* Row 243 (test round F9): who asked for the cancel, and any charge with its reason. */}
-            {partnerData ? <CancelOutcome delivery={partnerData} className="space-y-1" /> : null}
-            {data && partnerMode ? (
+            {data ? <CancelOutcome delivery={data} className="space-y-1" /> : null}
+            {data ? (
               <PartnerDeliveryDetails
-                data={data as PartnerDeliveryDto}
+                data={data}
                 onChanged={() => {
                   void refetch()
                   // Row 10 review: the other legs' ready times moved too; read them again, or the next tap
@@ -531,7 +432,6 @@ export default function ManualRequestStatusPage() {
                 />
               </>
             ) : null}
-            {data && !partnerMode ? <AdminDeliveryDetails data={data as ManualRequestDeliveryDto} /> : null}
 
             <Separator />
 

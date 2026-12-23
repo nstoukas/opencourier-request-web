@@ -291,43 +291,6 @@ export interface ManualRequestQuoteDto {
   createdAt: string
 }
 
-/** Response from GET `/deliveries/:id` (partner) or GET `/delivery/:id` (admin). */
-export type ManualRequestDeliveryFetchResult = PartnerDeliveryDto | ManualRequestDeliveryDto
-
-export interface ManualRequestDeliveryDto {
-  id: string
-  status: string
-  pickupName: string
-  pickupPhoneNumber: string
-  pickupBusinessName: string
-  pickupNotes: string | null
-  pickupLocationId: string
-  pickupReadyAt: string | null
-  pickupDeadlineAt: string | null
-  // Spec 0078 (AC-5): as on the restaurant's answer above.
-  customerErasedAt?: string | null
-  dropoffName: string
-  dropoffPhoneNumber: string
-  dropoffBusinessName: string | null
-  dropoffNotes: string | null
-  dropoffLocationId: string
-  dropoffReadyAt: string | null
-  dropoffEta: string | null
-  dropoffDeadlineAt: string | null
-  deliverableAction: string
-  undeliverableAction: string | null
-  currencyCode: string
-  totalCost: number | null
-  pay: number | null
-  fee: number | null
-  deliveryQuoteId: string
-  courierId: string | null
-  partnerId: string | null
-  orderReference: string | null
-  createdAt: string
-  updatedAt: string
-}
-
 /** GET /api/partner/v1/partner/profile → `pickupAddress`. Mirrors PickupAddressPartnerDto:
  *  it exposes `street` + `houseNumber` and has NO `addressLine1`. */
 export interface PartnerPickupAddressDto {

@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import {
   buildManualRequestFormattedAddress,
-  ManualRequestDeliveryDto,
-  ManualRequestDeliveryFetchResult,
   ManualRequestDeliveryInput,
   ManualRequestQuoteDto,
   ManualRequestQuoteInput,
@@ -15,18 +13,13 @@ import {
   PartnerProductReportDto,
   WaitRecord,
 } from '../modules/manual-request/types'
-import { EnumDeliveryEventType } from '../shared-types'
 import { notifyPartnerUnauthorized } from './partnerSessionEvents'
 import { usePolledFetch } from '../hooks/usePolledFetch'
 import { PLACEHOLDER_ITEM_NAME } from '../modules/manual-request/utils/orderItems'
 import { SERVER_DATE_HEADER, noteServerDate } from '../utils/serverClock'
 import type { Language } from '../i18n/language'
 import { NO_ANSWER_CODE, REQUEST_TIMEOUT_CODE, TOO_MANY_REQUESTS_CODE } from '../i18n/serverText'
-import {
-  getManualRequestApiMode,
-  PARTNER_AUTH_BASE_URL,
-  PARTNER_PROXY_BASE_URL,
-} from '../utils/manualRequestAuth'
+import { PARTNER_AUTH_BASE_URL, PARTNER_PROXY_BASE_URL } from '../utils/manualRequestAuth'
 
 /**
  * Standalone fetch helper for request-web.
@@ -276,24 +269,18 @@ function mapDeliveryInputForPartner(input: ManualRequestDeliveryInput) {
 // A price for one delivery. Plain functions as well as the hooks below, so a page can ask for one per leg
 // of a multi leg order (spec 0046) without a hook per call.
 export function requestQuote(input: ManualRequestQuoteInput): Promise<ManualRequestQuoteDto> {
-  const apiMode = getManualRequestApiMode()
-  const path = apiMode === 'partner' ? '/delivery-quotes' : '/quote'
-  const ready = withRootLocationFormattedAddresses(input)
-  const body = apiMode === 'partner' ? mapQuoteInputForPartner(ready) : ready
+  const body = mapQuoteInputForPartner(withRootLocationFormattedAddresses(input))
 
-  return manualRequestFetch(path, {
+  return manualRequestFetch('/delivery-quotes', {
     method: 'POST',
     body: JSON.stringify(body),
   })
 }
 
-export function createDelivery(input: ManualRequestDeliveryInput): Promise<ManualRequestDeliveryDto> {
-  const apiMode = getManualRequestApiMode()
-  const path = apiMode === 'partner' ? '/deliveries' : '/delivery'
-  const ready = withRootLocationFormattedAddresses(input)
-  const body = apiMode === 'partner' ? mapDeliveryInputForPartner(ready) : ready
+export function createDelivery(input: ManualRequestDeliveryInput): Promise<PartnerDeliveryDto> {
+  const body = mapDeliveryInputForPartner(withRootLocationFormattedAddresses(input))
 
-  return manualRequestFetch(path, {
+  return manualRequestFetch('/deliveries', {
     method: 'POST',
     body: JSON.stringify(body),
   })
@@ -304,7 +291,7 @@ export function useCreateManualRequestQuoteMutation() {
 }
 
 export function useConfirmManualRequestDeliveryMutation() {
-  return useStandaloneMutation<ManualRequestDeliveryInput, ManualRequestDeliveryDto>(createDelivery)
+  return useStandaloneMutation<ManualRequestDeliveryInput, PartnerDeliveryDto>(createDelivery)
 }
 
 // Who asked for a cancellation (spec 0015): the restaurant itself, or its customer through it. A
@@ -312,7 +299,7 @@ export function useConfirmManualRequestDeliveryMutation() {
 export type PartnerCancelledBy = 'RESTAURANT' | 'CUSTOMER'
 
 // The cancel of one delivery, as a plain function too, for "Cancel all legs" (spec 0046, AC-5).
-export function cancelDelivery(deliveryId: string, cancelledBy: PartnerCancelledBy): Promise<ManualRequestDeliveryDto> {
+export function cancelDelivery(deliveryId: string, cancelledBy: PartnerCancelledBy): Promise<PartnerDeliveryDto> {
   return manualRequestFetch(`/deliveries/${deliveryId}/cancel`, {
     method: 'POST',
     body: JSON.stringify({ cancelledBy }),
@@ -320,35 +307,8 @@ export function cancelDelivery(deliveryId: string, cancelledBy: PartnerCancelled
 }
 
 export function useCancelManualRequestDeliveryMutation() {
-  return useStandaloneMutation<{ deliveryId: string; cancelledBy: PartnerCancelledBy }, ManualRequestDeliveryDto>(
-    ({ deliveryId, cancelledBy }) => {
-      const apiMode = getManualRequestApiMode()
-      if (apiMode === 'partner') {
-        return manualRequestFetch(`/deliveries/${deliveryId}/cancel`, {
-          method: 'POST',
-          body: JSON.stringify({ cancelledBy }),
-        })
-      }
-      return manualRequestFetch(`/delivery/${deliveryId}/cancel`, {
-        method: 'POST',
-      })
-    },
-  )
-}
-
-export function useSubmitManualRequestEventMutation() {
-  return useStandaloneMutation<{ deliveryId: string; eventType: EnumDeliveryEventType }, ManualRequestDeliveryDto>(
-    ({ deliveryId, eventType }) => {
-      const apiMode = getManualRequestApiMode()
-      if (apiMode === 'partner') {
-        throw new Error('Delivery lifecycle event endpoint is not available in partner API mode.')
-      }
-
-      return manualRequestFetch(`/delivery/${deliveryId}/event`, {
-        method: 'POST',
-        body: JSON.stringify({ deliveryId, eventType }),
-      })
-    },
+  return useStandaloneMutation<{ deliveryId: string; cancelledBy: PartnerCancelledBy }, PartnerDeliveryDto>(
+    ({ deliveryId, cancelledBy }) => cancelDelivery(deliveryId, cancelledBy),
   )
 }
 
@@ -447,10 +407,6 @@ export function usePartnerProfileQuery() {
     setIsLoading(true)
     setError(undefined)
     try {
-      const apiMode = getManualRequestApiMode()
-      if (apiMode !== 'partner') {
-        throw new Error('Partner profile is only available in partner API mode.')
-      }
       const response = await fetchPartnerProfile()
       setData(response)
     } catch (err) {
@@ -589,10 +545,6 @@ export function useListManualRequestDeliveriesQuery(options?: {
   const page = options?.page
   const perPage = options?.perPage
   const load = useCallback(async () => {
-    const apiMode = getManualRequestApiMode()
-    if (apiMode !== 'partner') {
-      throw new Error('Listing deliveries is only supported in partner API mode.')
-    }
     const params = new URLSearchParams()
     if (page != null) params.set('page', String(page))
     if (perPage != null) params.set('perPage', String(perPage))
@@ -607,10 +559,6 @@ export function useUpdateManualRequestDeliveryMutation() {
   return useStandaloneMutation<ManualRequestUpdateDeliveryInput, PartnerDeliveryDto>(
     ({ deliveryId, orderReference, pickupNotes, pickupReadyAt, pickupDeadlineAt,
        dropoffNotes, dropoffReadyAt, dropoffDeadlineAt }) => {
-      const apiMode = getManualRequestApiMode()
-      if (apiMode !== 'partner') {
-        throw new Error('Updating deliveries is only supported in partner API mode.')
-      }
       return manualRequestFetch(`/deliveries/${deliveryId}`, {
         method: 'POST',
         // JSON.stringify drops a key whose value is undefined, so a field the dialog left out never reaches the
@@ -637,7 +585,7 @@ export function useUpdateManualRequestDeliveryMutation() {
 // The statuses after which an order never changes again (spec 0017: the status page stops polling).
 export const ENDED_DELIVERY_STATUSES = ['DROPPED_OFF', 'CANCELED', 'FAILED']
 
-const deliveryHasEnded = (delivery: ManualRequestDeliveryFetchResult) =>
+const deliveryHasEnded = (delivery: PartnerDeliveryDto) =>
   ENDED_DELIVERY_STATUSES.includes(delivery.status)
 
 // The status page (spec 0017, AC-4): read, then every 30 s while visible, until the order has ended.
@@ -645,11 +593,7 @@ export function useGetManualRequestDeliveryQuery(
   deliveryId: string,
   options?: { skip?: boolean; pollMs?: number },
 ) {
-  const load = useCallback(async () => {
-    const apiMode = getManualRequestApiMode()
-    const path = apiMode === 'partner' ? `/deliveries/${deliveryId}` : `/delivery/${deliveryId}`
-    return manualRequestFetch<ManualRequestDeliveryFetchResult>(path)
-  }, [deliveryId])
+  const load = useCallback(() => fetchPartnerDelivery(deliveryId), [deliveryId])
 
   return usePolledFetch(load, {
     enabled: Boolean(deliveryId) && !options?.skip,

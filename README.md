@@ -19,12 +19,8 @@ Standalone manual request web interface for OpenCourier.
 
 - `MANUAL_REQUEST_PROXY_TARGET`: backend server URL (server-side only, default `http://localhost:3000`).
 - `MANUAL_REQUEST_BASE_PATH`: partner API base path (server-side only, default `/api/partner/v1`).
-- `NEXT_PUBLIC_MANUAL_REQUEST_API_MODE`: API mode (`partner`).
-- `NEXT_PUBLIC_MANUAL_REQUEST_DEFAULT_PARTNER_ID`: pre-fills partner ID field.
-- `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`: optional Google Maps API key.
 
 ## Address autofill
 
 - The form currently uses OpenStreetMap (Nominatim) for address search + coordinate autofill.
 - International addresses are supported via `Country Code`, `State / Province / Region`, and `Postal Code` fields.
-- Google Maps autocomplete can be integrated later using `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` and Places API setup.
