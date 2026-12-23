@@ -25,17 +25,13 @@ export function pickupProven(status: string, cancelledFromStatus?: string | null
   return status === 'CANCELED' && !!cancelledFromStatus && PICKED_UP_STATUSES.includes(cancelledFromStatus)
 }
 
-// The i18n keys under `orderPage` a time line can be named by. A union of the exact keys (a "string literal
-// union") keeps the function below to these two names; that both languages have them is checked by the tests.
-export type TimeLabelKey = 'dropoffAsked' | 'delivered'
+// `dropoffReadyAt` split by what it holds. Nothing leaves DROPPED_OFF, so the status alone answers. Null: not known.
+export function deliveredAt(status: string, dropoffReadyAt: string | null | undefined): string | null {
+  return status === 'DROPPED_OFF' ? dropoffReadyAt ?? null : null
+}
 
-// Which line a time field is shown as.
-export type TimeLine = { labelKey: TimeLabelKey; value: string | null }
-
-// The drop off time: "Delivered" once delivered, else the drop off time asked. Nothing leaves DROPPED_OFF,
-// so the status alone answers.
-export function dropoffTimeLine(status: string, dropoffReadyAt: string | null): TimeLine {
-  return { labelKey: status === 'DROPPED_OFF' ? 'delivered' : 'dropoffAsked', value: dropoffReadyAt }
+export function dropoffAskedAt(status: string, dropoffReadyAt: string | null | undefined): string | null {
+  return status === 'DROPPED_OFF' ? null : dropoffReadyAt ?? null
 }
 
 // The estimated delivery time is shown only while the order is on its way to being delivered.

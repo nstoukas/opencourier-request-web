@@ -5,7 +5,6 @@ import {
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
-  AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
   Button,
@@ -13,6 +12,8 @@ import {
 } from '../../admin-web-components'
 import { useCancelManualRequestDeliveryMutation, type PartnerCancelledBy } from '../../api/manualRequestApi'
 import { serverMessage } from '../../i18n/serverText'
+import { useReturnFocus } from '../portal/useReturnFocus'
+import { WhoCancels } from './WhoCancels'
 
 interface CancelDeliveryDialogProps {
   deliveryId: string
@@ -20,12 +21,6 @@ interface CancelDeliveryDialogProps {
   // Called once the backend has cancelled it.
   onCancelled: () => void
 }
-
-// Who wants to cancel, each with its label's translation key.
-const CHOICES: { value: PartnerCancelledBy; labelKey: string }[] = [
-  { value: 'RESTAURANT', labelKey: 'cancel.byRestaurant' },
-  { value: 'CUSTOMER', labelKey: 'cancel.byCustomer' },
-]
 
 /**
  * Asks first, and asks who wanted the cancellation (spec 0015, AC-5): a restaurant's own cancellation
@@ -36,6 +31,7 @@ export function CancelDeliveryDialog({ deliveryId, onClose, onCancelled }: Cance
   const [cancelledBy, setCancelledBy] = useState<PartnerCancelledBy>('RESTAURANT')
   const [error, setError] = useState<string | null>(null)
   const [cancelDelivery, { isLoading }] = useCancelManualRequestDeliveryMutation()
+  const returnFocus = useReturnFocus()
 
   const confirm = async () => {
     setError(null)
@@ -49,39 +45,28 @@ export function CancelDeliveryDialog({ deliveryId, onClose, onCancelled }: Cance
 
   return (
     <AlertDialog open onOpenChange={(open) => !open && !isLoading && onClose()}>
-      <AlertDialogContent>
-        <AlertDialogHeader>
+      {/* Never higher than the screen: on a small phone the dialog scrolls inside. */}
+      <AlertDialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto" onCloseAutoFocus={returnFocus}>
+        <AlertDialogHeader className="text-left">
           <AlertDialogTitle>{t('cancel.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('cancel.description')}</AlertDialogDescription>
+          <AlertDialogDescription className="text-base">{t('cancel.description')}</AlertDialogDescription>
         </AlertDialogHeader>
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium mb-1">{t('cancel.whoWants')}</legend>
-          {CHOICES.map((choice) => (
-            <label key={choice.value} className="flex items-center gap-2 text-sm">
-              <input
-                type="radio"
-                name="cancelledBy"
-                value={choice.value}
-                checked={cancelledBy === choice.value}
-                onChange={() => setCancelledBy(choice.value)}
-              />
-              {t(choice.labelKey)}
-            </label>
-          ))}
-        </fieldset>
+        <WhoCancels value={cancelledBy} onChange={setCancelledBy} disabled={isLoading} />
         {error ? (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-destructive">
             {error}
           </p>
         ) : null}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={isLoading}>{t('cancel.keepIt')}</AlertDialogCancel>
+        <div className="grid gap-2">
           {/* A plain Button, not AlertDialogAction, so the dialog stays open until the cancel is done. */}
-          <Button variant="destructive" onClick={confirm} disabled={isLoading}>
+          <Button type="button" variant="destructive" size="xl" onClick={confirm} disabled={isLoading}>
             {isLoading ? <Spinner className="mr-2" label={t('cancelLegs.cancelling')} /> : null}
             {t('cancel.confirm')}
           </Button>
-        </AlertDialogFooter>
+          <AlertDialogCancel className="h-12 text-base font-semibold" disabled={isLoading}>
+            {t('cancel.keepIt')}
+          </AlertDialogCancel>
+        </div>
       </AlertDialogContent>
     </AlertDialog>
   )

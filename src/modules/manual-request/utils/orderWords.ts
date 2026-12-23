@@ -1,19 +1,11 @@
 import type { TFunction } from 'i18next'
 
 // Row 241 (test round F5): the backend's codes on the order page, worded in the restaurant's language. The codes are
-// the backend's enums (prisma/schema.prisma: EnumSettingVehicleType, EnumDeliverableAction, EnumUndeliverableAction);
+// the backend's enums (prisma/schema.prisma: EnumDeliverableAction, EnumUndeliverableAction);
 // the words live only in this app's resources (en.ts, el.ts), so the backend is not changed. A code this app does not
 // know yet (a newer server) shows as it is, the same as an item's box size, so nothing is hidden.
 
 // `Record<string, string>`: a plain lookup table from a code to its key in the resources.
-const VEHICLE_KEYS: Record<string, string> = {
-  BICYCLE: 'orderPage.vehicleBicycle',
-  MOTORCYCLE: 'orderPage.vehicleMotorcycle',
-  CAR: 'orderPage.vehicleCar',
-  SCOOTER: 'orderPage.vehicleScooter',
-  ON_FOOT: 'orderPage.vehicleOnFoot',
-}
-
 // What the rider does on reaching the customer.
 const DELIVERABLE_KEYS: Record<string, string> = {
   MEET_AT_DOOR: 'orderPage.deliverableMeetAtDoor',
@@ -33,7 +25,6 @@ function worded(code: string | null | undefined, keys: Record<string, string>, t
   return key ? t(key) : code
 }
 
-export const vehicleText = (code: string | null | undefined, t: TFunction) => worded(code, VEHICLE_KEYS, t)
 export const deliverableActionText = (code: string | null | undefined, t: TFunction) => worded(code, DELIVERABLE_KEYS, t)
 export const undeliverableActionText = (code: string | null | undefined, t: TFunction) =>
   worded(code, UNDELIVERABLE_KEYS, t)

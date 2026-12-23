@@ -18,6 +18,7 @@ import { usePolledFetch } from '../../hooks/usePolledFetch'
 import { CancelOrderLegsDialog } from './CancelOrderLegsDialog'
 import { orderCodeOf } from '../../utils/orderCode'
 import { CancelOutcome } from '../cancel/CancelOutcome'
+import { useFocusAfterAction } from '../orders/useFocusAfterAction'
 
 // Row 140 review: a real business name for the new leg, else empty. Before row 140 this app copied the
 // customer's name into the business name, so a value equal to the customer's name is that copy.
@@ -66,6 +67,8 @@ export function OrderLegsSection({ deliveryId, version, onChanged, onLegs }: Pro
   const load = useCallback((): Promise<PartnerOrderLegsDto> => fetchOrderLegs(deliveryId), [deliveryId])
   const { data, error, refetch } = usePolledFetch(load, { enabled: Boolean(deliveryId) })
   const order = data ?? null
+  // Send and Cancel all go once their action went through; then the page's heading takes the focus.
+  const focus = useFocusAfterAction(data)
   const loadError = error ? (serverMessage(error as any, i18n) ?? t('orderLegs.loadFailed')) : null
 
   // A bump of `version` after the first render: read again now. useRef keeps the last version seen
@@ -83,7 +86,7 @@ export function OrderLegsSection({ deliveryId, version, onChanged, onLegs }: Pro
     if (order && order.legs.some((leg) => leg.id === deliveryId)) onLegs?.(order.legs)
   }, [order, deliveryId, onLegs])
 
-  if (loadError && !order) return <p className="text-sm text-destructive">{loadError}</p>
+  if (loadError && !order) return <p role="alert" className="text-destructive">{loadError}</p>
   if (!order || order.legs.length === 0) return null
 
   const legCount = order.legs[0].legCount ?? order.legs.length
@@ -94,29 +97,37 @@ export function OrderLegsSection({ deliveryId, version, onChanged, onLegs }: Pro
   // Spec 0078 (AC-5): a leg is sent again with the customer's name, phone and address, and here they are erased.
   const customerErased = order.legs.some((leg) => leg.customerErasedAt)
   const refresh = () => {
+    focus.onActed()
     void refetch()
     onChanged()
   }
 
   return (
-    <section className="space-y-3" data-testid="order-legs">
-      <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-        {t('orderLegs.heading', { count: legCount })}
-      </h2>
-      <ul className="space-y-2">
+    <section className="min-w-0 space-y-3 break-words" data-testid="order-legs">
+      <h2 className="text-lg font-semibold">{t('orderLegs.heading', { count: legCount })}</h2>
+      <ul className="divide-y border-y">
         {order.legs.map((leg) => (
-          <li key={leg.id} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+          <li key={leg.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
             {/* Row 241: each leg is its own delivery with its own code, the one its rider shows (spec 0021). */}
-            <span className="font-medium">{legLabel(leg.legNumber ?? 0, legCount, t)} <span className="font-mono text-muted-foreground" data-testid="leg-order-code">#{orderCodeOf(leg.id)}</span></span>
-            <span className="text-muted-foreground">{riderLine(leg, t)}</span>
-            <StatusBadge status={leg.status} />
-            {leg.id === deliveryId ? (
-              <span className="text-xs text-muted-foreground">{t('orderLegs.thisPage')}</span>
-            ) : (
-              <Link href={`/manual-request/${leg.id}/status`} className="underline">
-                {t('orderLegs.view')}
-              </Link>
-            )}
+            <div className="min-w-0">
+              <span className="block font-mono text-lg font-bold tracking-wide" data-testid="leg-order-code">
+                #{orderCodeOf(leg.id)}
+              </span>
+              <span className="block text-sm text-muted-foreground">{legLabel(leg.legNumber ?? 0, legCount, t)}</span>
+              <span className="block">{riderLine(leg, t)}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-3">
+              <StatusBadge status={leg.status} />
+              {leg.id === deliveryId ? (
+                <span className="inline-flex min-h-12 items-center text-muted-foreground">{t('orderLegs.thisPage')}</span>
+              ) : (
+                <Link href={`/manual-request/${leg.id}/status`} className="inline-flex min-h-12 items-center underline">
+                  {t('orderLegs.view')}
+                  {/* The code tells the links apart for a screen reader. */}
+                  <span className="sr-only"> #{orderCodeOf(leg.id)}</span>
+                </Link>
+              )}
+            </div>
             {/* Row 243: another cancelled leg says who asked, and its own charge (this page's leg says it above). */}
             {leg.id === deliveryId ? null : <CancelOutcome delivery={leg} className="basis-full space-y-1" />}
           </li>
@@ -124,34 +135,38 @@ export function OrderLegsSection({ deliveryId, version, onChanged, onLegs }: Pro
       </ul>
 
       {orderEnded && order.missingLegNumbers.length > 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-muted-foreground">
           {t('orderLegs.neverSentRestCancelled', {
             legs: order.missingLegNumbers.map((number) => legLabel(number, legCount, t)).join(', '),
             count: order.missingLegNumbers.length,
           })}
         </p>
       ) : null}
-      {(orderEnded ? [] : order.missingLegNumbers).map((legNumber) =>
-        customerErased ? (
-          <p key={legNumber} className="text-sm text-muted-foreground">
-            {t('orderLegs.neverSent', { leg: legLabel(legNumber, legCount, t) })}
-          </p>
-        ) : (
-          <MissingLeg
-            key={legNumber}
-            legNumber={legNumber}
-            legCount={legCount}
-            source={order.legs[0]}
-            onSent={refresh}
-          />
-        ),
-      )}
+      {/* This box holds the buttons that go after their own action. The dialog stands outside it: its buttons are not the
+          page's. */}
+      <div className="space-y-3" onClickCapture={focus.onClickCapture}>
+        {(orderEnded ? [] : order.missingLegNumbers).map((legNumber) =>
+          customerErased ? (
+            <p key={legNumber} className="text-muted-foreground">
+              {t('orderLegs.neverSent', { leg: legLabel(legNumber, legCount, t) })}
+            </p>
+          ) : (
+            <MissingLeg
+              key={legNumber}
+              legNumber={legNumber}
+              legCount={legCount}
+              source={order.legs[0]}
+              onSent={refresh}
+            />
+          ),
+        )}
 
-      {toCancel.length > 0 ? (
-        <Button variant="destructive" onClick={() => setCancelOpen(true)}>
-          {t('orderLegs.cancelAll')}
-        </Button>
-      ) : null}
+        {toCancel.length > 0 ? (
+          <Button type="button" variant="outline" size="xl" className="px-4" onClick={() => setCancelOpen(true)}>
+            {t('orderLegs.cancelAll')}
+          </Button>
+        ) : null}
+      </div>
       {cancelOpen ? (
         <CancelOrderLegsDialog legs={toCancel} onClose={() => setCancelOpen(false)} onDone={refresh} />
       ) : null}
@@ -237,8 +252,8 @@ function MissingLeg({
   }
 
   return (
-    <div className="space-y-2 rounded-md border border-destructive/40 p-3" data-testid={`missing-leg-${legNumber}`}>
-      <p className="text-sm font-medium">{t('orderLegs.neverSent', { leg: label })}</p>
+    <div className="space-y-3 rounded-md border border-destructive/40 p-3" data-testid={`missing-leg-${legNumber}`}>
+      <p className="font-medium">{t('orderLegs.neverSent', { leg: label })}</p>
       <ChoicePills
         label={t('orderLegs.legSize', { leg: label })}
         options={sizeOptions(t)}
@@ -248,24 +263,24 @@ function MissingLeg({
         }}
       />
       {quote ? (
-        <p className="text-sm">
+        <p>
           {t('orderLegs.priceFor', { leg: labelInSentence })}{' '}
           <span className="font-medium">{format.money(quote.quoteRangeFrom, quote.currency)}</span>
         </p>
       ) : null}
       {error ? (
         <Alert variant="destructive">
-          <AlertDescription>{error}</AlertDescription>
+          <AlertDescription className="text-base">{error}</AlertDescription>
         </Alert>
       ) : null}
       <div className="flex flex-wrap gap-2">
         {quote ? (
-          <Button onClick={send} disabled={busy || !size}>
+          <Button type="button" size="xl" className="px-4" onClick={send} disabled={busy || !size}>
             {busy ? <Spinner className="mr-2" /> : null}
             {t('orderLegs.sendLeg', { leg: labelInSentence })}
           </Button>
         ) : (
-          <Button variant="outline" onClick={getPrice} disabled={busy || !size}>
+          <Button type="button" variant="outline" size="xl" className="px-4" onClick={getPrice} disabled={busy || !size}>
             {busy ? <Spinner className="mr-2" /> : null}
             {t('orderLegs.retryGetPrice')}
           </Button>

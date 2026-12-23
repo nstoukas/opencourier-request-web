@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { Button, Separator, Textarea } from '../../admin-web-components'
+import { Badge, Button, Textarea } from '../../admin-web-components'
 import {
   PartnerComplaint,
   RIDER_COMPLAINT_CATEGORIES,
@@ -12,6 +12,7 @@ import { useFormat } from '../../i18n/useFormat'
 import { restaurantErrorText } from '../../utils/restaurantError'
 import { COMPLAINT_TEXT, complaintCategoryLabel, complaintDecisionHeading, complaintWords } from './complaintText'
 import { ChoicePills } from '../manual-request/components/ChoicePills'
+import { useFormFocus } from '../orders/useFormFocus'
 
 // The backend keeps a complaint to 1000 characters.
 export const COMPLAINT_TEXT_MAX_LENGTH = 1000
@@ -24,6 +25,17 @@ type Props = {
   status: string
 }
 
+// How a complaint ended: the co-op's words when there are some, and when.
+function ComplaintEnd({ words, at }: { words: string | null; at: string | null }) {
+  const format = useFormat()
+  return (
+    <div className="border-l-2 pl-3">
+      {words ? <p className="whitespace-pre-wrap">{words}</p> : null}
+      <p className="text-sm text-muted-foreground">{format.dateTime(at)}</p>
+    </div>
+  )
+}
+
 // One complaint the restaurant filed, with its finding and note once decided (AC-7, spec 0075). Never the rider's
 // reply and never who decided: the server does not send them.
 function ComplaintLine({ complaint }: { complaint: PartnerComplaint }) {
@@ -31,37 +43,33 @@ function ComplaintLine({ complaint }: { complaint: PartnerComplaint }) {
   const format = useFormat()
   const { text, outcome, withdrawnReason } = complaintWords(complaint, t(COMPLAINT_TEXT.textErased))
   return (
-    <li className="space-y-1 rounded-md border p-3" data-testid="order-complaint">
-      <p className="text-sm font-medium">
-        {t(complaintCategoryLabel(complaint.category))}
-        <span className="font-normal text-muted-foreground">
-          {' · '}
-          {t(COMPLAINT_TEXT.filedOn)} {format.dateTime(complaint.createdAt)}
-        </span>
-      </p>
-      <p className="whitespace-pre-wrap text-sm">{text}</p>
-      {complaint.status === 'OPEN' ? (
-        <p className="text-sm text-muted-foreground">{t(COMPLAINT_TEXT.statusOpen)}</p>
-      ) : null}
-      {complaint.status === 'DECIDED' ? (
-        <div className="border-l-2 pl-3">
-          <p className="text-sm font-medium">
-            {/* Spec 0075: the finding's word in place of "Outcome", with the note under it when there is one. */}
+    <li className="space-y-2 rounded-md border p-3" data-testid="order-complaint">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-medium">{t(complaintCategoryLabel(complaint.category))}</p>
+        {complaint.status === 'OPEN' ? (
+          <Badge variant="secondary" className="text-sm">
+            {t(COMPLAINT_TEXT.statusOpen)}
+          </Badge>
+        ) : null}
+        {complaint.status === 'DECIDED' ? (
+          // Spec 0075: the finding's word in place of "Outcome", with the note below when there is one.
+          <Badge variant="secondary" className="text-sm">
             {t(complaintDecisionHeading(complaint.finding))}
-            <span className="font-normal text-muted-foreground"> · {format.dateTime(complaint.decidedAt)}</span>
-          </p>
-          {outcome ? <p className="whitespace-pre-wrap text-sm">{outcome}</p> : null}
-        </div>
-      ) : null}
-      {complaint.status === 'WITHDRAWN' ? (
-        <div className="border-l-2 pl-3">
-          <p className="text-sm font-medium">
+          </Badge>
+        ) : null}
+        {complaint.status === 'WITHDRAWN' ? (
+          <Badge variant="outline" className="text-sm">
             {t(COMPLAINT_TEXT.statusWithdrawn)}
-            <span className="font-normal text-muted-foreground"> · {format.dateTime(complaint.withdrawnAt)}</span>
-          </p>
-          {withdrawnReason ? <p className="whitespace-pre-wrap text-sm">{withdrawnReason}</p> : null}
-        </div>
-      ) : null}
+          </Badge>
+        ) : null}
+      </div>
+      <p className="whitespace-pre-wrap">{text}</p>
+      <p className="text-sm text-muted-foreground">
+        {t(COMPLAINT_TEXT.filedOn)} {format.dateTime(complaint.createdAt)}
+      </p>
+      {complaint.status === 'OPEN' ? <p className="text-muted-foreground">{t(COMPLAINT_TEXT.openNote)}</p> : null}
+      {complaint.status === 'DECIDED' ? <ComplaintEnd words={outcome} at={complaint.decidedAt} /> : null}
+      {complaint.status === 'WITHDRAWN' ? <ComplaintEnd words={withdrawnReason} at={complaint.withdrawnAt} /> : null}
     </li>
   )
 }
@@ -79,6 +87,7 @@ export function RiderComplaintSection({ deliveryId, status }: Props) {
   const [sending, setSending] = useState(false)
   const [error, setError] = useState('')
   const [sent, setSent] = useState(false)
+  const { openButton, firstField, sentLine } = useFormFocus(open, sent)
 
   const load = useCallback(async () => {
     try {
@@ -125,86 +134,86 @@ export function RiderComplaintSection({ deliveryId, status }: Props) {
   }
 
   return (
-    <>
-      <Separator />
-      <section className="space-y-3" data-testid="rider-complaint">
-        <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-          {t(COMPLAINT_TEXT.sectionTitle)}
-        </h2>
-        {listError ? <p className="text-sm text-muted-foreground">{listError}</p> : null}
-        {complaints && complaints.length > 0 ? (
-          <ul className="space-y-2">
-            {complaints.map((complaint) => (
-              <ComplaintLine key={complaint.id} complaint={complaint} />
-            ))}
-          </ul>
-        ) : null}
-        {sent ? (
-          <p role="status" className="text-sm font-medium">
-            {t(COMPLAINT_TEXT.sent)}
+    <section className="min-w-0 space-y-3 break-words" data-testid="rider-complaint">
+      <h2 className="text-lg font-semibold">{t(COMPLAINT_TEXT.sectionTitle)}</h2>
+      {listError ? <p className="text-muted-foreground">{listError}</p> : null}
+      {complaints && complaints.length > 0 ? (
+        <ul className="space-y-2">
+          {complaints.map((complaint) => (
+            <ComplaintLine key={complaint.id} complaint={complaint} />
+          ))}
+        </ul>
+      ) : null}
+      {sent ? (
+        <p ref={sentLine} tabIndex={-1} role="status" className="font-medium outline-none">
+          {t(COMPLAINT_TEXT.sent)}
+        </p>
+      ) : null}
+      {canFileNow && !hasOpen && !open ? (
+        <div className="space-y-2">
+          <p className="text-muted-foreground">{t(COMPLAINT_TEXT.intro)}</p>
+          <Button
+            ref={openButton}
+            type="button"
+            variant="outline"
+            size="xl"
+            className="px-4"
+            onClick={() => {
+              setOpen(true)
+              setSent(false)
+            }}
+          >
+            {t(COMPLAINT_TEXT.open)}
+          </Button>
+        </div>
+      ) : null}
+      {open ? (
+        <div className="space-y-3">
+          {/* The order form's radio group (arrow keys move between choices, one tab stop), rather than
+              buttons that only claimed the radio role (row 83 review). */}
+          <ChoicePills
+            ref={firstField}
+            label={t(COMPLAINT_TEXT.whatHappened)}
+            options={RIDER_COMPLAINT_CATEGORIES.map((value) => ({ value, label: t(complaintCategoryLabel(value)) }))}
+            value={category ?? ''}
+            onValueChange={(value) => setCategory(value as RiderComplaintCategory)}
+          />
+          <Textarea
+            aria-label={t(COMPLAINT_TEXT.textLabel)}
+            placeholder={t(COMPLAINT_TEXT.textPlaceholder)}
+            className="min-h-24 md:text-base"
+            value={text}
+            maxLength={COMPLAINT_TEXT_MAX_LENGTH}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <p className="text-right text-sm tabular-nums text-muted-foreground">
+            {text.length}/{COMPLAINT_TEXT_MAX_LENGTH}
           </p>
-        ) : null}
-        {canFileNow && !hasOpen && !open ? (
-          <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">{t(COMPLAINT_TEXT.intro)}</p>
+          {error ? (
+            <p role="alert" className="text-destructive">
+              {error}
+            </p>
+          ) : null}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" size="xl" className="px-4" disabled={!canSend} onClick={send}>
+              {t(COMPLAINT_TEXT.send)}
+            </Button>
             <Button
               type="button"
+              size="xl"
               variant="outline"
-              size="sm"
+              className="px-4"
+              disabled={sending}
               onClick={() => {
-                setOpen(true)
-                setSent(false)
+                setOpen(false)
+                setError('')
               }}
             >
-              {t(COMPLAINT_TEXT.open)}
+              {t(COMPLAINT_TEXT.cancel)}
             </Button>
           </div>
-        ) : null}
-        {open ? (
-          <div className="space-y-3">
-            {/* The order form's radio group (arrow keys move between choices, one tab stop), rather than
-                buttons that only claimed the radio role (row 83 review). */}
-            <ChoicePills
-              label={t(COMPLAINT_TEXT.whatHappened)}
-              options={RIDER_COMPLAINT_CATEGORIES.map((value) => ({ value, label: t(complaintCategoryLabel(value)) }))}
-              value={category ?? ''}
-              onValueChange={(value) => setCategory(value as RiderComplaintCategory)}
-            />
-            <Textarea
-              aria-label={t(COMPLAINT_TEXT.textLabel)}
-              placeholder={t(COMPLAINT_TEXT.textPlaceholder)}
-              value={text}
-              maxLength={COMPLAINT_TEXT_MAX_LENGTH}
-              onChange={(event) => setText(event.target.value)}
-            />
-            <p className="text-right text-xs text-muted-foreground">
-              {text.length}/{COMPLAINT_TEXT_MAX_LENGTH}
-            </p>
-            {error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            ) : null}
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" size="sm" disabled={!canSend} onClick={send}>
-                {t(COMPLAINT_TEXT.send)}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="ghost"
-                disabled={sending}
-                onClick={() => {
-                  setOpen(false)
-                  setError('')
-                }}
-              >
-                {t(COMPLAINT_TEXT.cancel)}
-              </Button>
-            </div>
-          </div>
-        ) : null}
-      </section>
-    </>
+        </div>
+      ) : null}
+    </section>
   )
 }

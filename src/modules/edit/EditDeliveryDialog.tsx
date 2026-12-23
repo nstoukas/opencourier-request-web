@@ -4,12 +4,10 @@ import {
   Button,
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
   Input,
   Label,
-  Separator,
   Textarea,
 } from '../../admin-web-components'
 import { fetchPartnerDelivery, useUpdateManualRequestDeliveryMutation } from '../../api/manualRequestApi'
@@ -20,6 +18,7 @@ import { adminNoteRoom, composeAdminNote, DELIVERY_NOTE_COLUMN_MAX, restaurantNo
 import { LimitCounter } from '../manual-request/components/LimitCounter'
 import { restaurantReferenceOf } from '../manual-request/utils/orderWords'
 import { orderCodeOf } from '../../utils/orderCode'
+import { useReturnFocus } from '../portal/useReturnFocus'
 
 // Row 165: the server's three refusals of an edit that mean the order is not what this dialog shows (row 152's two,
 // row 161's). Only these read the order again: a timeout, a validation 400 or any other failure says nothing about
@@ -91,6 +90,31 @@ export function dropoffNoteToSend(box: string, d: PartnerDeliveryDto): string | 
   return composeAdminNote(d.dropoff?.dropoffFloor ?? undefined, d.dropoff?.dropoffDoorbell ?? undefined, box)
 }
 
+interface TimeFieldProps {
+  id: string
+  label: string
+  value: string
+  onChange: (input: HTMLInputElement) => void
+}
+
+// One time the order already carries. It can be changed or emptied.
+function TimeField({ id, label, value, onChange }: TimeFieldProps) {
+  return (
+    <div className="space-y-2">
+      <Label htmlFor={id} className="text-base">
+        {label}
+      </Label>
+      <Input
+        id={id}
+        type="datetime-local"
+        className="h-12 text-base md:text-base"
+        value={value}
+        onChange={(e) => onChange(e.target)}
+      />
+    </div>
+  )
+}
+
 export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryDialogProps) {
   const { t, i18n } = useTranslation()
   // The order as the dialog last read it: the one it opened with, or the one read again after a refusal (row 165).
@@ -131,6 +155,7 @@ export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryD
     setDropoffDeadlineAt(toDatetimeLocal(d.dropoffDeadlineAt))
   }
 
+  const returnFocus = useReturnFocus()
   const [updateDelivery, { isLoading }] = useUpdateManualRequestDeliveryMutation()
 
   const handleSave = async () => {
@@ -179,121 +204,124 @@ export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryD
     <Dialog open onOpenChange={(open) => { if (!open) onClose() }}>
       {/* Row 250: the title says it all, so the dialog has no description line. `aria-describedby={undefined}` tells
           Radix that is on purpose (without it, Radix warns that a description is missing). */}
-      <DialogContent className="max-w-lg" aria-describedby={undefined}>
-        <DialogHeader>
+      <DialogContent
+        className="max-h-[calc(100dvh-2rem)] max-w-lg overflow-y-auto"
+        aria-describedby={undefined}
+        onCloseAutoFocus={returnFocus}
+      >
+        <DialogHeader className="pr-6 text-left">
           {/* Row 241: the order named by its code, the one the rider shows (spec 0021). */}
-          <DialogTitle>{t('orders.editTitle', { code: orderCodeOf(current.id) })}</DialogTitle>
+          <DialogTitle className="text-xl">{t('orders.editTitle', { code: orderCodeOf(current.id) })}</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-5 py-2 max-h-[70vh] overflow-y-auto pr-1">
-          <div className="space-y-1.5">
-            <Label htmlFor="edit-order-ref">{t('orders.editOrderReference')}</Label>
+        <div className="min-w-0 space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="edit-order-ref" className="text-base">
+              {t('orders.editOrderReference')}
+            </Label>
             <Input
               id="edit-order-ref"
+              className="h-12 text-base md:text-base"
               value={orderReference}
               onChange={(e) => setOrderReference(e.target.value)}
               placeholder={t('orders.editOrderReferencePlaceholder')}
             />
           </div>
 
-          <Separator />
-
-          <div className="space-y-3">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('orderPage.pickup')}</p>
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-pickup-notes">{t('orderPage.notes')}</Label>
-              <Textarea
-                id="edit-pickup-notes"
-                value={pickupNotes}
-                onChange={(e) => setPickupNotes(e.target.value)}
-                placeholder={t('orders.editPickupNotesPlaceholder')}
-                rows={2}
-                // Row 281: the box stops at what the stored note holds; the server refuses a longer one.
-                maxLength={DELIVERY_NOTE_COLUMN_MAX}
-              />
-              <LimitCounter length={pickupNotes.length} limit={DELIVERY_NOTE_COLUMN_MAX} />
-            </div>
-            <div className="grid sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-pickup-deadline">
-                  {t('orderPage.deadline')} <span className="text-muted-foreground font-normal">{t('common.optional')}</span>
-                </Label>
-                <Input
-                  id="edit-pickup-deadline"
-                  type="datetime-local"
-                  value={pickupDeadlineAt}
-                  onChange={(e) => {
-                    setPickupDeadlineAt(e.target.value)
-                    noteUnfinished('edit-pickup-deadline', e.target)
-                  }}
-                />
-              </div>
-            </div>
+          <div className="space-y-2">
+            <Label htmlFor="edit-pickup-notes" className="text-base">
+              {t('orders.editPickupNotes')}
+            </Label>
+            <Textarea
+              id="edit-pickup-notes"
+              className="md:text-base"
+              value={pickupNotes}
+              onChange={(e) => setPickupNotes(e.target.value)}
+              placeholder={t('orders.editPickupNotesPlaceholder')}
+              rows={2}
+              // Row 281: the box stops at what the stored note holds; the server refuses a longer one.
+              maxLength={DELIVERY_NOTE_COLUMN_MAX}
+            />
+            <LimitCounter length={pickupNotes.length} limit={DELIVERY_NOTE_COLUMN_MAX} />
           </div>
 
-          <Separator />
-
-          <div className="space-y-3">
-            <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t('orderPage.dropoff')}</p>
-            <div className="space-y-1.5">
-              <Label htmlFor="edit-dropoff-notes">{t('orderPage.notes')}</Label>
-              <Textarea
-                id="edit-dropoff-notes"
-                value={dropoffNotes}
-                onChange={(e) => setDropoffNotes(e.target.value)}
-                placeholder={t('orders.editDropoffNotesPlaceholder')}
-                rows={2}
-                // Row 241 review: the box stops where the stored note would be cut (255 less this order's floor and
-                // doorbell line), so nothing typed is lost after "updated".
-                maxLength={noteRoom}
-              />
-              {/* The same counter as the order form's note: shown from 80 % of the room. */}
-              <LimitCounter length={dropoffNotes.length} limit={noteRoom} />
-            </div>
-            <div className="grid sm:grid-cols-2 gap-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-dropoff-ready">
-                  {t('orders.editReadyAt')} <span className="text-muted-foreground font-normal">{t('common.optional')}</span>
-                </Label>
-                <Input
-                  id="edit-dropoff-ready"
-                  type="datetime-local"
-                  value={dropoffReadyAt}
-                  onChange={(e) => {
-                    setDropoffReadyAt(e.target.value)
-                    noteUnfinished('edit-dropoff-ready', e.target)
-                  }}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="edit-dropoff-deadline">
-                  {t('orderPage.deadline')} <span className="text-muted-foreground font-normal">{t('common.optional')}</span>
-                </Label>
-                <Input
-                  id="edit-dropoff-deadline"
-                  type="datetime-local"
-                  value={dropoffDeadlineAt}
-                  onChange={(e) => {
-                    setDropoffDeadlineAt(e.target.value)
-                    noteUnfinished('edit-dropoff-deadline', e.target)
-                  }}
-                />
-              </div>
-            </div>
+          <div className="space-y-2">
+            <Label htmlFor="edit-dropoff-notes" className="text-base">
+              {t('orders.editDropoffNotes')}
+            </Label>
+            <Textarea
+              id="edit-dropoff-notes"
+              className="md:text-base"
+              value={dropoffNotes}
+              onChange={(e) => setDropoffNotes(e.target.value)}
+              placeholder={t('orders.editDropoffNotesPlaceholder')}
+              rows={2}
+              // Row 241 review: the box stops where the stored note would be cut (255 less this order's floor and
+              // doorbell line), so nothing typed is lost after "updated".
+              maxLength={noteRoom}
+            />
+            {/* The same counter as the order form's note: shown from 80 % of the room. */}
+            <LimitCounter length={dropoffNotes.length} limit={noteRoom} />
           </div>
 
-          {error ? <p className="text-sm text-destructive">{showMessage(error, t)}</p> : null}
-          {reloaded ? <p className="text-sm text-muted-foreground">{t('orders.editReloaded')}</p> : null}
+          {/* Spec 0096 (AC-23): a time shows only when the order carries it (an order from the API). The order form never
+              sets one, and a box left out here sends nothing, because it still holds what it opened with. It follows the
+              stored time and not the box, so a time being emptied does not take its own box away. */}
+          {current.pickupDeadlineAt ? (
+            <TimeField
+              id="edit-pickup-deadline"
+              label={t('orderPage.pickupDeadline')}
+              value={pickupDeadlineAt}
+              onChange={(input) => {
+                setPickupDeadlineAt(input.value)
+                noteUnfinished('edit-pickup-deadline', input)
+              }}
+            />
+          ) : null}
+          {/* Not "ready at": this time never moves the ready promise. */}
+          {current.dropoffReadyAt ? (
+            <TimeField
+              id="edit-dropoff-ready"
+              label={t('orderPage.dropoffAsked')}
+              value={dropoffReadyAt}
+              onChange={(input) => {
+                setDropoffReadyAt(input.value)
+                noteUnfinished('edit-dropoff-ready', input)
+              }}
+            />
+          ) : null}
+          {current.dropoffDeadlineAt ? (
+            <TimeField
+              id="edit-dropoff-deadline"
+              label={t('orderPage.dropoffDeadline')}
+              value={dropoffDeadlineAt}
+              onChange={(input) => {
+                setDropoffDeadlineAt(input.value)
+                noteUnfinished('edit-dropoff-deadline', input)
+              }}
+            />
+          ) : null}
         </div>
 
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={isLoading}>
-            {t('common.cancel')}
-          </Button>
-          <Button onClick={handleSave} disabled={isLoading || rereading}>
+        {error ? (
+          <p role="alert" className="text-destructive">
+            {showMessage(error, t)}
+          </p>
+        ) : null}
+        {reloaded ? (
+          <p role="status" className="text-muted-foreground">
+            {t('orders.editReloaded')}
+          </p>
+        ) : null}
+
+        <div className="grid gap-2">
+          <Button type="button" size="xl" onClick={handleSave} disabled={isLoading || rereading}>
             {isLoading ? t('common.saving') : t('orders.saveChanges')}
           </Button>
-        </DialogFooter>
+          <Button type="button" variant="outline" size="xl" onClick={onClose} disabled={isLoading}>
+            {t('common.cancel')}
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   )
