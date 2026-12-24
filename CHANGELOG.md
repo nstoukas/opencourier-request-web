@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+Scope rows 384 and 385 (after their backend halves) were built on the branch `feat/second-round-server` on 24 December. The customer's phone must be one that can be dialled. The price bar and the order keep a short address, "street number, town postcode", also for customers saved earlier. When nothing is found the page says to try the street alone.
+
 The copied server sentences of scope rows 359 and 369 were added on the branch `feat/dispatch-second-round` on 24 December.
 
 Scope row 361 (a restaurant saved without a region can order) was built on the branch `fix/second-round-majors` on 24 December. The pickup address needs a town, no longer a region, which the admin page leaves empty after an address search.
