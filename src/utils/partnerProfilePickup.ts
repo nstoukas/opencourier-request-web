@@ -32,7 +32,7 @@ export function mapPartnerProfileToPickupValues(profile: PartnerProfileDto): Par
   const streetCombined = streetAndNumber(street ?? '', houseNumber ?? null)
   const upperCountryCode = (countryCode ?? '').toUpperCase()
   const finalCity = city ?? ''
-  const finalState = state ?? ''
+  const finalState = (state ?? '').trim()
   const finalZipCode = zipCode ?? ''
 
   const mappedAddress = {
@@ -85,14 +85,15 @@ export function checkPartnerPickupUsable(profile: PartnerProfileDto | undefined)
     return { usable: false, reason: 'pickup.missingAddress' }
   }
 
-  const { street, houseNumber, city, state, latitude, longitude } = profile.pickupAddress
+  const { street, houseNumber, city, latitude, longitude } = profile.pickupAddress
 
   const streetCombined = streetAndNumber(street ?? '', houseNumber ?? null)
   if (!streetCombined) {
     return { usable: false, reason: 'pickup.missingStreet' }
   }
 
-  if (!city || !city.trim() || !state || !state.trim()) {
+  // Row 361: only the town. The region may be empty: the admin page leaves it so after an address search (decision 344.8).
+  if (!city || !city.trim()) {
     return { usable: false, reason: 'pickup.missingCity' }
   }
 
