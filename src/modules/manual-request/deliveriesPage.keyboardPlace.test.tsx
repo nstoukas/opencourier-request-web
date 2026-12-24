@@ -216,6 +216,21 @@ describe('My Orders, where else the focus goes (row 392)', () => {
     await waitFor(() => expect(screen.queryByTestId('ready-controls')).not.toBeInTheDocument())
     await waitFor(() => expect(heading()).toHaveFocus())
   })
+
+  it("a refused tap whose reread takes the buttons away moves the focus to the card's ready line", async () => {
+    refusal = 'The food is already marked ready.'
+    await show()
+    const answer = deferred<void>()
+    hold = answer.promise
+    await act(async () => press(button('+5')))
+    // Another screen marked the food ready meanwhile, so the list read after the refusal has no buttons.
+    orders = [single({ foodReadyAt: new Date().toISOString() })]
+
+    await act(async () => answer.resolve())
+
+    await waitFor(() => expect(screen.queryByRole('button', { name: '+5' })).not.toBeInTheDocument())
+    await waitFor(() => expect(readyLine()).toHaveFocus())
+  })
 })
 
 describe('My Orders, Previous and Next (row 392)', () => {

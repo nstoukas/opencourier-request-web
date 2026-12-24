@@ -698,4 +698,18 @@ describe('RiderComplaintSection and an order that never had a rider (row 387)', 
     expect(screen.queryByText(english)).not.toBeInTheDocument()
     await waitFor(() => expect(mockFetchOrderComplaints).toHaveBeenCalledTimes(2))
   })
+
+  // An older ruling keeps the form open with the server's sentence, even once the list shows the open complaint.
+  it('in Greek, after COMPLAINT_ALREADY_OPEN the sentence shows in the form and the open complaint is listed', async () => {
+    const open: PartnerComplaint = { ...filed, id: 'c-open', text: 'Already on file', status: 'OPEN', decidedAt: null }
+    mockFetchOrderComplaints.mockResolvedValueOnce([]).mockResolvedValue([open])
+
+    await sendRefusedInGreek('COMPLAINT_ALREADY_OPEN', 'You already have an open complaint about this order.')
+
+    expect(await screen.findByText('Already on file')).toBeInTheDocument()
+    expect(screen.getByTestId('order-complaint')).toHaveTextContent('Already on file')
+    expect(screen.getByRole('alert')).toHaveTextContent('Έχετε ήδη ανοιχτό παράπονο για αυτή την παραγγελία.')
+    // The form is still there, with what was typed.
+    expect(screen.getByRole('textbox')).toHaveValue('Άργησε πολύ')
+  })
 })

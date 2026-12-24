@@ -129,11 +129,11 @@ export function ReadyControls({ deliveryId, order, onChanged, otherLegs = [], ke
     // Only when the focus was lost with the button. preventScroll: the list stays where it is.
     if (document.activeElement === document.body) readyLine.current?.focus({ preventScroll: true })
   })
-  // Below the effect above, so that one sees the answer first: once it is drawn, a button that goes later (the rider took
-  // the food) moves nothing.
+  // Below the effect above, so that one sees the change first: once an answer or a new read is drawn, a button that goes
+  // later (the rider took the food) moves nothing.
   useEffect(() => {
     pressed.current = null
-  }, [status, readyAt, foodReadyAt])
+  }, [shown])
 
   if (view === 'none' && !shown.readyAt) return null
 

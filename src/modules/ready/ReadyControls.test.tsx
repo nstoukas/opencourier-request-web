@@ -256,6 +256,35 @@ describe('ReadyControls (spec 0023, AC-8)', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0)
   })
 
+  it.each([
+    ['the rider took the food', { status: 'ACCEPTED', foodLeftShop: true }],
+    ['a later read says picked up', { status: 'PICKED_UP' }],
+  ])("once a tap's answer is drawn, buttons that go later (%s) move no focus", async (_name, later) => {
+    ;(delayDeliveryReady as jest.Mock).mockResolvedValue({
+      id: 'del-1',
+      status: 'ACCEPTED',
+      readyAt: LATER_READY_AT,
+      foodReadyAt: null,
+    })
+    const page = (order: { status: string; readyAt: string; foodLeftShop?: boolean }) => (
+      <ReadyControls deliveryId="del-1" order={{ ...order, foodReadyAt: null }} keepsFocus />
+    )
+    const { rerender } = render(page({ status: 'ACCEPTED', readyAt: READY_AT }))
+    const five = screen.getByRole('button', { name: '+5' })
+    five.focus()
+    await act(async () => {
+      fireEvent.click(five)
+    })
+    // The page reads the order again: the answer is drawn and the button stays.
+    rerender(page({ status: 'ACCEPTED', readyAt: LATER_READY_AT }))
+    expect(five).toHaveFocus()
+
+    rerender(page({ readyAt: LATER_READY_AT, ...later }))
+
+    expect(screen.queryAllByRole('button')).toHaveLength(0)
+    expect(document.body).toHaveFocus()
+  })
+
   it('keeps a tap answer when rerendered with a new order object holding the same values, until readyAt, foodReadyAt, or status changes (row 133)', async () => {
     ;(delayDeliveryReady as jest.Mock).mockResolvedValue({
       id: 'del-1',
