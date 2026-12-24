@@ -23,6 +23,7 @@ const FILING_STATUSES = new Set(['DROPPED_OFF', 'CANCELED'])
 type Props = {
   deliveryId: string
   status: string
+  hadRider?: boolean
 }
 
 // How a complaint ended: the co-op's words when there are some, and when.
@@ -75,9 +76,9 @@ function ComplaintLine({ complaint }: { complaint: PartnerComplaint }) {
 }
 
 // Spec 0052 (AC-3, AC-7; cross check 10): on the order page, the restaurant's complaints about this
-// order's rider and their outcomes, and the form to file one. The server decides whether one may be
-// filed (an order that never had a rider, an open complaint already), so a refusal shows its sentence.
-export function RiderComplaintSection({ deliveryId, status }: Props) {
+// order's rider and their outcomes, and the form to file one. An order that never had a rider offers no form
+// (row 387). The server still decides whether one may be filed, so a refusal shows its sentence.
+export function RiderComplaintSection({ deliveryId, status, hadRider }: Props) {
   const { t, i18n } = useTranslation()
   const [complaints, setComplaints] = useState<PartnerComplaint[] | null>(null)
   const [listError, setListError] = useState('')
@@ -104,9 +105,10 @@ export function RiderComplaintSection({ deliveryId, status }: Props) {
     void load()
   }, [load])
 
-  const canFileNow = FILING_STATUSES.has(status)
+  // Row 387: nobody to complain about when no rider ever took the order. Undefined (an older server) still offers it.
+  const canFileNow = FILING_STATUSES.has(status) && hadRider !== false
   const hasOpen = (complaints ?? []).some((complaint) => complaint.status === 'OPEN')
-  // Nothing to show on an order still running with no complaint: the section stays out of the way.
+  // Nothing to show on an order still running, or one no rider took, with no complaint: the section stays out of the way.
   if (!canFileNow && (complaints ?? []).length === 0) return null
 
   const trimmed = text.trim()

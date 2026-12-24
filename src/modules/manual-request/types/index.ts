@@ -214,6 +214,8 @@ export interface PartnerDeliveryDto {
   cancelledAt?: string | null
   // Row 348: a rider has picked the food up, now or before the order was given to another rider. Absent from an older server.
   foodLeftShop?: boolean
+  // Row 387: whether a rider ever took this order. Sent on one order's own answer, not in lists; absent from an older server.
+  hadRider?: boolean
   // Row 243 (spec 0015, AC-6): what this restaurant was charged for the cancel, the amount in cents. Null when it was
   // not charged; absent from an older server.
   partnerCharge?: PartnerDeliveryChargeDto | null

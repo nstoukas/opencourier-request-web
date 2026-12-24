@@ -197,8 +197,8 @@ function OrderPage({ deliveryId, customerSave }: OrderPageProps) {
                   />
                 ) : null}
                 {/* Spec 0052 (row 83): the restaurant's complaints about this order's rider, with their outcomes, and
-                    the form to file one once the order is delivered or cancelled. */}
-                <RiderComplaintSection deliveryId={data.id} status={data.status} />
+                    the form to file one once the order is delivered or cancelled, if a rider ever took it. */}
+                <RiderComplaintSection deliveryId={data.id} status={data.status} hadRider={data.hadRider} />
                 <OrderCustomer order={data} />
                 <OrderContents order={data} />
                 <OrderMore order={data} />
