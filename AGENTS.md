@@ -115,5 +115,7 @@ strings and attributes such as `placeholder` or `aria-label` (`jsx-only` flags a
   address on with `forwardedForHeader` (`src/utils/forwardedFor.ts`); a new route that calls the backend does the same.
   A 429 is worded by status (`TOO_MANY_REQUESTS_CODE`, `isTooManyRequests`), never by the throttler's English.
 - My Orders (spec 0097): `useOrderList` holds tab, text and page. Each answer carries `asked`, and one for another tab, text or page counts as none; the page number is kept with the list it was chosen for. `usePolledFetch` keeps an error with the `load` it came from, so pass a stable `load`.
+- The order page stops reading once the order has ended, except while cancelled food may still come back (row 386, `returnedFoodKey`). A
+  field an older server does not send is asked as `!== false` (`hadRider`) or shows nothing (`foodOutcome`).
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._
