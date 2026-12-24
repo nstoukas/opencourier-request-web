@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+Scope row 361 (a restaurant saved without a region can order) was built on the branch `fix/second-round-majors` on 24 December. The pickup address needs a town, no longer a region, which the admin page leaves empty after an address search.
+
 Scope row 348 (a restaurant isn't told to have food ready that already left) was built on the branch `fix/restaurant-food-already-left` on 24 December, after its backend half. When an admin gives an order to another rider after its pickup, the badge says "Changing rider", the page says the order has already left the shop, the steps stay at Picked up, and the ready buttons are gone. With an older server everything reads as before.
 
 Scope row 334 (an offer an admin accepts for a rider is recorded as the admin's) was built in the backend on 23 December; here only its new sentence (`ACCEPTED_BY_ADMIN`, English and Greek) is copied, on the branch `feat/admin-accept-on-record`.

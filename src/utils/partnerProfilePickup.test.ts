@@ -95,16 +95,6 @@ describe('partnerProfilePickup utils', () => {
       reason: null,
     })
 
-    // Missing state -> unusable
-    const missingState: PartnerProfileDto = {
-      ...fixtureProfile,
-      pickupAddress: { ...fixtureProfile.pickupAddress!, state: '' },
-    }
-    const missingStateCheck = checkPartnerPickupUsable(missingState)
-    expect(missingStateCheck.usable).toBe(false)
-    expect(missingStateCheck.reason).toBe('pickup.missingCity')
-    expect(t(missingStateCheck.reason!)).toBe('Your restaurant pickup address is missing city or state.')
-
     // Null city -> unusable
     const nullCity: PartnerProfileDto = {
       ...fixtureProfile,
@@ -113,7 +103,7 @@ describe('partnerProfilePickup utils', () => {
     const nullCityCheck = checkPartnerPickupUsable(nullCity)
     expect(nullCityCheck.usable).toBe(false)
     expect(nullCityCheck.reason).toBe('pickup.missingCity')
-    expect(t(nullCityCheck.reason!)).toBe('Your restaurant pickup address is missing city or state.')
+    expect(t(nullCityCheck.reason!)).toBe('Your restaurant pickup address is missing a town.')
 
     // Phone number shorter than 7 chars -> unusable
     const shortPhone: PartnerProfileDto = {
@@ -173,5 +163,45 @@ describe('checkPartnerPickupUsable: the profile name keeps to 100 characters (ro
 
   it('still says a missing name first, not the length', () => {
     expect(checkPartnerPickupUsable({ ...fixtureProfile, name: '   ' }).reason).toBe('pickup.missingName')
+  })
+})
+
+// Row 361: the admin page saves an address with no region, so a restaurant without one could not order at all.
+describe('the pickup needs a town but no region (row 361)', () => {
+  const tEl = createI18n('el').t
+  const withAddress = (over: Partial<NonNullable<PartnerProfileDto['pickupAddress']>>): PartnerProfileDto => ({
+    ...fixtureProfile,
+    pickupAddress: { ...fixtureProfile.pickupAddress!, ...over },
+  })
+  const NOTHING = [
+    ['null', null],
+    ['empty', ''],
+    ['only spaces', '   '],
+  ] as const
+
+  it.each(NOTHING)('a region that is %s does not stop an order', (_case, state) => {
+    expect(checkPartnerPickupUsable(withAddress({ state }))).toEqual({ usable: true, reason: null })
+  })
+
+  it.each(NOTHING)('a region that is %s goes out as an empty text, and leaves no gap in the address line', (_case, state) => {
+    const mapped = mapPartnerProfileToPickupValues(withAddress({ state, formattedAddress: null }))
+
+    expect(mapped?.pickupAddress.state).toBe('')
+    expect(mapped?.pickupAddress.formattedAddress).toBe('Ermou 120, Volos, 38221 GR')
+  })
+
+  it.each(NOTHING)('a town that is %s is still refused, with or without a region', (_case, city) => {
+    const refused = { usable: false, reason: 'pickup.missingCity' }
+    expect(checkPartnerPickupUsable(withAddress({ city }))).toEqual(refused)
+    expect(checkPartnerPickupUsable(withAddress({ city, state: null }))).toEqual(refused)
+  })
+
+  it('the refusal names the town only, in English and Greek', () => {
+    const { reason } = checkPartnerPickupUsable(withAddress({ city: null, state: null }))
+
+    expect(t(reason!)).toMatch(/town/i)
+    expect(t(reason!)).not.toMatch(/state|region/i)
+    expect(tEl(reason!)).toMatch(/πόλη/i)
+    expect(tEl(reason!)).not.toMatch(/περιφέρεια|περιοχή|νομό/i)
   })
 })

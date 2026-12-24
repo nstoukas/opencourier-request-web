@@ -244,7 +244,7 @@ export const en = {
     missingPhone: 'Your restaurant profile is missing a valid phone number.',
     missingAddress: 'Your restaurant does not have a pickup address on file.',
     missingStreet: 'Your restaurant pickup address is missing a street.',
-    missingCity: 'Your restaurant pickup address is missing city or state.',
+    missingCity: 'Your restaurant pickup address is missing a town.',
     missingCoordinates: 'Your restaurant pickup address is missing valid coordinates.',
   },
   // The drop off pin on the map (spec 0016).
