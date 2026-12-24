@@ -33,7 +33,12 @@ export function dropoffAskedAt(status: string, dropoffReadyAt: string | null | u
   return status === 'DROPPED_OFF' ? null : dropoffReadyAt ?? null
 }
 
+// Is the order over (delivered, cancelled or failed)?
+export function orderEnded(status: string): boolean {
+  return ENDED_STATUSES.includes(status)
+}
+
 // The estimated delivery time is shown only while the order is on its way to being delivered.
 export function estimateShown(status: string): boolean {
-  return !ENDED_STATUSES.includes(status)
+  return !orderEnded(status)
 }

@@ -11,7 +11,7 @@ import { estimateShown } from '../manual-request/utils/orderTimes'
 export function OrderNextStep({ order }: { order: PartnerDeliveryDto }) {
   const { t } = useTranslation()
   const format = useFormat()
-  const sentenceKey = nextSentenceKey(order.status, order.foodLeftShop)
+  const sentenceKey = nextSentenceKey(order.status, order.foodLeftShop, Boolean(order.foodReadyAt))
   // Spec 0047: split at pickup, or left because it didn't fit one box.
   const splitLine = splitOutcomeLine(order, t)
   // Decision 11.10: what the split costs the restaurant, and why a leg the split made reads cost 0.

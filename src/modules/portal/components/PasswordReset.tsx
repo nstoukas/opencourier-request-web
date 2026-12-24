@@ -75,7 +75,7 @@ export function PasswordReset({ initialEmail, onBack }: PasswordResetProps) {
   const askForCode = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (!EMAIL_PATTERN.test(email.trim())) {
-      setFailure(refusal(t('reset.emailMissing')))
+      setFailure(refusal(email.trim() ? t('signIn.badEmail') : t('reset.emailMissing')))
       return
     }
     setIsSending(true)

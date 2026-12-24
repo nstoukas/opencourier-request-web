@@ -48,9 +48,12 @@ export function Conversation({ messages, loading, failedToLoad, pending, ...comp
   const endRef = useRef<HTMLDivElement>(null)
   const sent = messages ?? []
 
+  // Row 401: a message that fails grows by its reason and Try again, so the list scrolls to its end then too.
+  const failedCount = pending.filter((item) => item.state === 'failed').length
+
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })
-  }, [messages?.length, pending.length])
+  }, [messages?.length, pending.length, failedCount])
 
   // Dates are read on Greek time whatever the computer's zone (utils/format.ts), so days change when Volos's do.
   const today = format.date(new Date().toISOString())

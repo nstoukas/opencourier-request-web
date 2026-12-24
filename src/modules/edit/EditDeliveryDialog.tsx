@@ -14,7 +14,14 @@ import { fetchPartnerDelivery, useUpdateManualRequestDeliveryMutation } from '..
 import { PartnerDeliveryDto } from '../manual-request/types'
 import { serverMessage } from '../../i18n/serverText'
 import { keyMessage, showMessage, textMessage, type ShownMessage } from '../../i18n/shownMessage'
-import { adminNoteRoom, composeAdminNote, DELIVERY_NOTE_COLUMN_MAX, restaurantNoteOf } from '../manual-request/utils/orderForm'
+import {
+  adminNoteRoom,
+  composeAdminNote,
+  DELIVERY_NOTE_COLUMN_MAX,
+  ORDER_REFERENCE_MAX_LENGTH,
+  restaurantNoteOf,
+} from '../manual-request/utils/orderForm'
+import { dropoffAskedAt, orderEnded } from '../manual-request/utils/orderTimes'
 import { LimitCounter } from '../manual-request/components/LimitCounter'
 import { restaurantReferenceOf } from '../manual-request/utils/orderWords'
 import { orderCodeOf } from '../../utils/orderCode'
@@ -155,6 +162,7 @@ export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryD
     setDropoffDeadlineAt(toDatetimeLocal(d.dropoffDeadlineAt))
   }
 
+  const ended = orderEnded(current.status)
   const returnFocus = useReturnFocus()
   const [updateDelivery, { isLoading }] = useUpdateManualRequestDeliveryMutation()
 
@@ -227,6 +235,7 @@ export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryD
               value={orderReference}
               onChange={(e) => setOrderReference(e.target.value)}
               placeholder={t('orders.editOrderReferencePlaceholder')}
+              maxLength={ORDER_REFERENCE_MAX_LENGTH}
             />
           </div>
 
@@ -280,8 +289,9 @@ export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryD
               }}
             />
           ) : null}
-          {/* Not "ready at": this time never moves the ready promise. */}
-          {current.dropoffReadyAt ? (
+          {/* Not "ready at": this time never moves the ready promise. Row 401: a delivered order holds its delivery moment
+              in this field, not a time anybody asked for, so its box goes. */}
+          {dropoffAskedAt(current.status, current.dropoffReadyAt) ? (
             <TimeField
               id="edit-dropoff-ready"
               label={t('orderPage.dropoffAsked')}
@@ -317,18 +327,21 @@ export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryD
         ) : null}
 
         <div className="grid gap-2">
-          {/* aria-disabled, not disabled: a button that is off loses the keyboard focus (as on OrderCard). */}
-          <Button
-            type="button"
-            size="xl"
-            className="aria-disabled:opacity-50"
-            onClick={handleSave}
-            aria-disabled={isLoading || rereading}
-          >
-            {isLoading ? t('common.saving') : t('orders.saveChanges')}
-          </Button>
+          {/* Row 401: an order that has ended takes no more changes, so only Close is left.
+              aria-disabled, not disabled: a button that is off loses the keyboard focus (as on OrderCard). */}
+          {ended ? null : (
+            <Button
+              type="button"
+              size="xl"
+              className="aria-disabled:opacity-50"
+              onClick={handleSave}
+              aria-disabled={isLoading || rereading}
+            >
+              {isLoading ? t('common.saving') : t('orders.saveChanges')}
+            </Button>
+          )}
           <Button type="button" variant="outline" size="xl" onClick={onClose} disabled={isLoading}>
-            {t('common.cancel')}
+            {ended ? t('common.close') : t('common.cancel')}
           </Button>
         </div>
       </DialogContent>

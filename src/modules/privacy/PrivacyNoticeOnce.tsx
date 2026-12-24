@@ -91,8 +91,9 @@ export function PrivacyNoticeOnce() {
           ) : null}
         </DialogHeader>
         <NoticeText markdown={notice.content} />
-        {/* Pinned to the dialog's bottom edge, so one tap closes it wherever the reader has scrolled to. */}
-        <DialogFooter className="sticky bottom-0 -mx-6 -mb-6 border-t bg-background p-4">
+        {/* Pinned to the dialog's bottom edge, so one tap closes it wherever the reader has scrolled to.
+            -bottom-6: sticky counts from inside the dialog's 24 px padding, so the bar is pulled down by that much. */}
+        <DialogFooter className="sticky -bottom-6 -mx-6 -mb-6 border-t bg-background p-4">
           <Button type="button" size="xl" className="w-full" onClick={close}>
             {t('privacy.once.close')}
           </Button>

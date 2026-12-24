@@ -85,6 +85,9 @@ export const CUSTOMER_NAME_MAX = 100
 // Delivery.pickupNotes, dropoffNotes and dropoffSellerNotes are 255 characters in the database. The backend refuses a
 // longer one with PICKUP_NOTE_LENGTH or DROPOFF_NOTE_LENGTH (row 281).
 export const DELIVERY_NOTE_COLUMN_MAX = 255
+// Row 401: the restaurant's own order reference, as typed in the portal. The server takes 150 (its ORDER_REFERENCE_MAX),
+// because the boxes of one order store `typed#quoteId`: 100 typed, "#" and a 25 character id must still fit.
+export const ORDER_REFERENCE_MAX_LENGTH = 100
 
 // The counter shows once this share of the limit is used (16 of 20, 48 of 60, 200 of 250).
 export const COUNTER_FROM_SHARE = 0.8

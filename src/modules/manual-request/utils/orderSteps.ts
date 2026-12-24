@@ -87,7 +87,7 @@ export function orderSteps(order: StepFields): OrderStep[] {
   }))
 }
 
-// What happens next, from the status alone. nextAtShop takes the order's code as {{code}}.
+// What happens next, by status (nextSentenceKey also looks at the food). nextAtShop takes the order's code as {{code}}.
 const NEXT_SENTENCES: { statuses: string[]; labelKey: string }[] = [
   { statuses: ['CREATED', 'ASSIGNING_COURIER'], labelKey: 'orderSteps.nextLooking' },
   { statuses: ['ACCEPTED', 'DISPATCHED'], labelKey: 'orderSteps.nextComing' },
@@ -100,10 +100,12 @@ const NEXT_SENTENCES: { statuses: string[]; labelKey: string }[] = [
 ]
 
 /** The translation key of the sentence, or null for a status this page does not know. */
-export function nextSentenceKey(status: string, foodLeftShop?: boolean): string | null {
+export function nextSentenceKey(status: string, foodLeftShop?: boolean, foodReady?: boolean): string | null {
   if (foodLeftEarlier(status, foodLeftShop)) {
     return stepIndexOf(status) === 0 ? 'orderSteps.nextLookingAgain' : 'orderSteps.nextTakingOver'
   }
+  // Row 401: "have the order ready" is not said to a shop that already pressed Food ready.
+  if (foodReady && (status === 'ACCEPTED' || status === 'DISPATCHED')) return 'orderSteps.nextComingReady'
   return NEXT_SENTENCES.find((next) => next.statuses.includes(status))?.labelKey ?? null
 }
 

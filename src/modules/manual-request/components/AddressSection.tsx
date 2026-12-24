@@ -275,9 +275,9 @@ export function AddressSection<T extends FieldValues>({
             {isSearching
               ? <Spinner label={t('address.searching')} />
               : <MagnifyingGlass className="h-4 w-4" />}
-            {/* The dialog is narrower than the page: on a phone its button shows the glass alone, or the box would have
-                no room for an address. The word stays for a screen reader. */}
-            <span className={compact ? 'sr-only sm:not-sr-only' : undefined}>{t('address.search')}</span>
+            {/* On a phone the button shows the glass alone, in the form and in the dialog, so the box has room for the
+                address. The word stays for a screen reader. */}
+            <span className="sr-only sm:not-sr-only">{t('address.search')}</span>
           </button>
         </div>
 

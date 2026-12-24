@@ -380,6 +380,8 @@ export const en = {
     nextLookingAgain: 'We are looking for another rider. The order has already left your shop.',
     nextTakingOver: 'Another rider is taking over. The order has already left your shop.',
     nextComing: 'The rider is on the way to you. Have the order ready.',
+    // Row 401: the same, once the restaurant has pressed Food ready.
+    nextComingReady: 'The rider is on the way to you. The food is ready.',
     nextAtShop: 'The rider is at your shop. Hand over the bag with code #{{code}}.',
     nextOnTheWay: 'The order is on its way to the customer.',
     nextAtDoor: "The rider is at the customer's door.",
@@ -519,7 +521,7 @@ export const en = {
     floorPart: 'Floor {{floor}}',
     doorbellPart: 'Doorbell {{doorbell}}',
     pickedEditing: 'Saved customer. Edit the details below.',
-    change: 'Change',
+    change: 'Another customer',
     deleteFailed: 'The customer could not be deleted. Try again in a moment.',
     deleteTitle: 'Delete {{name}}?',
     deleteDescription: 'Their saved name, phone and address are removed for good. Past orders keep their own copy.',
