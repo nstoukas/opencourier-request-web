@@ -7,7 +7,7 @@
 import { manualRequestFetch } from '../../../api/manualRequestApi'
 import { isTooManyRequests, NO_ANSWER_CODE } from '../../../i18n/serverText'
 import { GeoPoint } from './orderForm'
-import { composedFormattedAddress, NUMBER_NOT_ON_MAP, ResultAddress, typedHouseNumber } from './address'
+import { composedFormattedAddress, NUMBER_NOT_ON_MAP, ResultAddress, streetWithNumber, typedHouseNumber } from './address'
 
 // The address fields a lookup reads. Any address form value with these fields fits.
 export interface GeocodableAddress {
@@ -154,9 +154,16 @@ export async function lookUpPinForAddress(address: GeocodableAddress, fallback: 
       message: NUMBER_NOT_ON_MAP,
     }
   }
+  // Row 385: the typed address, not the service's long text, unless no street was typed.
   return {
     point: { latitude: found.latitude, longitude: found.longitude },
-    formattedAddress: found.displayName ?? null,
+    formattedAddress: street.trim()
+      ? composedFormattedAddress(
+          streetWithNumber(street, address.houseNumber ?? null),
+          address.city ?? '',
+          address.zipCode ?? '',
+        )
+      : found.displayName ?? null,
     message: null,
   }
 }

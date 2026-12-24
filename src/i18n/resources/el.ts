@@ -168,7 +168,7 @@ export const el: Translations = {
     busyAdds: 'Η λειτουργία φόρτου προσθέτει {{minutes}} λεπτά σε αυτή την παραγγελία',
   },
   address: {
-    noResults: 'Δεν βρέθηκαν αποτελέσματα. Δοκιμάστε μια πιο συγκεκριμένη διεύθυνση.',
+    noResults: 'Δεν βρέθηκε κάτι στην περιοχή μας. Δοκιμάστε μόνο την οδό ή γράψτε τη διεύθυνση.',
     // Spec 0073 (AC-3): every search that gets no usable answer (the service down or slow, no answer, a refused query).
     searchUnavailable: 'Η αναζήτηση δεν απαντά. Γράψτε τη διεύθυνση και βάλτε την πινέζα.',
     searchPlaceholder: 'Αναζήτηση διεύθυνσης',

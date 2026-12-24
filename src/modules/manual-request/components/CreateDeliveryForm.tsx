@@ -81,6 +81,7 @@ import {
   RIDER_NOTE_MAX,
   riderNoteText,
   VOLOS_CENTRE,
+  isDialablePhone,
 } from '../utils/orderForm'
 import { AddressSection } from './AddressSection'
 import { PinMap } from './PinMap'
@@ -153,7 +154,7 @@ function buildFormSchema(t: TFunction) {
     .refine((value) => value.trim() !== '', t('form.customerNameRequired'))
     // Row 249: the limit the backend holds too; a form rule, so a saved customer's longer name still shows.
     .refine((value) => value.trim().length <= CUSTOMER_NAME_MAX, t('form.keepTo', { max: CUSTOMER_NAME_MAX })),
-  dropoffPhoneNumber: z.string().min(7, phoneRequired),
+  dropoffPhoneNumber: z.string().refine(isDialablePhone, phoneRequired),
   dropoffAddress: addressSchema,
   dropoffLatitude: z.number({ invalid_type_error: t('form.latitudeInvalid') }),
   dropoffLongitude: z.number({ invalid_type_error: t('form.longitudeInvalid') }),

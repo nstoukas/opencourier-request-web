@@ -184,10 +184,11 @@ export function AddressSection<T extends FieldValues>({
     set(field('state'), compact ? a.state ?? '' : '')
     set(field('zipCode'), postalCode)
     if (countryCode) set(field('countryCode'), countryCode)
-    // AC-7: with a kept number the service's long text has no number, so the full address is built from the fields.
+    // AC-7, row 385: the full address is built from the fields. The service's own text names every district and region up to
+    // the country, which filled a third of a phone's screen; it is used only for a place with no street.
     set(
       field('formattedAddress'),
-      numberFromTyping ? composedFormattedAddress(streetLine, city, postalCode) : r.display_name.trim(),
+      streetLine ? composedFormattedAddress(streetLine, city, postalCode) : r.display_name.trim(),
     )
     set(coord('Latitude'), parseFloat(r.lat))
     set(coord('Longitude'), parseFloat(r.lon))

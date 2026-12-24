@@ -179,7 +179,7 @@ export const en = {
   },
   // The address search and its typed fallback (the order form and the saved customer dialog).
   address: {
-    noResults: 'No results found. Try a more specific address.',
+    noResults: 'Nothing found in our area. Try the street alone, or type the address.',
     // Spec 0073 (AC-3): every search that gets no usable answer (the service down or slow, no answer, a refused query).
     searchUnavailable: "Search isn't answering. Type the address and place the pin.",
     searchPlaceholder: 'Search address',

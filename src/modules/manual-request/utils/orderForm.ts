@@ -211,3 +211,10 @@ export interface GeoPoint {
   latitude: number
   longitude: number
 }
+
+// Row 384: whether a phone can dial what was typed as the customer's phone: a Greek number of 10 digits, with or without
+// 30 before it, or + (or 00), the country code and the rest. The server has the last word and stores it in one form.
+export function isDialablePhone(typed: string): boolean {
+  const compact = typed.replace(/[\s().\-/]/g, '')
+  return /^(?:\+|00)[1-9][0-9]{6,14}$/.test(compact) || /^[0-9]{10,12}$/.test(compact)
+}
