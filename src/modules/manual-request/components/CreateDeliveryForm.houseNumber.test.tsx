@@ -356,7 +356,7 @@ describe('CreateDeliveryForm — addresses keep their house number (spec 0071)',
     expect(deliveryArg.dropoffLongitude).toBe(22.9469)
 
     // Clicking Change unlinks the customer and keeps "Κουμουνδούρου 20, Βόλος" in the search box (AC-5)
-    fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Another customer' }))
     expect(screen.getByPlaceholderText('e.g. Iasonos 12')).toHaveValue('Κουμουνδούρου 20, Βόλος')
   })
 

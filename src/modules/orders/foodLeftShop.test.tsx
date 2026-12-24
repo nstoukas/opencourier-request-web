@@ -260,10 +260,10 @@ describe('an order of two boxes, one already out of the shop', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '+10' }))
     await waitFor(() => expect(delayDeliveryReady).toHaveBeenCalled())
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Food ready' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Food ready' })).toHaveAttribute('aria-disabled', 'false'))
     fireEvent.click(screen.getByRole('button', { name: 'Food ready' }))
     await waitFor(() => expect(markDeliveryFoodReady).toHaveBeenCalled())
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Food ready' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Food ready' })).toHaveAttribute('aria-disabled', 'false'))
 
     expect((delayDeliveryReady as jest.Mock).mock.calls).toEqual([['del-2', 10, inShop.readyAt]])
     expect((markDeliveryFoodReady as jest.Mock).mock.calls.map(([id]) => id)).toEqual(['del-2'])
@@ -276,7 +276,7 @@ describe('an order of two boxes, one already out of the shop', () => {
     showPage(here)
 
     fireEvent.click(await screen.findByRole('button', { name: 'Food ready' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Food ready' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Food ready' })).toHaveAttribute('aria-disabled', 'false'))
 
     expect((markDeliveryFoodReady as jest.Mock).mock.calls.map(([id]) => id)).toEqual(['del-1'])
   })
@@ -302,6 +302,6 @@ describe('an order of two boxes, one already out of the shop', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Food ready' }))
     await waitFor(() => expect(markDeliveryFoodReady).toHaveBeenCalledTimes(2))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Food ready' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Food ready' })).toHaveAttribute('aria-disabled', 'false'))
   })
 })

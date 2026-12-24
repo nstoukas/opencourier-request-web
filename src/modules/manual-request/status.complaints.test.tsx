@@ -59,11 +59,12 @@ const mockUseGetDelivery = useGetManualRequestDeliveryQuery as jest.Mock
 const mockUseCancelMutation = useCancelManualRequestDeliveryMutation as jest.Mock
 const mockFetchOrderComplaints = fetchOrderComplaints as jest.MockedFunction<typeof fetchOrderComplaints>
 
-function setupDelivery(status: string) {
+function setupDelivery(status: string, hadRider?: boolean) {
   mockUseGetDelivery.mockReturnValue({
     data: {
       id: 'del-complaints-83',
       status,
+      hadRider,
       orderReference: 'ORD-83-COMP',
       createdAt: '2026-11-22T02:00:00Z',
       pickupAddress: { formattedAddress: 'Store A, Volos' },
@@ -177,5 +178,16 @@ describe('DeliveryStatusPage rider complaints (spec 0052, AC-3, AC-7)', () => {
     expect(card).not.toHaveTextContent('Outcome')
     expect(card).not.toHaveTextContent('UPHELD')
     expect(card).toHaveTextContent('The co-op spoke with the rider.')
+  })
+
+  // Row 387: the page hands the order's own hadRider to the section.
+  it('a cancelled order no rider ever took offers no complaint', async () => {
+    setupDelivery('CANCELED', false)
+
+    render(<DeliveryStatusPage />)
+
+    await waitFor(() => expect(mockFetchOrderComplaints).toHaveBeenCalled())
+    expect(screen.queryByTestId('rider-complaint')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: COMPLAINT_TEXT.open })).not.toBeInTheDocument()
   })
 })

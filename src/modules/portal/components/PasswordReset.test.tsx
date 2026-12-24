@@ -57,13 +57,35 @@ describe('PasswordReset component (Row 153)', () => {
       const emailInput = screen.getByLabelText(/^Email/i)
       fireEvent.change(emailInput, { target: { value: 'not-an-email' } })
       fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
-      expect(screen.getByText('Enter your sign in email, then press Email me a code.')).toBeInTheDocument()
+      expect(screen.getByText("That doesn't look like an email address. Check it and try again.")).toBeInTheDocument()
       expect(api.requestPasswordResetCode).not.toHaveBeenCalled()
 
       // Try email missing TLD
       fireEvent.change(emailInput, { target: { value: 'test@localhost' } })
       fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }))
-      expect(screen.getByText('Enter your sign in email, then press Email me a code.')).toBeInTheDocument()
+      expect(screen.getByText("That doesn't look like an email address. Check it and try again.")).toBeInTheDocument()
+      expect(api.requestPasswordResetCode).not.toHaveBeenCalled()
+    })
+
+    // Row 401 (R9): a mistyped address is not answered as an empty box.
+    it.each([
+      ['en', '', 'Enter your sign in email, then press Email me a code.'],
+      ['en', '   ', 'Enter your sign in email, then press Email me a code.'],
+      ['en', 'abc', "That doesn't look like an email address. Check it and try again."],
+      ['en', 'a@b', "That doesn't look like an email address. Check it and try again."],
+      ['el', '', 'Γράψτε το email σύνδεσης και πατήστε Στείλτε μου κωδικό επαναφοράς.'],
+      ['el', 'abc', 'Αυτό δεν μοιάζει με email. Ελέγξτε το και δοκιμάστε ξανά.'],
+      ['el', 'a@b', 'Αυτό δεν μοιάζει με email. Ελέγξτε το και δοκιμάστε ξανά.'],
+    ] as const)('in %s, "%s" in the box says why, and asks for no code', (lang, typed, sentence) => {
+      render(
+        <I18nextProvider i18n={lang === 'en' ? i18nEn : i18nEl}>
+          <PasswordReset initialEmail={typed} onBack={onBackMock} />
+        </I18nextProvider>,
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: /Email me a code|Στείλτε μου κωδικό/ }))
+
+      expect(screen.getByText(sentence)).toBeInTheDocument()
       expect(api.requestPasswordResetCode).not.toHaveBeenCalled()
     })
 
@@ -305,7 +327,7 @@ describe('PasswordReset component (Row 153)', () => {
       const emailInput = screen.getByLabelText(/^Email/i)
       fireEvent.change(emailInput, { target: { value: 'invalid-email' } })
       fireEvent.click(screen.getByRole('button', { name: 'Στείλτε μου κωδικό επαναφοράς' }))
-      expect(screen.getByText('Γράψτε το email σύνδεσης και πατήστε Στείλτε μου κωδικό επαναφοράς.')).toBeInTheDocument()
+      expect(screen.getByText('Αυτό δεν μοιάζει με email. Ελέγξτε το και δοκιμάστε ξανά.')).toBeInTheDocument()
 
       // Submit valid email
       fireEvent.change(emailInput, { target: { value: 'chef@restaurant.gr' } })

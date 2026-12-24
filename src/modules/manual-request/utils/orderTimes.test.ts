@@ -2,7 +2,7 @@
 // Written from the row's Done when, the review's request-web cases and decisions run9.50/run9.51, not from the code:
 // "Picked up" only when the status (or the status a cancel came from) proves it, the estimate only while the order is
 // on its way, "Delivered" only on a delivered order, otherwise "Drop off time asked".
-import { deliveredAt, dropoffAskedAt, estimateShown, pickupProven } from './orderTimes'
+import { deliveredAt, dropoffAskedAt, estimateShown, orderEnded, pickupProven } from './orderTimes'
 
 // Every status the backend's partner answer can carry (its EnumDeliveryStatus), split by what each proves.
 const RIDER_HAS_THE_FOOD = ['PICKED_UP', 'ON_THE_WAY', 'COURIER_ARRIVED_AT_DROPOFF_LOCATION'] as const
@@ -75,5 +75,15 @@ describe('estimateShown (row 242, request-web)', () => {
 
   it.each(ENDED)('hides the estimate once the order has ended (%s)', (status) => {
     expect(estimateShown(status)).toBe(false)
+  })
+})
+
+describe('orderEnded (row 401)', () => {
+  it.each(ENDED)('%s has ended', (status) => {
+    expect(orderEnded(status)).toBe(true)
+  })
+
+  it.each([...BEFORE_PICKUP, ...RIDER_HAS_THE_FOOD])('%s has not', (status) => {
+    expect(orderEnded(status)).toBe(false)
   })
 })

@@ -106,6 +106,21 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
     })
   })
 
+  // Row 401 (R7): on a phone the button shows the glass alone, so the box keeps room for the house number. jsdom lays
+  // nothing out: this pins the classes, the width itself needs a browser.
+  describe.each([
+    ['the order form', false],
+    ['the saved customer dialog', true],
+  ])('the search button in %s', (_where, compact) => {
+    it("keeps the name Search and hides the word below the sm width", () => {
+      render(<AddressSectionWrapper label="Address" compact={compact} />)
+
+      const word = screen.getByRole('button', { name: 'Search' }).querySelector('span:last-child')
+      expect(word).toHaveTextContent('Search')
+      expect(word).toHaveClass('sr-only', 'sm:not-sr-only')
+    })
+  })
+
   describe('orderForm mode (compact=false)', () => {
     it('does not render the clear button when the search input is empty', () => {
       render(<AddressSectionWrapper />)

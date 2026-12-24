@@ -94,7 +94,7 @@ describe('ReadyControls on a multi leg order (spec 0046, cross check 9)', () => 
     expect((markDeliveryFoodReady as jest.Mock).mock.calls.map((call) => call[0])).toEqual(['del-1', 'del-2', 'del-3'])
     expect(await screen.findByText(/The ready time just changed\. Look again\./)).toBeInTheDocument()
     // The buttons come back, so the restaurant can look again and tap again.
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Food ready' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Food ready' })).toHaveAttribute('aria-disabled', 'false'))
   })
 
   it('when this delivery and another leg both refuse, both reasons are shown', async () => {
@@ -157,7 +157,7 @@ describe('ReadyControls on a multi leg order (spec 0046, cross check 9)', () => 
       ])
 
       // Wait until buttons are re-enabled
-      await waitFor(() => expect(screen.getByRole('button', { name: '+5' })).toBeEnabled())
+      await waitFor(() => expect(screen.getByRole('button', { name: '+5' })).toHaveAttribute('aria-disabled', 'false'))
 
       // Second tap: +5 without the parent component having updated otherLegs prop
       fireEvent.click(screen.getByRole('button', { name: '+5' }))
@@ -198,7 +198,7 @@ describe('ReadyControls on a multi leg order (spec 0046, cross check 9)', () => 
         />
       )
 
-      await waitFor(() => expect(screen.getByRole('button', { name: '+5' })).toBeEnabled())
+      await waitFor(() => expect(screen.getByRole('button', { name: '+5' })).toHaveAttribute('aria-disabled', 'false'))
       fireEvent.click(screen.getByRole('button', { name: '+5' }))
 
       await waitFor(() => expect(delayDeliveryReady).toHaveBeenCalledTimes(6))

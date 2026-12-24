@@ -205,4 +205,15 @@ describe('PrivacyNoticeOnce (AC-24)', () => {
     await renderOnce()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
+
+  // Row 401 (R2-5): sticky counts from inside the dialog's 24 px padding. jsdom lays nothing out: this pins the class,
+  // the gap itself needs a browser.
+  it("pins the button's bar past the dialog's padding, to its bottom edge", async () => {
+    fetchNotice.mockResolvedValue(notice())
+    await renderOnce()
+
+    const bar = (await screen.findByRole('button', { name: 'OK' })).parentElement!
+    expect(bar).toHaveClass('sticky', '-bottom-6', '-mb-6')
+    expect(bar).not.toHaveClass('bottom-0')
+  })
 })

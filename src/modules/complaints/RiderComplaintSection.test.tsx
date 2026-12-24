@@ -4,6 +4,7 @@
 import React from 'react'
 import '@testing-library/jest-dom'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
 import { RiderComplaintSection } from './RiderComplaintSection'
 import {
   fetchOrderComplaints,
@@ -613,5 +614,88 @@ describe('RiderComplaintSection (spec 0052, AC-3, AC-7)', () => {
       expect(screen.queryByText(/score/i)).not.toBeInTheDocument()
       expect(screen.queryByText(/stars/i)).not.toBeInTheDocument()
     })
+  })
+})
+
+// Row 387: no complaint button on an order no rider ever took, and the server's refusals in Greek.
+describe('RiderComplaintSection and an order that never had a rider (row 387)', () => {
+  beforeEach(() => {
+    jest.clearAllMocks()
+    mockFetchOrderComplaints.mockResolvedValue([])
+  })
+
+  const filed: PartnerComplaint = {
+    id: 'c-old',
+    deliveryId: 'del-1',
+    category: 'LATE',
+    text: 'Filed before',
+    status: 'DECIDED',
+    createdAt: '2026-11-22T01:00:00Z',
+    finding: null,
+    outcome: null,
+    decidedAt: '2026-11-23T01:00:00Z',
+    withdrawnReason: null,
+    withdrawnAt: null,
+  }
+
+  it.each(['DROPPED_OFF', 'CANCELED'])('%s with hadRider false: no button, no intro, no section', async (status) => {
+    const { container } = render(<RiderComplaintSection deliveryId="del-1" status={status} hadRider={false} />)
+
+    await waitFor(() => expect(mockFetchOrderComplaints).toHaveBeenCalled())
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  it.each([true, undefined])('a delivered order with hadRider %s offers the button and the intro', async (hadRider) => {
+    render(<RiderComplaintSection deliveryId="del-1" status="DROPPED_OFF" hadRider={hadRider} />)
+
+    expect(await screen.findByRole('button', { name: COMPLAINT_TEXT.open })).toBeInTheDocument()
+    expect(screen.getByText(COMPLAINT_TEXT.intro)).toBeInTheDocument()
+  })
+
+  it('a complaint already filed is still listed when hadRider is false, with no button', async () => {
+    mockFetchOrderComplaints.mockResolvedValue([filed])
+
+    render(<RiderComplaintSection deliveryId="del-1" status="DROPPED_OFF" hadRider={false} />)
+
+    expect(await screen.findByText('Filed before')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: COMPLAINT_TEXT.open })).not.toBeInTheDocument()
+    expect(screen.queryByText(COMPLAINT_TEXT.intro)).not.toBeInTheDocument()
+  })
+
+  it('a running order shows nothing, whatever hadRider says', async () => {
+    const { container } = render(<RiderComplaintSection deliveryId="del-1" status="ACCEPTED" hadRider />)
+
+    await waitFor(() => expect(mockFetchOrderComplaints).toHaveBeenCalled())
+    expect(container).toBeEmptyDOMElement()
+  })
+
+  // The section in Greek, its form filled and sent, the server refusing with `code`.
+  async function sendRefusedInGreek(code: string, english: string) {
+    const el = createI18n('el')
+    mockFileRiderComplaint.mockRejectedValue(Object.assign(new Error(english), { code, statusCode: 409 }))
+    render(
+      <I18nextProvider i18n={el}>
+        <RiderComplaintSection deliveryId="del-1" status="DROPPED_OFF" />
+      </I18nextProvider>,
+    )
+    fireEvent.click(await screen.findByRole('button', { name: el.t(RAW_COMPLAINT_TEXT.open) }))
+    fireEvent.click(screen.getAllByRole('radio')[0]!)
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Άργησε πολύ' } })
+    fireEvent.click(screen.getByRole('button', { name: el.t(RAW_COMPLAINT_TEXT.send) }))
+  }
+
+  it.each([
+    ['COMPLAINT_NO_RIDER', 'This order had no rider', 'Αυτή η παραγγελία δεν είχε διανομέα.'],
+    [
+      'COMPLAINT_ALREADY_OPEN',
+      'You already have an open complaint about this order',
+      'Έχετε ήδη ανοιχτό παράπονο για αυτή την παραγγελία.',
+    ],
+  ])('in Greek, a %s refusal reads in Greek and the list is read again', async (code, english, greek) => {
+    await sendRefusedInGreek(code, english)
+
+    expect(await screen.findByText(greek)).toBeInTheDocument()
+    expect(screen.queryByText(english)).not.toBeInTheDocument()
+    await waitFor(() => expect(mockFetchOrderComplaints).toHaveBeenCalledTimes(2))
   })
 })

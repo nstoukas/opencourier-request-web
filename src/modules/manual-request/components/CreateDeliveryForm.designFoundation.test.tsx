@@ -230,7 +230,7 @@ describe('Order form controls: 48px touch size, 16px text at md+, and input vs b
     )
 
     expectOutlineButton48(screen.getByRole('button', { name: 'Edit' }))
-    expectOutlineButton48(screen.getByRole('button', { name: 'Change' }))
+    expectOutlineButton48(screen.getByRole('button', { name: 'Another customer' }))
   })
 
   it('compact AddressSection (Customers dialog) has the same 48 px controls and 16 px text (spec 0096, AC-1)', () => {

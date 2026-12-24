@@ -9,6 +9,7 @@ import { I18nextProvider } from 'react-i18next'
 import DeliveryStatusPage from '../../pages/manual-request/[deliveryId]/status'
 import { createI18n } from '../../i18n/createI18n'
 import type { Language } from '../../i18n/language'
+import { dropFocusWhenDisabled } from '../../test-utils/chromeFocus'
 import { shownSteps, stepNamed } from '../../test-utils/orderPageDom'
 import { formatDateTime, formatTime } from '../../utils/format'
 import { orderCodeOf } from '../../utils/orderCode'
@@ -70,6 +71,7 @@ function installProxy() {
     }
     const other = server.others[path.split('/')[2]!]
     if (method === 'GET' && other && path === `/deliveries/${other.id}`) return answer(200, { result: other })
+    if (key === 'POST /deliveries/del-1/ready-delay') return answer(201, { result: server.read })
     if (key === 'POST /deliveries/del-1/food-ready') {
       server.read = { ...server.read, foodReadyAt: new Date().toISOString() }
       return answer(201, { result: server.read })
@@ -310,6 +312,22 @@ describe('AC-14: the buttons that fit the moment', () => {
     await waitFor(() => expect(heading()).toHaveFocus())
   })
 
+  // Row 392: the button stays, so the keyboard stays on it. jsdom is made to drop a disabled button's focus, as Chrome does.
+  it('+5 keeps the focus while it is sent and after the answer', async () => {
+    const stopChromeFocus = dropFocusWhenDisabled()
+    await open()
+    const five = screen.getByRole('button', { name: '+5' })
+    const reads = () => server.calls.filter((call) => call.key === 'POST /deliveries/del-1/ready-delay').length
+
+    await act(async () => press(five))
+
+    await waitFor(() => expect(five).toHaveAttribute('aria-disabled', 'false'))
+    expect(reads()).toBe(1)
+    expect(five).not.toBeDisabled()
+    expect(five).toHaveFocus()
+    stopChromeFocus()
+  })
+
   it('after a cancel takes the Cancel button away, the focus is on the page heading', async () => {
     await open({ status: 'ASSIGNING_COURIER' })
 
@@ -545,3 +563,16 @@ describe('AC-21: the report and complaint forms', () => {
     await waitFor(() => expect(screen.getByRole('button', { name })).toHaveFocus())
   })
 })
+
+// Row 401 (J-6): the page's "what happens next" sentence looks at Food ready too.
+describe('row 401: the next sentence after Food ready', () => {
+  it.each([
+    ['2026-12-23T09:58:00.000Z', 'The rider is on the way to you. The food is ready.'],
+    [null, 'The rider is on the way to you. Have the order ready.'],
+  ])('foodReadyAt %s reads "%s"', async (foodReadyAt, words) => {
+    await open({ status: 'DISPATCHED', foodReadyAt })
+
+    expect(screen.getByText(words)).toBeInTheDocument()
+  })
+})
+

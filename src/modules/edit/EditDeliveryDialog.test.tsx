@@ -3,12 +3,13 @@ process.env.TZ = 'Europe/Athens'
 
 import React from 'react'
 import '@testing-library/jest-dom'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { I18nextProvider } from 'react-i18next'
 import { createI18n } from '../../i18n/createI18n'
 import { EditDeliveryDialog, toDatetimeLocal, timeToSend, textToSend } from './EditDeliveryDialog'
 import { fetchPartnerDelivery, useUpdateManualRequestDeliveryMutation } from '../../api/manualRequestApi'
 import { REQUEST_TIMEOUT_CODE, TOO_MANY_REQUESTS_CODE } from '../../i18n/serverText'
+import { dropFocusWhenDisabled } from '../../test-utils/chromeFocus'
 import { PartnerDeliveryDto, PartnerDeliveryDropoffDto, PartnerDeliveryPickupDto } from '../manual-request/types'
 
 // Mock the manualRequestApi functions used by EditDeliveryDialog.
@@ -738,14 +739,15 @@ describe('EditDeliveryDialog (Row 165: after a refused edit, the portal shows th
       })
 
       // While fetchPartnerDelivery is pending, Save button must be disabled
-      expect(saveButton).toBeDisabled()
+      expect(saveButton).toHaveAttribute('aria-disabled', 'true')
+      expect(saveButton).not.toBeDisabled()
 
       // Settle the reread promise (resolve)
       resolveReread(reloadedDelivery)
 
       // Once reread settles, Save button is enabled again
       await waitFor(() => {
-        expect(saveButton).toBeEnabled()
+        expect(saveButton).toHaveAttribute('aria-disabled', 'false')
       })
 
       // Reloaded line shows
@@ -779,14 +781,15 @@ describe('EditDeliveryDialog (Row 165: after a refused edit, the portal shows th
       })
 
       // While fetchPartnerDelivery is pending, Save button must be disabled
-      expect(saveButton).toBeDisabled()
+      expect(saveButton).toHaveAttribute('aria-disabled', 'true')
+      expect(saveButton).not.toBeDisabled()
 
       // Settle the reread promise (reject)
       rejectReread(new Error('Network error during reread'))
 
       // Once reread settles (rejected), Save button is enabled again
       await waitFor(() => {
-        expect(saveButton).toBeEnabled()
+        expect(saveButton).toHaveAttribute('aria-disabled', 'false')
       })
 
       // Refusal stays shown, but reloaded line does not show
@@ -796,6 +799,132 @@ describe('EditDeliveryDialog (Row 165: after a refused edit, the portal shows th
         ),
       ).toBeInTheDocument()
       expect(screen.queryByText('The boxes now show the order as it is.')).not.toBeInTheDocument()
+    })
+  })
+
+  // Row 392: the keyboard stays on Save. jsdom is made to drop a disabled button's focus, as Chrome does.
+  describe('the focus after a refused Save', () => {
+    let stopChromeFocus: () => void
+    beforeEach(() => {
+      stopChromeFocus = dropFocusWhenDisabled()
+    })
+    afterEach(() => stopChromeFocus())
+
+    it.each([
+      ['with no reread', 'SOMETHING_ELSE', 0],
+      ['with the order read again', 'PARTNER_EDIT_CHANGED', 1],
+    ])('stays on Save %s, and a second press meanwhile sends nothing', async (_name, code, rereads) => {
+      let refuse!: (reason: unknown) => void
+      mockUpdateDelivery.mockReturnValue(new Promise((_resolve, reject) => (refuse = reject)))
+      let answerReread!: (value: PartnerDeliveryDto) => void
+      mockFetchPartnerDelivery.mockReturnValue(new Promise<PartnerDeliveryDto>((resolve) => (answerReread = resolve)))
+      render(<EditDeliveryDialog delivery={initialDelivery} onClose={onClose} onSaved={onSaved} />)
+      const save = screen.getByRole('button', { name: 'Save changes' })
+      save.focus()
+
+      await act(async () => {
+        fireEvent.click(save)
+      })
+
+      // While it saves.
+      expect(save).toHaveAttribute('aria-disabled', 'true')
+      expect(save).not.toBeDisabled()
+      expect(save).toHaveFocus()
+      fireEvent.click(save)
+      expect(mockUpdateDelivery).toHaveBeenCalledTimes(1)
+
+      await act(async () => refuse({ statusCode: 409, code, message: 'No.' }))
+
+      if (rereads) {
+        // While it reads the order again.
+        expect(save).toHaveAttribute('aria-disabled', 'true')
+        expect(save).toHaveFocus()
+        fireEvent.click(save)
+        expect(mockUpdateDelivery).toHaveBeenCalledTimes(1)
+        await act(async () => answerReread(reloadedDelivery))
+      }
+
+      await waitFor(() => expect(save).toHaveAttribute('aria-disabled', 'false'))
+      expect(mockFetchPartnerDelivery).toHaveBeenCalledTimes(rereads)
+      expect(save).toHaveFocus()
+    })
+  })
+
+  // Row 401 (R2-6): an order that has ended takes no more changes.
+  describe('an order that has ended', () => {
+    const asked = () => document.querySelector('#edit-dropoff-ready')
+    const onlyClose = () => {
+      expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument()
+      // The dialog's own corner cross is also called Close: the button with words is the one meant.
+      expect(screen.getAllByRole('button', { name: 'Close' }).some((b) => b.textContent === 'Close')).toBe(true)
+    }
+    const show = (status: string) =>
+      render(<EditDeliveryDialog delivery={mockDelivery({ status })} onClose={onClose} onSaved={onSaved} />)
+
+    it('delivered: no asked time box, no Save, a button that says Close and closes', () => {
+      show('DROPPED_OFF')
+
+      expect(asked()).toBeNull()
+      onlyClose()
+      fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).find((b) => b.textContent === 'Close')!)
+      expect(onClose).toHaveBeenCalled()
+    })
+
+    it.each(['CANCELED', 'FAILED'])('%s with an asked time: the box stays, no Save, Close', (status) => {
+      show(status)
+
+      expect(asked()).not.toBeNull()
+      onlyClose()
+    })
+
+    it('running: the box, Save and Cancel', () => {
+      show('ACCEPTED')
+
+      expect(asked()).not.toBeNull()
+      expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument()
+    })
+
+    it.each([
+      ['DROPPED_OFF', false],
+      ['ACCEPTED', true],
+    ])('a refused Save that reads the order again as %s: Save there is %s', async (status, open) => {
+      mockUpdateDelivery.mockRejectedValue({ statusCode: 409, code: 'PARTNER_EDIT_CHANGED', message: 'No.' })
+      mockFetchPartnerDelivery.mockResolvedValue(mockDelivery({ status }))
+      show('ACCEPTED')
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+      await screen.findByText('The boxes now show the order as it is.')
+      expect(screen.queryByRole('button', { name: 'Save changes' }) !== null).toBe(open)
+      expect(asked() !== null).toBe(open)
+      if (!open) onlyClose()
+    })
+  })
+
+  // Row 401 (R2-7): the restaurant's own reference has a limit.
+  describe('the reference box', () => {
+    it('stops at 100 characters', () => {
+      render(<EditDeliveryDialog delivery={initialDelivery} onClose={onClose} onSaved={onSaved} />)
+
+      expect(document.querySelector('#edit-order-ref')).toHaveAttribute('maxlength', '100')
+    })
+
+    it('does not send a longer stored reference the restaurant left alone', async () => {
+      mockUpdateDelivery.mockResolvedValue({ id: 'del-1' })
+      render(
+        <EditDeliveryDialog
+          delivery={mockDelivery({ orderReference: 'R'.repeat(130) })}
+          onClose={onClose}
+          onSaved={onSaved}
+        />,
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+
+      await waitFor(() => expect(mockUpdateDelivery).toHaveBeenCalledTimes(1))
+      expect(JSON.stringify(mockUpdateDelivery.mock.calls[0])).not.toContain('RRRR')
     })
   })
 

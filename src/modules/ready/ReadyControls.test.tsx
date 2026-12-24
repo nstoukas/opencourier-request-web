@@ -195,7 +195,7 @@ describe('ReadyControls (spec 0023, AC-8)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('The rider has already picked this order up.')
   })
 
-  it('every button is disabled while a request is in flight, and enabled again after it ends', async () => {
+  it('every button says it is off (aria-disabled, never disabled) while a request is in flight, and on again after it ends', async () => {
     const pending = deferred<any>()
     ;(delayDeliveryReady as jest.Mock).mockReturnValue(pending.promise)
 
@@ -204,7 +204,9 @@ describe('ReadyControls (spec 0023, AC-8)', () => {
     fireEvent.click(screen.getByRole('button', { name: '+5' }))
 
     for (const name of BUTTON_NAMES) {
-      expect(screen.getByRole('button', { name })).toBeDisabled()
+      expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'true')
+      // Row 392: a `disabled` button drops the keyboard focus in Chrome.
+      expect(screen.getByRole('button', { name })).not.toBeDisabled()
     }
     // A second tap while disabled sends nothing.
     fireEvent.click(screen.getByRole('button', { name: '+5' }))
@@ -218,7 +220,7 @@ describe('ReadyControls (spec 0023, AC-8)', () => {
 
     await waitFor(() => {
       for (const name of BUTTON_NAMES) {
-        expect(screen.getByRole('button', { name })).toBeEnabled()
+        expect(screen.getByRole('button', { name })).toHaveAttribute('aria-disabled', 'false')
       }
     })
   })

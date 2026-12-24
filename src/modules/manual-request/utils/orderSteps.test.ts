@@ -158,3 +158,38 @@ describe('orderSteps and nextSentenceKey (spec 0096, AC-12, AC-13)', () => {
     expect(en.orderSteps.writeCode).toBe('Write the code on the bag.')
   })
 })
+
+// Row 401 (J-6): "have the order ready" is not said once the restaurant has pressed Food ready.
+describe('nextSentenceKey with the food ready (row 401)', () => {
+  it.each(['ACCEPTED', 'DISPATCHED'])('%s: the rider is coming and the food is ready', (status) => {
+    expect(nextSentenceKey(status, false, true)).toBe('orderSteps.nextComingReady')
+    expect(nextSentenceKey(status, false, false)).toBe('orderSteps.nextComing')
+    expect(nextSentenceKey(status)).toBe('orderSteps.nextComing')
+  })
+
+  it.each([
+    'CREATED',
+    'ASSIGNING_COURIER',
+    'COURIER_ARRIVED_AT_PICKUP_LOCATION',
+    'PICKED_UP',
+    'ON_THE_WAY',
+    'COURIER_ARRIVED_AT_DROPOFF_LOCATION',
+    'DROPPED_OFF',
+    'CANCELED',
+    'FAILED',
+  ])('%s: food ready changes nothing', (status) => {
+    expect(nextSentenceKey(status, false, true)).toBe(nextSentenceKey(status))
+  })
+
+  it('food that already left the shop still wins', () => {
+    expect(nextSentenceKey('ACCEPTED', true, true)).toBe('orderSteps.nextTakingOver')
+    expect(nextSentenceKey('ASSIGNING_COURIER', true, true)).toBe('orderSteps.nextLookingAgain')
+  })
+
+  it.each([
+    ['en', 'The rider is on the way to you. The food is ready.'],
+    ['el', 'Ο διανομέας έρχεται. Το φαγητό είναι έτοιμο.'],
+  ] as const)('the words in %s', (language, words) => {
+    expect(createI18n(language).t('orderSteps.nextComingReady')).toBe(words)
+  })
+})

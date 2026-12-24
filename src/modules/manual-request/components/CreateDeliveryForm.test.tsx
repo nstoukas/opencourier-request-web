@@ -1173,7 +1173,7 @@ describe('CreateDeliveryForm (spec 0006 & spec 0016)', () => {
       fireEvent.click(customerItem)
 
       // Card is shown, Change button receives focus
-      const changeBtn = screen.getByRole('button', { name: 'Change' })
+      const changeBtn = screen.getByRole('button', { name: 'Another customer' })
       expect(changeBtn).toBeInTheDocument()
       expect(document.activeElement).toBe(changeBtn)
       expect(tickCheckbox).toBeChecked()
@@ -1189,7 +1189,7 @@ describe('CreateDeliveryForm (spec 0006 & spec 0016)', () => {
       expect(screen.getByLabelText(/Name on the doorbell/i)).toHaveValue('Spanoulis')
 
       // Click Change: unlinks, fields keep values, tick goes off
-      fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Another customer' }))
       expect(tickCheckbox).not.toBeChecked()
       expect(screen.queryByText('Saved customer. Edit the details below.')).not.toBeInTheDocument()
       expect(screen.getByLabelText(/Customer name/i)).toHaveValue('Vassilis Spanoulis')
@@ -1209,7 +1209,7 @@ describe('CreateDeliveryForm (spec 0006 & spec 0016)', () => {
       expect(screen.queryByPlaceholderText('e.g. Iasonos 12')).not.toBeInTheDocument()
 
       // Tap Change
-      fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Another customer' }))
 
       const searchBoxAfterChange = screen.getByPlaceholderText('e.g. Iasonos 12')
       expect(searchBoxAfterChange).toHaveValue(sampleCustomer.formattedAddress)
@@ -1221,7 +1221,7 @@ describe('CreateDeliveryForm (spec 0006 & spec 0016)', () => {
       const customerItem = screen.getByText('Vassilis Spanoulis').closest('[role="option"]')!
       fireEvent.click(customerItem)
 
-      fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Another customer' }))
       const searchBox = screen.getByPlaceholderText('e.g. Iasonos 12')
       expect(searchBox).toHaveValue(sampleCustomer.formattedAddress)
 
@@ -1663,7 +1663,7 @@ describe('CreateDeliveryForm (spec 0006 & spec 0016)', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Get price' }))
       expect(await screen.findByRole('button', { name: 'Send order' })).toBeInTheDocument()
 
-      fireEvent.click(screen.getByRole('button', { name: 'Change' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Another customer' }))
       expect(screen.getByRole('button', { name: 'Get price' })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: 'Send order' })).not.toBeInTheDocument()
 

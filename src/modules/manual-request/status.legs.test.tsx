@@ -173,7 +173,7 @@ describe('the order page of a leg (spec 0046)', () => {
     await waitFor(() => expect(fetchOrderLegs).toHaveBeenCalledTimes(2))
     expect((delayDeliveryReady as jest.Mock).mock.calls[1]).toEqual(['del-leg-2', 10, '2026-11-21T10:20:00.000Z'])
 
-    await waitFor(() => expect(screen.getByRole('button', { name: '+5' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: '+5' })).toHaveAttribute('aria-disabled', 'false'))
     fireEvent.click(screen.getByRole('button', { name: '+5' }))
 
     await waitFor(() => expect(delayDeliveryReady).toHaveBeenCalledTimes(4))
@@ -219,7 +219,7 @@ describe('the order page of a leg (spec 0046)', () => {
     expect((delayDeliveryReady as jest.Mock).mock.calls[1]).toEqual(['del-leg-2', 10, INITIAL_READY])
 
     // Wait until buttons become enabled again
-    await waitFor(() => expect(screen.getByRole('button', { name: '+5' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: '+5' })).toHaveAttribute('aria-disabled', 'false'))
 
     // Second tap: +5 without fetchOrderLegs having updated the parent's props
     fireEvent.click(screen.getByRole('button', { name: '+5' }))

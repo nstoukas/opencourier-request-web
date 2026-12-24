@@ -72,7 +72,7 @@ describe('PickedCustomerCard (spec 0006, AC-11 & spec 0016, AC-3)', () => {
     expect(screen.getByText('Floor 2 · Doorbell Sakellaropoulou')).toBeInTheDocument()
 
     const editBtn = screen.getByRole('button', { name: 'Edit' })
-    const changeBtn = screen.getByRole('button', { name: 'Change' })
+    const changeBtn = screen.getByRole('button', { name: 'Another customer' })
     expect(editBtn).toBeInTheDocument()
     expect(changeBtn).toBeInTheDocument()
 
@@ -103,7 +103,7 @@ describe('PickedCustomerCard (spec 0006, AC-11 & spec 0016, AC-3)', () => {
 
     // Edit button is hidden, Change button remains
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Change' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Another customer' })).toBeInTheDocument()
   })
 
   it('forwards changeRef to Change button so it can receive focus (AC-11)', () => {
@@ -126,10 +126,20 @@ describe('PickedCustomerCard (spec 0006, AC-11 & spec 0016, AC-3)', () => {
     }
 
     render(<TestWrapper />)
-    const changeBtn = screen.getByRole('button', { name: 'Change' })
+    const changeBtn = screen.getByRole('button', { name: 'Another customer' })
     expect(changeBtn).not.toHaveFocus()
 
     fireEvent.click(screen.getByRole('button', { name: 'Focus Change' }))
     expect(changeBtn).toHaveFocus()
+  })
+})
+
+// Row 401 (R8): the button that swaps the customer no longer reads like the one that edits.
+describe('the words of the two buttons (row 401)', () => {
+  it.each([
+    ['en', 'Another customer'],
+    ['el', 'Άλλος πελάτης'],
+  ] as const)('customers.change in %s is "%s"', (language, words) => {
+    expect(createI18n(language).t('customers.change')).toBe(words)
   })
 })
