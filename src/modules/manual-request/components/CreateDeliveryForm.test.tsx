@@ -1276,7 +1276,10 @@ describe('CreateDeliveryForm (spec 0006 & spec 0016)', () => {
       const quotePayload = mockCreateQuote.mock.calls[0][0]
       expect(quotePayload.dropoffLatitude).toBe(sampleCustomer.latitude)
       expect(quotePayload.dropoffLongitude).toBe(sampleCustomer.longitude)
-      expect(quotePayload.dropoffAddress.formattedAddress).toBe(sampleCustomer.formattedAddress)
+      // Row 385: built from the customer's fields, not the stored text.
+      expect(quotePayload.dropoffAddress.formattedAddress).toBe(
+        `${sampleCustomer.addressLine1}, ${sampleCustomer.city} ${sampleCustomer.zipCode}`,
+      )
     })
   })
 

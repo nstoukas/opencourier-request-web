@@ -1,4 +1,5 @@
 import type { SavedCustomer, SavedCustomerFields } from '../types'
+import { composedFormattedAddress } from '../../manual-request/utils/address'
 
 // This instance serves Volos, so an address with no country is Greek (the backend reads phones the
 // same way, DEFAULT_PHONE_REGION).
@@ -69,7 +70,11 @@ export function orderValuesFromCustomer(customer: SavedCustomer) {
       state: '',
       zipCode: customer.zipCode ?? '',
       countryCode: DEFAULT_COUNTRY_CODE,
-      formattedAddress: customer.formattedAddress ?? '',
+      // Row 385: the short address, also for a customer saved with the map service's long text. That text serves only a
+      // customer with no street.
+      formattedAddress: customer.addressLine1.trim()
+        ? composedFormattedAddress(customer.addressLine1, customer.city, customer.zipCode ?? '')
+        : customer.formattedAddress ?? '',
     },
     dropoffLatitude: customer.latitude,
     dropoffLongitude: customer.longitude,

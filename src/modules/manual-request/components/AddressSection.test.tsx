@@ -199,7 +199,7 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       })
 
       expect(formMethods.getValues('dropoffAddress.streetAddress.0')).toBe('Iasonos 12')
-      expect(formMethods.getValues('dropoffAddress.formattedAddress')).toBe('Iasonos 12, Volos 38221, Greece')
+      expect(formMethods.getValues('dropoffAddress.formattedAddress')).toBe('Iasonos 12, Volos 38221')
       expect(formMethods.getValues('dropoffAddress.zipCode')).toBe('38221')
       expect(formMethods.getValues('dropoffLatitude')).toBe(39.362)
       expect(formMethods.getValues('dropoffLongitude')).toBe(22.945)
@@ -305,7 +305,7 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       fireEvent.click(screen.getByRole('button', { name: 'Search' }))
 
       // Empty answer shows existing address.noResults and keeps typed fields closed.
-      expect(await screen.findByText('No results found. Try a more specific address.')).toBeInTheDocument()
+      expect(await screen.findByText('Nothing found in our area. Try the street alone, or type the address.')).toBeInTheDocument()
       expect(screen.queryByLabelText(/Street and number/i)).not.toBeInTheDocument()
 
       expect(fetchMock).toHaveBeenCalledTimes(1)
@@ -802,7 +802,7 @@ describe('AddressSection (/src/modules/manual-request/components/AddressSection.
       })
 
       expect(formMethods.getValues('dropoffAddress.streetAddress.0')).toBe('Κουμουνδούρου 18')
-      expect(formMethods.getValues('dropoffAddress.formattedAddress')).toBe('Κουμουνδούρου 18, Βόλος, 38221, Ελλάδα')
+      expect(formMethods.getValues('dropoffAddress.formattedAddress')).toBe('Κουμουνδούρου 18, Βόλος 38221')
       expect(searchInput).toHaveValue('Κουμουνδούρου 18, Βόλος')
       expect(onPick).toHaveBeenCalledWith({
         pinKey: addressPinKey({ streetAddress: ['Κουμουνδούρου 18'], city: 'Βόλος', zipCode: '38221' }),

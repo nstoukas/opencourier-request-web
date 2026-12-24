@@ -312,7 +312,7 @@ describe('geocode utils', () => {
       city: 'Volos',
     }
 
-    it('when found with a house number on the map: requests limit=1 and returns point and display name, message null', async () => {
+    it('when found with a house number on the map: requests limit=1 and returns point and the typed address, message null', async () => {
       const fetchSpy = jest.fn().mockResolvedValue(
         okEnvelope([
           {
@@ -330,12 +330,36 @@ describe('geocode utils', () => {
 
       expect(result).toEqual({
         point: { latitude: 39.3595, longitude: 22.949 },
-        formattedAddress: 'Iasonos 50, Volos, 38221, Greece',
+        formattedAddress: 'Iasonos 50, Volos',
         message: null,
       })
       const parsed = new URL(fetchSpy.mock.calls[0][0] as string, 'http://localhost:3090')
       expect(parsed.pathname).toBe('/api/partner-proxy/address-search')
       expect(parsed.searchParams.get('limit')).toBe('1')
+    })
+
+    // Row 385: the long text names every district up to the country, so it stands only for a place with no street.
+    it.each([
+      ['a town and postcode', { streetAddress: ['Iasonos 50'], city: 'Volos', zipCode: '38221' }, 'Iasonos 50, Volos 38221'],
+      ['the number in its own field', { streetAddress: ['Iasonos'], houseNumber: '50', city: 'Volos' }, 'Iasonos 50, Volos'],
+      ['no street', { streetAddress: [''], city: 'Volos' }, 'Some Square, Volos, Thessaly, 38221, Greece'],
+      ['a street of spaces', { streetAddress: ['  '], city: 'Volos' }, 'Some Square, Volos, Thessaly, 38221, Greece'],
+    ])('writes the full address for %s (row 385)', async (_what, typed, expected) => {
+      global.fetch = jest.fn().mockResolvedValue(
+        okEnvelope([
+          {
+            place_id: 204,
+            lat: '39.3595',
+            lon: '22.9490',
+            display_name: 'Some Square, Volos, Thessaly, 38221, Greece',
+            address: { house_number: '50' },
+          },
+        ]),
+      )
+
+      const result = await lookUpPinForAddress(typed, fallbackPoint)
+
+      expect(result).toMatchObject({ formattedAddress: expected, message: null })
     })
 
     it('when found without a house number and the typed street has one: composes formattedAddress and returns NUMBER_NOT_ON_MAP (spec 0071, AC-2, AC-7)', async () => {
@@ -369,7 +393,7 @@ describe('geocode utils', () => {
       expect(tEl(NUMBER_NOT_ON_MAP)).toBe('Ο αριθμός δεν υπάρχει στον χάρτη. Ελέγξτε την πινέζα.')
     })
 
-    it('when found without a house number and the typed street has no house number (including "25 Μαρτίου"): returns displayName and message null', async () => {
+    it('when found without a house number and the typed street has no house number (including "25 Μαρτίου"): returns the typed address and message null', async () => {
       global.fetch = jest.fn().mockResolvedValue(
         okEnvelope([
           {
@@ -386,7 +410,7 @@ describe('geocode utils', () => {
 
       expect(result).toEqual({
         point: { latitude: 39.3611, longitude: 22.9462 },
-        formattedAddress: '25ης Μαρτίου, Βόλος, Θεσσαλία, 38221, Ελλάδα',
+        formattedAddress: '25 Μαρτίου, Βόλος',
         message: null,
       })
     })

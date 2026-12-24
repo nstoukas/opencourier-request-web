@@ -129,7 +129,7 @@ describe('fields.ts mapping utilities', () => {
           state: '',
           zipCode: '38221',
           countryCode: DEFAULT_COUNTRY_CODE,
-          formattedAddress: 'Dimitriadis 150, Volos',
+          formattedAddress: 'Dimitriadis 150, Volos 38221',
         },
         dropoffLatitude: 39.358,
         dropoffLongitude: 22.948,
@@ -164,9 +164,43 @@ describe('fields.ts mapping utilities', () => {
       expect(orderValues.doorbell).toBe('')
       expect(orderValues.dropoffAddress.houseNumber).toBe('')
       expect(orderValues.dropoffAddress.zipCode).toBe('')
-      expect(orderValues.dropoffAddress.formattedAddress).toBe('')
+      // Row 385: built from the fields, so a customer with no stored text has it too.
+      expect(orderValues.dropoffAddress.formattedAddress).toBe('Ermou 1, Volos')
       expect(orderValues.dropoffAddress.state).toBe('')
       expect(orderValues.dropoffAddress.countryCode).toBe('GR')
+    })
+  })
+
+  describe('orderValuesFromCustomer: the short address (row 385)', () => {
+    const LONG = 'Ιάσονος, Άγιος Νικόλαος, Δήμος Βόλου, Περιφέρεια Θεσσαλίας, 385 00, Ελλάδα'
+    const saved = (over: Partial<SavedCustomer>): SavedCustomer => ({
+      id: 'cust-385',
+      name: 'Anna',
+      phone: '+306900000000',
+      notes: null,
+      addressLine1: 'Ιάσονος 12',
+      addressLine2: null,
+      floor: null,
+      doorbell: null,
+      city: 'Βόλος',
+      zipCode: '385 00',
+      latitude: 39.36,
+      longitude: 22.94,
+      formattedAddress: LONG,
+      lastUsedAt: null,
+      createdAt: '2026-10-20T10:00:00Z',
+      updatedAt: '2026-10-26T14:00:00Z',
+      ...over,
+    })
+
+    it.each([
+      ['a stored long text', {}, 'Ιάσονος 12, Βόλος 385 00'],
+      ['no postcode', { zipCode: null }, 'Ιάσονος 12, Βόλος'],
+      ['no street', { addressLine1: '' }, LONG],
+      ['a street of spaces', { addressLine1: '   ' }, LONG],
+      ['no street and no stored text', { addressLine1: '', formattedAddress: null }, ''],
+    ])('with %s', (_what, over, expected) => {
+      expect(orderValuesFromCustomer(saved(over)).dropoffAddress.formattedAddress).toBe(expected)
     })
   })
 

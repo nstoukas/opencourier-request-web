@@ -24,6 +24,7 @@ import {
   PIN_MAP_ZOOM,
   VOLOS_CENTRE,
   ConfirmedPin,
+  isDialablePhone,
 } from './orderForm'
 
 describe('orderForm pure utilities (spec 0006 & 0016)', () => {
@@ -463,5 +464,42 @@ describe('composeAdminNote: the shapes the courier app reads (row 235)', () => {
     const rest = stored.slice(ADMIN_LINE.length + 1).trim()
     expect(rest.length).toBeLessThan(riderNoteText(note).length)
     expect(riderNoteText(note).startsWith(rest)).toBe(true)
+  })
+})
+
+// Row 384: what the form takes as the customer's phone. The server has the last word.
+describe('isDialablePhone (row 384)', () => {
+  it.each([
+    '6912345678',
+    '2421012345',
+    '+306912345678',
+    '00306912345678',
+    '306912345678',
+    '+30 (0)691 234 5678',
+    '+44 20 7946 0958',
+    '0049 30 123456',
+    ' 691-234.56/78 ',
+  ])('takes %s', (typed) => {
+    expect(isDialablePhone(typed)).toBe(true)
+  })
+
+  it.each([
+    '',
+    '   ',
+    'call me',
+    '6912345678 Nikos',
+    'Nikos +306912345678',
+    '69l2345678',
+    '691234567',
+    '1234567',
+    '+12345',
+    '+0306912345678',
+    '000306912345678',
+    '30+6912345678',
+    '6912345678901',
+    '+1234567890123456',
+    '6912345678,6912345679',
+  ])('refuses %s', (typed) => {
+    expect(isDialablePhone(typed)).toBe(false)
   })
 })
