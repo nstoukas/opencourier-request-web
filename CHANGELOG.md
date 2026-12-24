@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+Scope rows 387, 391, 392 and 401 were built on the branch `feat/second-round-greek-and-more` on 24 December, after their backend halves. Complaint refusals read in Greek, and an order no rider ever took has no complaint button. A wrong address shows a page with a way back. The keyboard keeps its place after a ready button, a refused save and Next. Small fixes: "Another customer", a mistyped email, no invented time on a delivered order, "The food is ready", and an order reference of at most 100 characters.
+
 Scope rows 384 and 385 (after their backend halves) were built on the branch `feat/second-round-server` on 24 December. The customer's phone must be one that can be dialled. The price bar and the order keep a short address, "street number, town postcode", also for customers saved earlier. When nothing is found the page says to try the street alone.
 
 The copied server sentences of scope rows 359 and 369 were added on the branch `feat/dispatch-second-round` on 24 December.
