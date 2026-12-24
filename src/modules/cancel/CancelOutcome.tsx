@@ -32,7 +32,12 @@ export function CancelOutcome({
           {t(whoKey)}
         </p>
       ) : null}
-      {foodKey ? <p data-testid="returned-food">{t(foodKey)}</p> : null}
+      {/* role="status": a screen reader says the new sentence when the page reads the answer by itself. */}
+      {foodKey ? (
+        <p role="status" data-testid="returned-food">
+          {t(foodKey)}
+        </p>
+      ) : null}
       {charge ? (
         <p className="text-sm text-muted-foreground" data-testid="cancel-charge">
           {t(cancelChargeKey(charge), { amount: format.money(charge.amount, charge.currencyCode) })}
