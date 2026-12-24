@@ -49,6 +49,10 @@ export const en = {
     skipToContent: 'Skip to content',
     // Spec 0078 (AC-25): the footer's and the sign in screen's link to the privacy notice.
     privacy: 'Privacy',
+    // Row 391: Next's page for a wrong address.
+    notFoundDocumentTitle: 'Page not found · OpenCourier',
+    notFoundTitle: 'There is no such page',
+    notFoundLine: 'The link may be old or mistyped.',
   },
   // Spec 0078 (AC-21 to AC-25): the restaurants' privacy notice, the one time screen, the sentence for customers.
   privacy: {

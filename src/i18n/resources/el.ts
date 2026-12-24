@@ -43,6 +43,9 @@ export const el: Translations = {
     checkingSignIn: 'Έλεγχος σύνδεσης',
     skipToContent: 'Μετάβαση στο περιεχόμενο',
     privacy: 'Απόρρητο',
+    notFoundDocumentTitle: 'Η σελίδα δεν βρέθηκε · OpenCourier',
+    notFoundTitle: 'Δεν υπάρχει τέτοια σελίδα',
+    notFoundLine: 'Ο σύνδεσμος ίσως είναι παλιός ή λάθος.',
   },
   privacy: {
     pageTitle: 'Απόρρητο · OpenCourier',
