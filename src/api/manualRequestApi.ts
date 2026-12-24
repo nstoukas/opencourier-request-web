@@ -17,7 +17,8 @@ import {
 import { notifyPartnerUnauthorized } from './partnerSessionEvents'
 import { usePolledFetch } from '../hooks/usePolledFetch'
 import { PLACEHOLDER_ITEM_NAME } from '../modules/manual-request/utils/orderItems'
-import { SERVER_DATE_HEADER, noteServerDate } from '../utils/serverClock'
+import { FOOD_COMING_BACK_KEY, returnedFoodKey } from '../modules/cancel/cancelOutcome'
+import { SERVER_DATE_HEADER, noteServerDate, serverNow } from '../utils/serverClock'
 import type { Language } from '../i18n/language'
 import { NO_ANSWER_CODE, REQUEST_TIMEOUT_CODE, TOO_MANY_REQUESTS_CODE } from '../i18n/serverText'
 import { PARTNER_AUTH_BASE_URL, PARTNER_PROXY_BASE_URL } from '../utils/manualRequestAuth'
@@ -587,13 +588,17 @@ export function useUpdateManualRequestDeliveryMutation() {
   )
 }
 
-// The statuses after which an order never changes again (spec 0017: the status page stops polling).
+// The statuses of an order that is over (spec 0017: the status page stops polling, except as below).
 export const ENDED_DELIVERY_STATUSES = ['DROPPED_OFF', 'CANCELED', 'FAILED']
 
+// Over, and nothing more to wait for. An order whose food a rider was told to bring back is still read, so an open
+// page shows the answer when it is recorded (row 386).
 const deliveryHasEnded = (delivery: PartnerDeliveryDto) =>
-  ENDED_DELIVERY_STATUSES.includes(delivery.status)
+  ENDED_DELIVERY_STATUSES.includes(delivery.status) &&
+  returnedFoodKey(delivery, serverNow()) !== FOOD_COMING_BACK_KEY
 
-// The status page (spec 0017, AC-4): read, then every 30 s while visible, until the order has ended.
+// The status page (spec 0017, AC-4): read, then every 30 s while visible, until the order has ended
+// and no answer about its food is awaited.
 export function useGetManualRequestDeliveryQuery(
   deliveryId: string,
   options?: { skip?: boolean; pollMs?: number },

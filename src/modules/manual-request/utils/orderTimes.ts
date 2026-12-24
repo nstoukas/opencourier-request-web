@@ -10,7 +10,7 @@
 
 // The statuses in which the rider has the food, as the backend spells them (this repo has no status enum).
 // `: string[]` lets `.includes` take the plain string the API sends.
-const PICKED_UP_STATUSES: string[] = ['PICKED_UP', 'ON_THE_WAY', 'COURIER_ARRIVED_AT_DROPOFF_LOCATION']
+export const PICKED_UP_STATUSES: string[] = ['PICKED_UP', 'ON_THE_WAY', 'COURIER_ARRIVED_AT_DROPOFF_LOCATION']
 
 // An order that is over: nothing is on its way any more, so there is no estimate to show.
 const ENDED_STATUSES: string[] = ['DROPPED_OFF', 'CANCELED', 'FAILED']

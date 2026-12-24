@@ -212,6 +212,8 @@ export interface PartnerDeliveryDto {
   cancelledBy?: 'RESTAURANT' | 'CUSTOMER' | 'COOP' | null
   cancelledFromStatus?: string | null
   cancelledAt?: string | null
+  // Row 386: what happened to food a rider had picked up before the cancel; null until recorded. Absent from an older server.
+  foodOutcome?: 'RETURNED' | 'NOT_RETURNED' | null
   // Row 348: a rider has picked the food up, now or before the order was given to another rider. Absent from an older server.
   foodLeftShop?: boolean
   // Row 387: whether a rider ever took this order. Sent on one order's own answer, not in lists; absent from an older server.

@@ -348,6 +348,11 @@ export const en = {
     byRestaurant: "Cancelled at your restaurant's request",
     byCustomer: "Cancelled at the customer's request",
     byCoop: "Cancelled by the co-op's dispatch",
+    // Row 386: food a rider had picked up before the cancel. It says what the rider was told, not what they will do.
+    foodComingBack: 'The rider has been told to bring the food back to you.',
+    foodReturned: 'The food was returned to your restaurant.',
+    foodNotReturned: 'The food was not returned.',
+    foodNotRecorded: 'Nobody has recorded whether the food was returned. Ask dispatch.',
     chargedForCancel: 'Charged to your restaurant: {{amount}}, as a rider had already accepted it',
     charged: 'Charged to your restaurant: {{amount}}',
   },

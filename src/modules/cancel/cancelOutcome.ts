@@ -1,4 +1,5 @@
 import type { PartnerDeliveryChargeDto, PartnerDeliveryDto } from '../manual-request/types'
+import { PICKED_UP_STATUSES } from '../manual-request/utils/orderTimes'
 
 /**
  * Row 243 (test round F9, spec 0015 AC-5 and AC-6): what the restaurant is told about a cancel. The backend says who
@@ -35,4 +36,30 @@ export function cancelCharge(delivery: Pick<PartnerDeliveryDto, 'partnerCharge'>
 // accepted it). Any other reason, which the backend does not send today, shows the amount alone.
 export function cancelChargeKey(charge: Pick<PartnerDeliveryChargeDto, 'reason'>): string {
   return charge.reason === 'CANCELLATION' ? 'cancelOutcome.chargedForCancel' : 'cancelOutcome.charged'
+}
+
+// The rider can record what happened to the food for this long after the cancel (24 hours, the backend's
+// RETURN_TRIP_HELD_HOURS). Past it, "told to bring it back" no longer says anything useful.
+const FOOD_RETURN_MS = 24 * 60 * 60 * 1000
+
+// While this line shows, an answer may still arrive, so the order page keeps reading (manualRequestApi.ts).
+export const FOOD_COMING_BACK_KEY = 'cancelOutcome.foodComingBack'
+
+// Row 386: the line about food a rider had picked up before the cancel, or null when there is none to show. It reads
+// `cancelledFromStatus`, never the status, because an admin can move a cancelled order to Failed. `nowMs` is the
+// server's clock (`serverNow()`). `Pick` keeps only the named fields of the type, so a test can pass a small object.
+export function returnedFoodKey(
+  delivery: Pick<PartnerDeliveryDto, 'cancelledFromStatus' | 'cancelledAt' | 'foodOutcome'>,
+  nowMs: number,
+): string | null {
+  const { cancelledFromStatus, cancelledAt, foodOutcome } = delivery
+  // `undefined` is an older server that does not know the field; `null` is "not recorded yet".
+  if (foodOutcome === undefined || !cancelledAt || !cancelledFromStatus) return null
+  if (!PICKED_UP_STATUSES.includes(cancelledFromStatus)) return null
+  const cancelledMs = Date.parse(cancelledAt)
+  if (Number.isNaN(cancelledMs)) return null
+
+  if (foodOutcome === 'RETURNED') return 'cancelOutcome.foodReturned'
+  if (foodOutcome === 'NOT_RETURNED') return 'cancelOutcome.foodNotReturned'
+  return nowMs - cancelledMs < FOOD_RETURN_MS ? FOOD_COMING_BACK_KEY : 'cancelOutcome.foodNotRecorded'
 }
