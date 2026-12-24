@@ -95,6 +95,7 @@ export function OrderCard({ delivery, editLoading, editError, onEdit, onCancel, 
           foodLeftShop: delivery.foodLeftShop,
         }}
         onChanged={onChanged}
+        keepsFocus
       />
 
       {/* mt-auto keeps these at the card's bottom, so they line up in a row of cards. */}

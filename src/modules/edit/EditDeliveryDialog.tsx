@@ -159,6 +159,8 @@ export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryD
   const [updateDelivery, { isLoading }] = useUpdateManualRequestDeliveryMutation()
 
   const handleSave = async () => {
+    // Save stays focusable while it is off (aria-disabled), so a second press is stopped here.
+    if (isLoading || rereading) return
     setError(null)
     setReloaded(false)
     if (Object.values(unfinishedTimes).some(Boolean)) {
@@ -315,7 +317,14 @@ export function EditDeliveryDialog({ delivery, onClose, onSaved }: EditDeliveryD
         ) : null}
 
         <div className="grid gap-2">
-          <Button type="button" size="xl" onClick={handleSave} disabled={isLoading || rereading}>
+          {/* aria-disabled, not disabled: a button that is off loses the keyboard focus (as on OrderCard). */}
+          <Button
+            type="button"
+            size="xl"
+            className="aria-disabled:opacity-50"
+            onClick={handleSave}
+            aria-disabled={isLoading || rereading}
+          >
             {isLoading ? t('common.saving') : t('orders.saveChanges')}
           </Button>
           <Button type="button" variant="outline" size="xl" onClick={onClose} disabled={isLoading}>

@@ -153,6 +153,7 @@ export function OrderLegsCard({
             foodLeftShop: readyLegs[0].foodLeftShop,
           }}
           onChanged={onChanged}
+          keepsFocus
           otherLegs={readyLegs.slice(1).map((leg) => ({
             id: leg.id,
             readyAt: leg.readyAt,

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../admin-web-components'
 import { delayDeliveryReady, markDeliveryFoodReady } from '../../api/manualRequestApi'
@@ -25,13 +25,16 @@ type Props = {
   // Spec 0046 (cross check 9): the other legs of a multi leg order. A tap applies to every one of them too,
   // one call per leg, each with its own ready time. Absent for a single delivery.
   otherLegs?: { id: string; readyAt: string | null; legLabel: string }[]
+  // My Orders: when the pressed button goes with its own answer, the focus moves to this card's ready line, not to the
+  // page's top.
+  keepsFocus?: boolean
 }
 
 type ReadyAction = (deliveryId: string, readyAt: string | null) => Promise<ReadyFields>
 
 // Spec 0023 (AC-8): the ready time with "+5", "+10", "+15" and "Food ready". The answer of a tap is
 // shown at once, not at the next 30 s poll; a newer order from the page (a poll) replaces it.
-export function ReadyControls({ deliveryId, order, onChanged, otherLegs = [] }: Props) {
+export function ReadyControls({ deliveryId, order, onChanged, otherLegs = [], keepsFocus = false }: Props) {
   const { t, i18n } = useTranslation()
   const format = useFormat()
   const [shown, setShown] = useState<ReadyFields>(order)
@@ -62,7 +65,13 @@ export function ReadyControls({ deliveryId, order, onChanged, otherLegs = [] }: 
     setShown({ status, readyAt, foodReadyAt })
   }, [status, readyAt, foodReadyAt])
 
+  // Row 392: a useRef value survives re-renders without causing one. These hold the ready line and the last pressed button.
+  const readyLine = useRef<HTMLParagraphElement>(null)
+  const pressed = useRef<HTMLButtonElement | null>(null)
+
   const run = async (action: ReadyAction) => {
+    // The buttons stay focusable while a tap is sent (aria-disabled), so a second tap is stopped here.
+    if (sending) return
     setSending(true)
     setError('')
     // The backend's own sentence ("The ready time just changed. Look again.") when this delivery refuses.
@@ -113,31 +122,52 @@ export function ReadyControls({ deliveryId, order, onChanged, otherLegs = [] }: 
     return () => clearTimeout(timer)
   }, [cutAtMs, cutTick])
 
+  // After every render: the button can go with the tap's answer or with the next read (as in useFocusAfterAction).
+  useEffect(() => {
+    if (!keepsFocus || !pressed.current || pressed.current.isConnected) return
+    pressed.current = null
+    // Only when the focus was lost with the button. preventScroll: the list stays where it is.
+    if (document.activeElement === document.body) readyLine.current?.focus({ preventScroll: true })
+  })
+
   if (view === 'none' && !shown.readyAt) return null
 
   return (
     <div className="space-y-2" data-testid="ready-controls">
-      <p className="font-medium">
+      <p ref={readyLine} tabIndex={-1} className="font-medium outline-none">
         {view === 'ready'
           ? t('ready.foodReadyAt', { atTime: format.atTime(shown.foodReadyAt) })
           : t('ready.readyAt', { atTime: format.atTime(shown.readyAt) })}
       </p>
       {view === 'actions' ? (
         <div className="flex flex-wrap gap-2">
+          {/* aria-disabled, not disabled: a button that is off loses the keyboard focus (as on OrderCard). */}
           {delays.map((minutes) => (
             <Button
               key={minutes}
               type="button"
               variant="outline"
               size="xl"
-              className="px-4"
-              disabled={sending}
-              onClick={() => run((id, readyAt) => delayDeliveryReady(id, minutes, readyAt))}
+              className="px-4 aria-disabled:opacity-50"
+              aria-disabled={sending}
+              onClick={(event) => {
+                pressed.current = event.currentTarget
+                void run((id, readyAt) => delayDeliveryReady(id, minutes, readyAt))
+              }}
             >
               +{minutes}
             </Button>
           ))}
-          <Button type="button" size="xl" className="px-4" disabled={sending} onClick={() => run((id) => markDeliveryFoodReady(id))}>
+          <Button
+            type="button"
+            size="xl"
+            className="px-4 aria-disabled:opacity-50"
+            aria-disabled={sending}
+            onClick={(event) => {
+              pressed.current = event.currentTarget
+              void run((id) => markDeliveryFoodReady(id))
+            }}
+          >
             {t('ready.foodReady')}
           </Button>
         </div>

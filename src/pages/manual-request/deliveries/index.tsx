@@ -44,6 +44,17 @@ export default function DeliveriesPage() {
     searchField.current?.focus()
   }
   const focus = useFocusAfterAction(answer)
+  // Row 392: a refused ready tap can mean the order has ended. Its card then leaves In progress, and the focus moves to
+  // the page's title.
+  const readAgain = () => {
+    focus.onActed()
+    void refetch()
+  }
+  // The pager goes while the page loads, so the focus moves to the page's title, above the new orders.
+  const goToPage = (next: number) => {
+    setPage(next)
+    focusPageHeading()
+  }
 
   // The delivery whose cancel dialog is open (spec 0015: it asks first, and who wanted it).
   const [cancelingId, setCancelingId] = useState<string | null>(null)
@@ -136,7 +147,7 @@ export default function DeliveriesPage() {
         {groupHistory(deliveries).map((item) =>
           // Spec 0046 (AC-6): the legs of one order show together, in one card.
           item.kind === 'order' ? (
-            <OrderLegsCard key={item.key} order={item} onChanged={refetch} onCancelAll={setCancelingLegs} />
+            <OrderLegsCard key={item.key} order={item} onChanged={readAgain} onCancelAll={setCancelingLegs} />
           ) : (
             <OrderCard
               key={item.delivery.id}
@@ -145,7 +156,7 @@ export default function DeliveriesPage() {
               editError={editFailure?.deliveryId === item.delivery.id ? showMessage(editFailure.message, t) : null}
               onEdit={() => void handleEdit(item.delivery.id)}
               onCancel={() => setCancelingId(item.delivery.id)}
-              onChanged={refetch}
+              onChanged={readAgain}
             />
           ),
         )}
@@ -186,7 +197,7 @@ export default function DeliveriesPage() {
               size="xl"
               className="px-4"
               disabled={!pagination.prevPage}
-              onClick={() => setPage(pagination.prevPage!)}
+              onClick={() => goToPage(pagination.prevPage!)}
             >
               <CaretLeft className="mr-2" />
               {t('orders.previous')}
@@ -200,7 +211,7 @@ export default function DeliveriesPage() {
               size="xl"
               className="px-4"
               disabled={!pagination.nextPage}
-              onClick={() => setPage(pagination.nextPage!)}
+              onClick={() => goToPage(pagination.nextPage!)}
             >
               {t('orders.next')}
               <CaretRight className="ml-2" />
