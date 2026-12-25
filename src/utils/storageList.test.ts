@@ -91,6 +91,24 @@ function firstArgument(text: string, start: number): string {
   return text.slice(start)
 }
 
+// The keys written with no setItem: `localStorage['k'] = v`, `sessionStorage[KEY] = v`, `window.localStorage.k = v`.
+// Each comes back as the expression that names it. A comparison (`==`, `===`) and a read are not writes.
+function assignedKeys(text: string): string[] {
+  const found: string[] = []
+  // `=` alone, or one that also reads (`+=`, `||=`, `&&=`, `??=`), at the very start of what follows the key.
+  const assigns = /^\s*(?:\+|\|\||&&|\?\?)?=(?!=)/
+  for (const m of text.matchAll(/\b(?:localStorage|sessionStorage)\s*(?:\[|\.\s*([A-Za-z_$][\w$]*))/g)) {
+    const end = m.index! + m[0].length
+    if (m[1]) {
+      if (assigns.test(text.slice(end))) found.push(`'${m[1]}'`)
+      continue
+    }
+    const expr = firstArgument(text, end)
+    if (assigns.test(text.slice(end + expr.length + 1))) found.push(expr)
+  }
+  return found
+}
+
 // Returns one sentence per problem found. Pure on the files it is given, so it can be tried on made up code too.
 export function findUnlistedWrites(files: Files, lists: Lists = REAL_LISTS): string[] {
   const problems: string[] = []
@@ -102,15 +120,17 @@ export function findUnlistedWrites(files: Files, lists: Lists = REAL_LISTS): str
   }
   for (const [file, text] of Object.entries(cleaned)) {
     const constants = constantsFor(file, own)
-    // Browser storage: every `.setItem(` (localStorage, sessionStorage, or an alias of one).
-    for (const m of text.matchAll(/\.setItem\(/g)) {
-      const expr = firstArgument(text, m.index! + m[0].length)
+    // Browser storage: every `.setItem(` (localStorage, sessionStorage, or an alias of one), and every assignment to
+    // a key of either by its name (row 408).
+    const keys = Array.from(text.matchAll(/\.setItem\(/g)).map((m) => firstArgument(text, m.index! + m[0].length))
+    for (const expr of [...keys, ...assignedKeys(text)]) {
       const key = resolve(expr, file, text, constants)
       if (key === null) problems.push(`${file}: storage key "${expr.trim()}" cannot be worked out; write it as a constant or text`)
       else if (!listed(lists.storage, key)) problems.push(`${file}: storage key "${key}" is not on the list`)
     }
     // Cookies: a file that sets one by document.cookie, a Set-Cookie header, or a cookie builder.
-    const setsCookie = /document\.cookie\s*=|Set-Cookie|function\s+build\w*Cookie/.test(text)
+    // A header's name means the same in any letter case.
+    const setsCookie = /document\.cookie\s*=|function\s+build\w*Cookie/.test(text) || /set-cookie/i.test(text)
     if (!setsCookie) continue
     // A cookie string starts with its name: `${NAME}=...` (a constant) or `name=...` (plain text).
     const names = new Set<string>()
@@ -235,6 +255,44 @@ describe('what the portal keeps in the browser (AC-26)', () => {
       'd.ts: cookie "oc_track" is not on the list',
       'e.ts: cookie "oc_other" is not on the list',
     ])
+  })
+
+  // Row 408: the browser stores these exactly as setItem does.
+  it.each([
+    ['a quoted key', `localStorage['oc_sneaky'] = '1'`],
+    ['a double quoted key, with no spaces', `localStorage["oc_sneaky"]='1'`],
+    ['sessionStorage and a constant', `const KEY = 'oc_sneaky'\nsessionStorage[KEY] = '1'`],
+    ['a name after a dot', `window.localStorage.oc_sneaky = '1'`],
+    ['sessionStorage and a name after a dot', `sessionStorage.oc_sneaky = '1'`],
+    ['the value on the next line', `window.localStorage[\n  'oc_sneaky'\n] =\n  '1'`],
+    ['one that adds to what is there', `localStorage.oc_sneaky += '1'`],
+    ['one that writes only when empty', `localStorage['oc_sneaky'] ??= '1'`],
+  ])('fails for a key written without setItem: %s', (_label, code) => {
+    expect(findUnlistedWrites({ 'g.ts': code })).toEqual(['g.ts: storage key "oc_sneaky" is not on the list'])
+  })
+
+  it('fails when the key of such a write cannot be worked out', () => {
+    const problems = findUnlistedWrites({ 'g.ts': `const k = compute()\nlocalStorage[k] = '1'` })
+    expect(problems).toHaveLength(1)
+    expect(problems[0]).toContain('g.ts: storage key "k" cannot be worked out')
+  })
+
+  it.each([
+    ['a listed key', `localStorage['oc_privacy_seen'] = '1'\nwindow.localStorage.oc_privacy_seen = '1'`],
+    ['a key that starts as a listed one does', 'localStorage[`oc_chat_last_seen:${email}`] = at'],
+    ['a read', `const a = localStorage['oc_sneaky']\nconst b = window.localStorage.oc_sneaky\nconst c = localStorage.getItem('oc_sneaky')`],
+    ['a comparison', `if (localStorage['oc_sneaky'] == '1' || localStorage.oc_sneaky === '1' || sessionStorage['oc_sneaky'] !== '1') go()`],
+    ['a read that names a key of something else', `seen[localStorage['oc_sneaky']] = true\nseen[localStorage.oc_sneaky] = true`],
+    ['another object', `cache['oc_sneaky'] = '1'\nmyLocalStorage.oc_sneaky = '1'\nstate.oc_sneaky = '1'`],
+    ['a comment', `// localStorage['oc_sneaky'] = '1'\n/* window.localStorage.oc_sneaky = '1' */`],
+  ])('does not report %s', (_label, code) => {
+    expect(findUnlistedWrites({ 'h.ts': code })).toEqual([])
+  })
+
+  it.each(['Set-Cookie', 'set-cookie', 'SET-COOKIE', 'Set-cookie'])('a %s header is seen in any letter case', (header) => {
+    const setting = (name: string) => ({ 'i.ts': `res.setHeader('${header}', '${name}=1; Path=/; HttpOnly')` })
+    expect(findUnlistedWrites(setting('oc_other'))).toEqual(['i.ts: cookie "oc_other" is not on the list'])
+    expect(findUnlistedWrites(setting('oc_lang'))).toEqual([])
   })
 
   it('fails when a cookie builder for a constant name gets an unlisted name', () => {
