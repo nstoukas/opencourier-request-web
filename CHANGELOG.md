@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+The four server sentences of scope row 404 were copied on the branch `feat/pay-owed-after-outage` on 25 December.
+
 Scope row 386 was built on the branch `feat/food-outcome-and-policy-names` on 25 December, after its backend half. When an order is cancelled after its pickup, the page says what happened to the food: the rider was told to bring it back, it was returned, it was not, or after 24 hours that nobody recorded it. An open order page keeps reading until there is an answer. With an older server everything reads as before.
 
 Scope rows 387, 391, 392 and 401 were built on the branch `feat/second-round-greek-and-more` on 24 December, after their backend halves. Complaint refusals read in Greek, and an order no rider ever took has no complaint button. A wrong address shows a page with a way back. The keyboard keeps its place after a ready button, a refused save and Next. Small fixes: "Another customer", a mistyped email, no invented time on a delivered order, "The food is ready", and an order reference of at most 100 characters.
