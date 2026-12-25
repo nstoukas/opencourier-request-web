@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+Scope row 408, tests only, on the branch `fix/storage-test-sees-assignment` on 25 December: the test that guards what the portal keeps in the browser also sees keys written by assignment, and a `set-cookie` header in any letter case.
+
 The four server sentences of scope row 404 were copied on the branch `feat/pay-owed-after-outage` on 25 December.
 
 Scope row 386 was built on the branch `feat/food-outcome-and-policy-names` on 25 December, after its backend half. When an order is cancelled after its pickup, the page says what happened to the food: the rider was told to bring it back, it was returned, it was not, or after 24 hours that nobody recorded it. An open order page keeps reading until there is an answer. With an older server everything reads as before.
