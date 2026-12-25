@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+The two server sentences of scope row 412 were copied on the branch `fix/webhook-inner-addresses` on 25 December.
+
 Scope row 408, tests only, on the branch `fix/storage-test-sees-assignment` on 25 December: the test that guards what the portal keeps in the browser also sees keys written by assignment, and a `set-cookie` header in any letter case.
 
 The four server sentences of scope row 404 were copied on the branch `feat/pay-owed-after-outage` on 25 December.
