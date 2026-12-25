@@ -16,6 +16,7 @@ import { useFormat } from '../../i18n/useFormat'
 import { serverMessage } from '../../i18n/serverText'
 import { usePolledFetch } from '../../hooks/usePolledFetch'
 import { CancelOrderLegsDialog } from './CancelOrderLegsDialog'
+import { LEFT_UNSPLIT_TEXT } from './splitOutcome'
 import { orderCodeOf } from '../../utils/orderCode'
 import { CancelOutcome } from '../cancel/CancelOutcome'
 import { OrderStatusBadge } from '../orders/OrderStatusBadge'
@@ -125,6 +126,12 @@ export function OrderLegsSection({ deliveryId, version, onChanged, onLegs }: Pro
                 </Link>
               )}
             </div>
+            {/* Another leg the rider left because it didn't fit one box says so, in place of who asked (spec 0110, AC-16). */}
+            {leg.id !== deliveryId && leg.splitOutcome === 'LEFT' ? (
+              <span className="basis-full text-muted-foreground" data-testid="split-outcome-left">
+                {t(LEFT_UNSPLIT_TEXT)}
+              </span>
+            ) : null}
             {/* Row 243: another cancelled leg says who asked, and its own charge (this page's leg says it above). */}
             {leg.id === deliveryId ? null : <CancelOutcome delivery={leg} className="basis-full space-y-1" />}
           </li>
