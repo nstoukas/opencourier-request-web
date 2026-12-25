@@ -17,8 +17,9 @@ import type { Language } from '../../i18n/language'
 import { legFixture } from '../legs/legFixtures'
 import { answeringAsAsked } from '../../test-utils/listAnswer'
 
-// My Orders reads its tab from the address (spec 0097): here the bare one, In progress.
-jest.mock('next/router', () => ({ useRouter: () => ({ query: {}, pathname: '/manual-request/deliveries' }) }))
+// My Orders reads its tab from the address (spec 0097): defaults to {} (In progress), and a test can set show=finished.
+let routerQuery: Record<string, string> = {}
+jest.mock('next/router', () => ({ useRouter: () => ({ query: routerQuery, pathname: '/manual-request/deliveries' }) }))
 jest.mock('next/head', () => ({
   __esModule: true,
   default: ({ children }: { children: Array<React.ReactElement> }) => <>{children}</>,
@@ -26,7 +27,19 @@ jest.mock('next/head', () => ({
 
 jest.mock('next/link', () => ({
   __esModule: true,
-  default: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
+  default: ({
+    children,
+    href,
+    'aria-current': ariaCurrent,
+  }: {
+    children: React.ReactNode
+    href: string
+    'aria-current'?: React.AriaAttributes['aria-current']
+  }) => (
+    <a href={href} aria-current={ariaCurrent}>
+      {children}
+    </a>
+  ),
 }))
 
 jest.mock('../../hooks/usePartnerSession', () => ({
@@ -77,6 +90,7 @@ describe('My Orders cancel outcome (row 243)', () => {
 
   beforeEach(() => {
     jest.resetAllMocks()
+    routerQuery = {}
     ;(useUpdateManualRequestDeliveryMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }])
     ;(useCancelManualRequestDeliveryMutation as jest.Mock).mockReturnValue([jest.fn(), { isLoading: false }])
     ;(useWaitRecordQuery as jest.Mock).mockReturnValue({
@@ -405,6 +419,32 @@ describe('My Orders cancel outcome (row 243)', () => {
       expect(container.textContent).not.toContain('Admin Nikos')
       expect(container.textContent).not.toContain('Other note')
       expect(container.textContent).not.toContain('Admin Maria')
+    })
+
+    it('shows the taken back line on the Finished tab (show=finished)', () => {
+      // Cancelled orders live on the Finished tab (state: 'ended') in My Orders.
+      routerQuery = { show: 'finished' }
+      showList(
+        [
+          single('del-finished-waived', {
+            status: 'CANCELED',
+            cancelledBy: 'CUSTOMER',
+            partnerCharge: null,
+            waivedCharge: { amount: 348, currencyCode: 'EUR' },
+          }),
+        ],
+        'en',
+      )
+
+      expect(useListManualRequestDeliveriesQuery).toHaveBeenCalledWith(
+        expect.objectContaining({ state: 'ended' }),
+      )
+      expect(screen.getByRole('link', { name: 'Finished' })).toHaveAttribute('aria-current', 'page')
+      expect(screen.getByTestId('cancelled-by')).toHaveTextContent("Cancelled at the customer's request")
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €3.48',
+      )
+      expect(screen.queryByTestId('cancel-charge')).not.toBeInTheDocument()
     })
   })
 })

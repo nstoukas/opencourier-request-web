@@ -108,6 +108,19 @@ describe('CancelOutcome (row 243)', () => {
       expect(plain(screen.getByTestId('cancel-charge').textContent)).toContain('5,25 €')
     })
 
+    it('formats a counting charge in a currency other than EUR using partnerCharge.currencyCode', () => {
+      // Non-EUR pins that currencyCode is forwarded instead of defaulting to EUR.
+      renderInLanguage('en', {
+        cancelledBy: 'RESTAURANT',
+        splitOutcome: null,
+        partnerCharge: { amount: 348, currencyCode: 'GBP', reason: 'CANCELLATION' },
+      })
+
+      const chargeText = plain(screen.getByTestId('cancel-charge').textContent)
+      expect(chargeText).toBe('Charged to your restaurant: £3.48, as a rider had already accepted it')
+      expect(chargeText).not.toContain('€')
+    })
+
     it('shows the amount without the cancellation reason when reason is not CANCELLATION', () => {
       const { unmount } = renderInLanguage('en', {
         cancelledBy: 'RESTAURANT',
@@ -211,6 +224,56 @@ describe('CancelOutcome (row 243)', () => {
       expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
         'Ο συνεταιρισμός αναίρεσε τη χρέωση των 5,25 €',
       )
+    })
+
+    it('formats a waived charge in a currency other than EUR using waivedCharge.currencyCode', () => {
+      // Non-EUR pins that takenBack.currencyCode is passed to format.money rather than 'EUR' or undefined.
+      renderInLanguage('en', {
+        cancelledBy: 'CUSTOMER',
+        splitOutcome: null,
+        partnerCharge: null,
+        waivedCharge: { amount: 348, currencyCode: 'GBP' },
+      })
+
+      const text = plain(screen.getByTestId('cancel-charge-taken-back').textContent)
+      expect(text).toBe('The co-op took back its charge of £3.48')
+      expect(text).not.toContain('€')
+    })
+
+    it('shows both the returned food line and the taken back line when cancelled after pickup', () => {
+      const { unmount } = renderInLanguage('en', {
+        cancelledBy: 'CUSTOMER',
+        splitOutcome: null,
+        cancelledFromStatus: 'PICKED_UP',
+        cancelledAt: '2026-12-25T10:00:00.000Z',
+        foodOutcome: 'RETURNED',
+        partnerCharge: null,
+        waivedCharge: { amount: 348, currencyCode: 'EUR' },
+      })
+
+      expect(screen.getByTestId('cancelled-by')).toHaveTextContent("Cancelled at the customer's request")
+      expect(screen.getByTestId('returned-food')).toHaveTextContent('The food was returned to your restaurant.')
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €3.48',
+      )
+      expect(screen.queryByTestId('cancel-charge')).not.toBeInTheDocument()
+      unmount()
+
+      renderInLanguage('el', {
+        cancelledBy: 'CUSTOMER',
+        splitOutcome: null,
+        cancelledFromStatus: 'PICKED_UP',
+        cancelledAt: '2026-12-25T10:00:00.000Z',
+        foodOutcome: 'RETURNED',
+        partnerCharge: null,
+        waivedCharge: { amount: 348, currencyCode: 'EUR' },
+      })
+
+      expect(screen.getByTestId('returned-food')).toHaveTextContent('Το φαγητό επιστράφηκε στο κατάστημά σας.')
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'Ο συνεταιρισμός αναίρεσε τη χρέωση των 3,48 €',
+      )
+      expect(screen.queryByTestId('cancel-charge')).not.toBeInTheDocument()
     })
 
     it('shows the taken back line when the waived amount is 0', () => {
@@ -336,6 +399,25 @@ describe('CancelOutcome (row 243)', () => {
         'The co-op took back its charge of €3.48',
       )
     })
+
+    it.each(['CUSTOMER', 'COOP'] as const)(
+      'shows no who-cancelled line and still shows the taken back line when splitOutcome is LEFT after a correction to %s',
+      (cancelledBy) => {
+        // Spec 0110 AC-1 & AC-16: a LEFT cancel corrected away from RESTAURANT keeps its own sentence in place of who cancelled.
+        renderInLanguage('en', {
+          cancelledBy,
+          splitOutcome: 'LEFT',
+          partnerCharge: null,
+          waivedCharge: { amount: 348, currencyCode: 'EUR' },
+        })
+
+        expect(screen.queryByTestId('cancelled-by')).not.toBeInTheDocument()
+        expect(screen.queryByTestId('cancel-charge')).not.toBeInTheDocument()
+        expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+          'The co-op took back its charge of €3.48',
+        )
+      },
+    )
 
     it.each([
       ['RESTAURANT', 'en', "Cancelled at your restaurant's request", 'The co-op took back its charge of €3.48'],

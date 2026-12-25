@@ -103,7 +103,7 @@ describe('OrderLegsSection cancel outcome (row 243)', () => {
     expect(within(rows[1]).queryByTestId('cancel-outcome')).not.toBeInTheDocument()
   })
 
-  it('shows no who-asked line for another leg whose splitOutcome is LEFT with cancelledBy RESTAURANT', async () => {
+  it('shows the didn\'t fit sentence and no who-asked line for another leg whose splitOutcome is LEFT with cancelledBy RESTAURANT', async () => {
     const section = await show([
       legFixture('del-1', 1, { createdAt: recentIso(), status: 'DROPPED_OFF' }),
       legFixture('del-2', 2, {
@@ -116,6 +116,10 @@ describe('OrderLegsSection cancel outcome (row 243)', () => {
     ])
 
     const rows = within(section).getAllByRole('listitem')
+    expect(within(rows[1]).getByTestId('split-outcome-left')).toHaveTextContent(
+      "Cancelled: didn't fit one box, send it again with the right sizes",
+    )
+    expect(within(rows[1]).queryByTestId('cancelled-by')).not.toBeInTheDocument()
     expect(within(rows[1]).queryByTestId('cancel-outcome')).not.toBeInTheDocument()
   })
 
@@ -214,7 +218,7 @@ describe('OrderLegsSection cancel outcome (row 243)', () => {
       expect(within(rows[2]).queryByTestId('cancel-charge')).not.toBeInTheDocument()
     })
 
-    it('shows no who-cancelled line but still shows the taken back line for a LEFT sibling leg', async () => {
+    it('shows the didn\'t fit sentence, no who-cancelled line, and the taken back line for a LEFT sibling leg in English', async () => {
       const section = await show([
         legFixture('del-1', 1, { createdAt: recentIso(), status: 'DROPPED_OFF' }),
         legFixture('del-2', 2, {
@@ -228,11 +232,160 @@ describe('OrderLegsSection cancel outcome (row 243)', () => {
       ])
 
       const rows = within(section).getAllByRole('listitem')
+      expect(within(rows[1]).getByTestId('split-outcome-left')).toHaveTextContent(
+        "Cancelled: didn't fit one box, send it again with the right sizes",
+      )
       expect(within(rows[1]).queryByTestId('cancelled-by')).not.toBeInTheDocument()
+      expect(within(rows[1]).queryByTestId('cancel-charge')).not.toBeInTheDocument()
       expect(plain(within(rows[1]).getByTestId('cancel-charge-taken-back').textContent)).toBe(
         'The co-op took back its charge of €3.48',
       )
     })
+
+    it('shows the Greek didn\'t fit sentence, no who-cancelled line, and the taken back line for a LEFT sibling leg', async () => {
+      const section = await show(
+        [
+          legFixture('del-1', 1, { createdAt: recentIso(), status: 'DROPPED_OFF' }),
+          legFixture('del-2', 2, {
+            createdAt: recentIso(),
+            status: 'CANCELED',
+            splitOutcome: 'LEFT',
+            cancelledBy: 'RESTAURANT',
+            partnerCharge: null,
+            waivedCharge: { amount: 348, currencyCode: 'EUR' },
+          }),
+        ],
+        'del-1',
+        'el',
+      )
+
+      const rows = within(section).getAllByRole('listitem')
+      expect(within(rows[1]).getByTestId('split-outcome-left')).toHaveTextContent(
+        'Ακυρώθηκε: δεν χωρούσε σε ένα κουτί, στείλτε την ξανά με τα σωστά μεγέθη',
+      )
+      expect(within(rows[1]).queryByTestId('cancelled-by')).not.toBeInTheDocument()
+      expect(plain(within(rows[1]).getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'Ο συνεταιρισμός αναίρεσε τη χρέωση των 3,48 €',
+      )
+    })
+
+    it('shows the didn\'t fit sentence, no who-cancelled line, and the counting charge for a LEFT sibling leg', async () => {
+      const section = await show([
+        legFixture('del-1', 1, { createdAt: recentIso(), status: 'DROPPED_OFF' }),
+        legFixture('del-2', 2, {
+          createdAt: recentIso(),
+          status: 'CANCELED',
+          splitOutcome: 'LEFT',
+          cancelledBy: 'RESTAURANT',
+          partnerCharge: { amount: 348, currencyCode: 'EUR', reason: 'CANCELLATION' },
+          waivedCharge: null,
+        }),
+      ])
+
+      const rows = within(section).getAllByRole('listitem')
+      expect(within(rows[1]).getByTestId('split-outcome-left')).toHaveTextContent(
+        "Cancelled: didn't fit one box, send it again with the right sizes",
+      )
+      expect(within(rows[1]).queryByTestId('cancelled-by')).not.toBeInTheDocument()
+      expect(plain(within(rows[1]).getByTestId('cancel-charge').textContent)).toBe(
+        'Charged to your restaurant: €3.48, as a rider had already accepted it',
+      )
+      expect(within(rows[1]).queryByTestId('cancel-charge-taken-back')).not.toBeInTheDocument()
+    })
+
+    it('does not repeat the didn\'t fit sentence for this page\'s own LEFT leg', async () => {
+      const section = await show([
+        legFixture('del-1', 1, {
+          createdAt: recentIso(),
+          status: 'CANCELED',
+          splitOutcome: 'LEFT',
+          cancelledBy: 'RESTAURANT',
+          partnerCharge: null,
+          waivedCharge: { amount: 348, currencyCode: 'EUR' },
+        }),
+        legFixture('del-2', 2, {
+          createdAt: recentIso(),
+          status: 'CANCELED',
+          splitOutcome: 'LEFT',
+          cancelledBy: 'RESTAURANT',
+          partnerCharge: null,
+          waivedCharge: { amount: 348, currencyCode: 'EUR' },
+        }),
+      ])
+
+      const rows = within(section).getAllByRole('listitem')
+      // Leg 1 is this page: the top of the page already says it was left unsplit.
+      expect(within(rows[0]).queryByTestId('split-outcome-left')).not.toBeInTheDocument()
+      expect(within(rows[0]).queryByTestId('cancel-outcome')).not.toBeInTheDocument()
+
+      // Leg 2 is another leg: shows its own didn't fit sentence and taken back charge.
+      expect(within(rows[1]).getByTestId('split-outcome-left')).toHaveTextContent(
+        "Cancelled: didn't fit one box, send it again with the right sizes",
+      )
+      expect(plain(within(rows[1]).getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €3.48',
+      )
+    })
+
+    it('does not show the didn\'t fit sentence for sibling legs with splitOutcome SPLIT or null', async () => {
+      const section = await show([
+        legFixture('del-1', 1, { createdAt: recentIso(), status: 'DROPPED_OFF', legCount: 3 }),
+        legFixture('del-2', 2, {
+          createdAt: recentIso(),
+          status: 'CANCELED',
+          legCount: 3,
+          splitOutcome: 'SPLIT',
+          cancelledBy: 'CUSTOMER',
+          partnerCharge: null,
+          waivedCharge: { amount: 348, currencyCode: 'EUR' },
+        }),
+        legFixture('del-3', 3, {
+          createdAt: recentIso(),
+          status: 'CANCELED',
+          legCount: 3,
+          splitOutcome: null,
+          cancelledBy: 'COOP',
+          partnerCharge: null,
+          waivedCharge: { amount: 420, currencyCode: 'EUR' },
+        }),
+      ])
+
+      const rows = within(section).getAllByRole('listitem')
+      expect(within(rows[1]).queryByTestId('split-outcome-left')).not.toBeInTheDocument()
+      expect(within(rows[1]).getByTestId('cancelled-by')).toHaveTextContent("Cancelled at the customer's request")
+
+      expect(within(rows[2]).queryByTestId('split-outcome-left')).not.toBeInTheDocument()
+      expect(within(rows[2]).getByTestId('cancelled-by')).toHaveTextContent("Cancelled by the co-op's dispatch")
+    })
+
+    it.each(['CUSTOMER', 'COOP'] as const)(
+      'keeps the didn\'t fit sentence, hides who cancelled, and shows taken back for a LEFT sibling leg after a correction to %s',
+      async (cancelledBy) => {
+        // Spec 0110 AC-1 & AC-16: correcting a LEFT cancel away from RESTAURANT waives its charge
+        // while keeping the didn't fit sentence in place of who cancelled.
+        const section = await show([
+          legFixture('del-1', 1, { createdAt: recentIso(), status: 'DROPPED_OFF' }),
+          legFixture('del-2', 2, {
+            createdAt: recentIso(),
+            status: 'CANCELED',
+            splitOutcome: 'LEFT',
+            cancelledBy,
+            partnerCharge: null,
+            waivedCharge: { amount: 348, currencyCode: 'EUR' },
+          }),
+        ])
+
+        const rows = within(section).getAllByRole('listitem')
+        expect(within(rows[1]).getByTestId('split-outcome-left')).toHaveTextContent(
+          "Cancelled: didn't fit one box, send it again with the right sizes",
+        )
+        expect(within(rows[1]).queryByTestId('cancelled-by')).not.toBeInTheDocument()
+        expect(within(rows[1]).queryByTestId('cancel-charge')).not.toBeInTheDocument()
+        expect(plain(within(rows[1]).getByTestId('cancel-charge-taken-back').textContent)).toBe(
+          'The co-op took back its charge of €3.48',
+        )
+      },
+    )
 
     it('shows the taken back line for a FAILED sibling leg with cancelledBy null and ignores extra admin keys', async () => {
       const section = await show([
