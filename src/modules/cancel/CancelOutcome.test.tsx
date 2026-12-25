@@ -166,4 +166,222 @@ describe('CancelOutcome (row 243)', () => {
       expect(container).toBeEmptyDOMElement()
     })
   })
+
+  describe('waived charge taken back (spec 0110, AC-16)', () => {
+    it('shows the full English sentence with cents formatted to euros and no charged line', () => {
+      renderInLanguage('en', {
+        cancelledBy: 'CUSTOMER',
+        splitOutcome: null,
+        partnerCharge: null,
+        waivedCharge: { amount: 348, currencyCode: 'EUR' },
+      })
+
+      const text = plain(screen.getByTestId('cancel-charge-taken-back').textContent)
+      expect(text).toBe('The co-op took back its charge of €3.48')
+      expect(text).not.toContain('€348')
+      expect(text).not.toContain('348.00')
+      expect(screen.queryByTestId('cancel-charge')).not.toBeInTheDocument()
+      expect(screen.queryByText(/Charged to your restaurant/i)).not.toBeInTheDocument()
+    })
+
+    it('shows the full Greek sentence with cents formatted to euros and no charged line', () => {
+      renderInLanguage('el', {
+        cancelledBy: 'CUSTOMER',
+        splitOutcome: null,
+        partnerCharge: null,
+        waivedCharge: { amount: 348, currencyCode: 'EUR' },
+      })
+
+      const text = plain(screen.getByTestId('cancel-charge-taken-back').textContent)
+      expect(text).toBe('Ο συνεταιρισμός αναίρεσε τη χρέωση των 3,48 €')
+      expect(text).not.toContain('348 €')
+      expect(text).not.toContain('348,00')
+      expect(screen.queryByTestId('cancel-charge')).not.toBeInTheDocument()
+      expect(screen.queryByText(/Χρέωση στο κατάστημά σας/)).not.toBeInTheDocument()
+    })
+
+    it('shows the exact waived figure returned by the API when given a different amount', () => {
+      renderInLanguage('el', {
+        cancelledBy: 'COOP',
+        splitOutcome: null,
+        partnerCharge: null,
+        waivedCharge: { amount: 525, currencyCode: 'EUR' },
+      })
+
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'Ο συνεταιρισμός αναίρεσε τη χρέωση των 5,25 €',
+      )
+    })
+
+    it('shows the taken back line when the waived amount is 0', () => {
+      const { unmount } = renderInLanguage('en', {
+        cancelledBy: 'RESTAURANT',
+        splitOutcome: null,
+        partnerCharge: null,
+        waivedCharge: { amount: 0, currencyCode: 'EUR' },
+      })
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €0.00',
+      )
+      unmount()
+
+      renderInLanguage('el', {
+        cancelledBy: 'RESTAURANT',
+        splitOutcome: null,
+        partnerCharge: null,
+        waivedCharge: { amount: 0, currencyCode: 'EUR' },
+      })
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'Ο συνεταιρισμός αναίρεσε τη χρέωση των 0,00 €',
+      )
+    })
+
+    it('shows no taken back line when waivedCharge is null or absent, keeping partnerCharge as before', () => {
+      const { unmount } = renderInLanguage('en', {
+        cancelledBy: 'RESTAURANT',
+        splitOutcome: null,
+        partnerCharge: { amount: 348, currencyCode: 'EUR', reason: 'CANCELLATION' },
+        waivedCharge: null,
+      })
+      expect(plain(screen.getByTestId('cancel-charge').textContent)).toBe(
+        'Charged to your restaurant: €3.48, as a rider had already accepted it',
+      )
+      expect(screen.queryByTestId('cancel-charge-taken-back')).not.toBeInTheDocument()
+      expect(screen.queryByText(/took back/i)).not.toBeInTheDocument()
+      unmount()
+
+      // Older server: no waivedCharge key at all.
+      renderInLanguage('en', {
+        cancelledBy: 'RESTAURANT',
+        splitOutcome: null,
+        partnerCharge: { amount: 348, currencyCode: 'EUR', reason: 'CANCELLATION' },
+      })
+      expect(plain(screen.getByTestId('cancel-charge').textContent)).toBe(
+        'Charged to your restaurant: €3.48, as a rider had already accepted it',
+      )
+      expect(screen.queryByTestId('cancel-charge-taken-back')).not.toBeInTheDocument()
+    })
+
+    it('shows only the counting charge and never "took back" if both partnerCharge and waivedCharge arrive', () => {
+      renderInLanguage('en', {
+        cancelledBy: 'RESTAURANT',
+        splitOutcome: null,
+        partnerCharge: { amount: 348, currencyCode: 'EUR', reason: 'CANCELLATION' },
+        waivedCharge: { amount: 348, currencyCode: 'EUR' },
+      })
+
+      expect(plain(screen.getByTestId('cancel-charge').textContent)).toBe(
+        'Charged to your restaurant: €3.48, as a rider had already accepted it',
+      )
+      expect(screen.queryByTestId('cancel-charge-taken-back')).not.toBeInTheDocument()
+      expect(screen.queryByText(/took back/i)).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['a string', '348'],
+      ['NaN', Number.NaN],
+      ['Infinity', Number.POSITIVE_INFINITY],
+      ['-Infinity', Number.NEGATIVE_INFINITY],
+      ['null', null],
+      ['missing', undefined],
+    ])('shows no taken back line when waivedCharge.amount is %s', (_label, badAmount) => {
+      renderInLanguage('en', {
+        cancelledBy: 'RESTAURANT',
+        splitOutcome: null,
+        partnerCharge: null,
+        waivedCharge: { amount: badAmount as any, currencyCode: 'EUR' },
+      })
+
+      expect(screen.getByTestId('cancelled-by')).toBeInTheDocument()
+      expect(screen.queryByTestId('cancel-charge-taken-back')).not.toBeInTheDocument()
+    })
+
+    it('renders nothing at all when only a broken waivedCharge is present', () => {
+      const { container } = renderInLanguage('en', {
+        cancelledBy: null,
+        splitOutcome: null,
+        partnerCharge: null,
+        waivedCharge: { amount: Number.NaN, currencyCode: 'EUR' },
+      })
+      expect(container).toBeEmptyDOMElement()
+    })
+
+    it('shows the taken back line even when cancelledBy is null and there is no food line', () => {
+      renderInLanguage('en', {
+        cancelledBy: null,
+        splitOutcome: null,
+        partnerCharge: null,
+        waivedCharge: { amount: 348, currencyCode: 'EUR' },
+      })
+
+      expect(screen.getByTestId('cancel-outcome')).toBeInTheDocument()
+      expect(screen.queryByTestId('cancelled-by')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('returned-food')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('cancel-charge')).not.toBeInTheDocument()
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €3.48',
+      )
+    })
+
+    it('shows no who-cancelled line but still shows the taken back line when splitOutcome is LEFT', () => {
+      renderInLanguage('en', {
+        cancelledBy: 'RESTAURANT',
+        splitOutcome: 'LEFT',
+        partnerCharge: null,
+        waivedCharge: { amount: 348, currencyCode: 'EUR' },
+      })
+
+      expect(screen.queryByTestId('cancelled-by')).not.toBeInTheDocument()
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €3.48',
+      )
+    })
+
+    it.each([
+      ['RESTAURANT', 'en', "Cancelled at your restaurant's request", 'The co-op took back its charge of €3.48'],
+      ['CUSTOMER', 'en', "Cancelled at the customer's request", 'The co-op took back its charge of €3.48'],
+      ['COOP', 'en', "Cancelled by the co-op's dispatch", 'The co-op took back its charge of €3.48'],
+      ['RESTAURANT', 'el', 'Ακυρώθηκε με αίτημα του καταστήματός σας', 'Ο συνεταιρισμός αναίρεσε τη χρέωση των 3,48 €'],
+      ['CUSTOMER', 'el', 'Ακυρώθηκε με αίτημα του πελάτη', 'Ο συνεταιρισμός αναίρεσε τη χρέωση των 3,48 €'],
+      ['COOP', 'el', 'Ακυρώθηκε από τον συντονισμό του συνεταιρισμού', 'Ο συνεταιρισμός αναίρεσε τη χρέωση των 3,48 €'],
+    ] as const)('shows corrected %s together with the waived charge in %s', (cancelledBy, lang, expectedWho, expectedWaived) => {
+      renderInLanguage(lang, {
+        cancelledBy,
+        splitOutcome: null,
+        partnerCharge: null,
+        waivedCharge: { amount: 348, currencyCode: 'EUR' },
+      })
+
+      expect(screen.getByTestId('cancelled-by')).toHaveTextContent(expectedWho)
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(expectedWaived)
+      expect(screen.queryByTestId('cancel-charge')).not.toBeInTheDocument()
+    })
+
+    it('never shows waiveReason or waivedByLabel even if a careless API answer includes them', () => {
+      // Simulate extra admin-only fields leaking onto the response; AC-16 forbids showing either.
+      const leakyDelivery = {
+        cancelledBy: 'CUSTOMER',
+        splitOutcome: null,
+        partnerCharge: null,
+        waivedCharge: {
+          amount: 348,
+          currencyCode: 'EUR',
+          waiveReason: 'Wrong party picked on phone',
+          waivedByLabel: 'Maria Papadopoulou',
+        },
+        waiveReason: 'Top level reason',
+        waivedByLabel: 'Nikos Admin',
+      } as any
+
+      const { container } = renderInLanguage('en', leakyDelivery)
+
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €3.48',
+      )
+      expect(container.textContent).not.toContain('Wrong party picked on phone')
+      expect(container.textContent).not.toContain('Maria Papadopoulou')
+      expect(container.textContent).not.toContain('Top level reason')
+      expect(container.textContent).not.toContain('Nikos Admin')
+    })
+  })
 })

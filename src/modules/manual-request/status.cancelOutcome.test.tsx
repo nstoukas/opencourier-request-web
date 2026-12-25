@@ -250,6 +250,265 @@ describe('order page cancel outcome and item placeholder (row 243)', () => {
       // Leg 2's cancel outcome IS shown on leg 2's row in OrderLegsSection.
       expect(within(rows[1]).getByTestId('cancelled-by')).toHaveTextContent("Cancelled by the co-op's dispatch")
     })
+
+    it('shows this leg\'s waived charge once at the top and another leg\'s own charge inside OrderLegsSection', async () => {
+      const leg1 = legFixture('del-1', 1, {
+        createdAt: recentIso(),
+        status: 'CANCELED',
+        cancelledBy: 'CUSTOMER',
+        partnerCharge: null,
+        waivedCharge: { amount: 348, currencyCode: 'EUR' },
+      })
+      const leg2 = legFixture('del-2', 2, {
+        createdAt: recentIso(),
+        status: 'CANCELED',
+        cancelledBy: 'RESTAURANT',
+        partnerCharge: { amount: 525, currencyCode: 'EUR', reason: 'CANCELLATION' },
+        waivedCharge: null,
+      })
+      ;(fetchOrderLegs as jest.Mock).mockResolvedValue({ legs: [leg1, leg2], missingLegNumbers: [] })
+
+      showPage(leg1, 'en')
+
+      const section = await screen.findByTestId('order-legs')
+      const rows = within(section).getAllByRole('listitem')
+
+      // Leg 1's taken back line is at the top of the page, not repeated inside OrderLegsSection.
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €3.48',
+      )
+      expect(within(rows[0]).queryByTestId('cancel-outcome')).not.toBeInTheDocument()
+
+      // Leg 2 still owes its own charge.
+      expect(plain(within(rows[1]).getByTestId('cancel-charge').textContent)).toBe(
+        'Charged to your restaurant: €5.25, as a rider had already accepted it',
+      )
+      expect(within(rows[1]).queryByTestId('cancel-charge-taken-back')).not.toBeInTheDocument()
+    })
+  })
+
+  describe('waived charge taken back (spec 0110, AC-16)', () => {
+    it('shows the taken back sentence in English with cents as euros and no charged line', () => {
+      showPage(
+        single({
+          status: 'CANCELED',
+          cancelledBy: 'CUSTOMER',
+          partnerCharge: null,
+          waivedCharge: { amount: 348, currencyCode: 'EUR' },
+        }),
+        'en',
+      )
+
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €3.48',
+      )
+      expect(screen.queryByTestId('cancel-charge')).not.toBeInTheDocument()
+      expect(screen.queryByText(/Charged to your restaurant/i)).not.toBeInTheDocument()
+    })
+
+    it('shows the taken back sentence in Greek with cents as euros and no charged line', () => {
+      showPage(
+        single({
+          status: 'CANCELED',
+          cancelledBy: 'CUSTOMER',
+          partnerCharge: null,
+          waivedCharge: { amount: 348, currencyCode: 'EUR' },
+        }),
+        'el',
+      )
+
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'Ο συνεταιρισμός αναίρεσε τη χρέωση των 3,48 €',
+      )
+      expect(screen.queryByTestId('cancel-charge')).not.toBeInTheDocument()
+      expect(screen.queryByText(/Χρέωση στο κατάστημά σας/)).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['RESTAURANT', "Cancelled at your restaurant's request"],
+      ['CUSTOMER', "Cancelled at the customer's request"],
+      ['COOP', "Cancelled by the co-op's dispatch"],
+    ] as const)('shows corrected %s together with the waived charge on the order page', (cancelledBy, expectedWho) => {
+      showPage(
+        single({
+          status: 'CANCELED',
+          cancelledBy,
+          partnerCharge: null,
+          waivedCharge: { amount: 415, currencyCode: 'EUR' },
+        }),
+        'en',
+      )
+
+      expect(screen.getByTestId('cancelled-by')).toHaveTextContent(expectedWho)
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €4.15',
+      )
+    })
+
+    it('shows no taken back line when waivedCharge is null or absent (older server), keeping partnerCharge as before', () => {
+      const { unmount } = showPage(
+        single({
+          status: 'CANCELED',
+          cancelledBy: 'RESTAURANT',
+          partnerCharge: { amount: 348, currencyCode: 'EUR', reason: 'CANCELLATION' },
+          waivedCharge: null,
+        }),
+        'en',
+      )
+      expect(plain(screen.getByTestId('cancel-charge').textContent)).toBe(
+        'Charged to your restaurant: €3.48, as a rider had already accepted it',
+      )
+      expect(screen.queryByTestId('cancel-charge-taken-back')).not.toBeInTheDocument()
+      unmount()
+
+      const olderOrder = single({
+        status: 'CANCELED',
+        cancelledBy: 'RESTAURANT',
+        partnerCharge: { amount: 348, currencyCode: 'EUR', reason: 'CANCELLATION' },
+      })
+      delete olderOrder.waivedCharge
+      showPage(olderOrder, 'en')
+      expect(plain(screen.getByTestId('cancel-charge').textContent)).toBe(
+        'Charged to your restaurant: €3.48, as a rider had already accepted it',
+      )
+      expect(screen.queryByTestId('cancel-charge-taken-back')).not.toBeInTheDocument()
+    })
+
+    it('shows only the counting charge and never "took back" if both partnerCharge and waivedCharge arrive', () => {
+      showPage(
+        single({
+          status: 'CANCELED',
+          cancelledBy: 'RESTAURANT',
+          partnerCharge: { amount: 348, currencyCode: 'EUR', reason: 'CANCELLATION' },
+          waivedCharge: { amount: 348, currencyCode: 'EUR' },
+        }),
+        'en',
+      )
+
+      expect(plain(screen.getByTestId('cancel-charge').textContent)).toBe(
+        'Charged to your restaurant: €3.48, as a rider had already accepted it',
+      )
+      expect(screen.queryByTestId('cancel-charge-taken-back')).not.toBeInTheDocument()
+      expect(screen.queryByText(/took back/i)).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['a string', '348'],
+      ['NaN', Number.NaN],
+      ['Infinity', Number.POSITIVE_INFINITY],
+      ['missing', undefined],
+    ])('shows no taken back line when waivedCharge.amount is %s', (_label, badAmount) => {
+      showPage(
+        single({
+          status: 'CANCELED',
+          cancelledBy: 'RESTAURANT',
+          partnerCharge: null,
+          waivedCharge: { amount: badAmount as any, currencyCode: 'EUR' },
+        }),
+        'en',
+      )
+
+      expect(screen.getByTestId('cancelled-by')).toBeInTheDocument()
+      expect(screen.queryByTestId('cancel-charge-taken-back')).not.toBeInTheDocument()
+    })
+
+    it('shows the taken back line when the waived amount is 0', () => {
+      showPage(
+        single({
+          status: 'CANCELED',
+          cancelledBy: 'RESTAURANT',
+          partnerCharge: null,
+          waivedCharge: { amount: 0, currencyCode: 'EUR' },
+        }),
+        'en',
+      )
+
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €0.00',
+      )
+    })
+
+    it('shows the taken back line when cancelledBy is null and no food line is present', () => {
+      showPage(
+        single({
+          status: 'CANCELED',
+          cancelledBy: null,
+          partnerCharge: null,
+          waivedCharge: { amount: 348, currencyCode: 'EUR' },
+        }),
+        'en',
+      )
+
+      expect(screen.queryByTestId('cancelled-by')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('returned-food')).not.toBeInTheDocument()
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €3.48',
+      )
+    })
+
+    it('shows the taken back line on an order whose status is now FAILED', () => {
+      showPage(
+        single({
+          status: 'FAILED',
+          cancelledBy: 'COOP',
+          partnerCharge: null,
+          waivedCharge: { amount: 348, currencyCode: 'EUR' },
+        }),
+        'en',
+      )
+
+      expect(screen.getByTestId('cancelled-by')).toHaveTextContent("Cancelled by the co-op's dispatch")
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €3.48',
+      )
+    })
+
+    it('keeps the didn\'t fit sentence, hides who cancelled, and shows the taken back line when splitOutcome is LEFT', () => {
+      showPage(
+        single({
+          status: 'CANCELED',
+          splitOutcome: 'LEFT',
+          cancelledBy: 'RESTAURANT',
+          partnerCharge: null,
+          waivedCharge: { amount: 348, currencyCode: 'EUR' },
+        }),
+        'en',
+      )
+
+      expect(screen.getByTestId('split-outcome')).toHaveTextContent(
+        "Cancelled: didn't fit one box, send it again with the right sizes",
+      )
+      expect(screen.queryByTestId('cancelled-by')).not.toBeInTheDocument()
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €3.48',
+      )
+    })
+
+    it('never renders waiveReason or waivedByLabel even if the API answer carries them', () => {
+      const leakyOrder = single({
+        status: 'CANCELED',
+        cancelledBy: 'CUSTOMER',
+        partnerCharge: null,
+        waivedCharge: {
+          amount: 348,
+          currencyCode: 'EUR',
+          waiveReason: 'Disputed by restaurant owner',
+          waivedByLabel: 'Eleni Admin',
+        } as any,
+      }) as any
+      leakyOrder.waiveReason = 'Hidden top-level reason'
+      leakyOrder.waivedByLabel = 'Kostas Admin'
+
+      const { container } = showPage(leakyOrder, 'en')
+
+      expect(plain(screen.getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €3.48',
+      )
+      expect(container.textContent).not.toContain('Disputed by restaurant owner')
+      expect(container.textContent).not.toContain('Eleni Admin')
+      expect(container.textContent).not.toContain('Hidden top-level reason')
+      expect(container.textContent).not.toContain('Kostas Admin')
+    })
   })
 
   describe('no English item placeholder', () => {

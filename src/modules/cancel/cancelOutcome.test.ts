@@ -1,7 +1,7 @@
 // Row 243 (test round F9, spec 0015 AC-5 & AC-6): the plain functions that pick what a cancelled
 // order says about who asked and any charge with its reason.
 import { createI18n } from '../../i18n/createI18n'
-import { cancelCharge, cancelChargeKey, cancelledByKey } from './cancelOutcome'
+import { cancelCharge, cancelChargeKey, cancelledByKey, takenBackCharge } from './cancelOutcome'
 
 const enT = createI18n('en').t
 const elT = createI18n('el').t
@@ -122,5 +122,54 @@ describe('cancelChargeKey (row 243)', () => {
 
   it('treats an empty reason as not CANCELLATION', () => {
     expect(cancelChargeKey({ reason: '' })).toBe('cancelOutcome.charged')
+  })
+})
+
+describe('takenBackCharge (spec 0110, AC-16)', () => {
+  it('returns the waived charge when partnerCharge is null or absent and waivedCharge has a finite amount', () => {
+    const waived = { amount: 348, currencyCode: 'EUR' }
+    expect(takenBackCharge({ partnerCharge: null, waivedCharge: waived })).toBe(waived)
+    expect(takenBackCharge({ waivedCharge: waived })).toBe(waived)
+    expect(enT('cancelOutcome.takenBack', { amount: '€3.48' })).toBe('The co-op took back its charge of €3.48')
+    expect(elT('cancelOutcome.takenBack', { amount: '3,48 €' })).toBe(
+      'Ο συνεταιρισμός αναίρεσε τη χρέωση των 3,48 €',
+    )
+  })
+
+  it('accepts zero as a valid finite waived amount', () => {
+    const waived = { amount: 0, currencyCode: 'EUR' }
+    expect(takenBackCharge({ partnerCharge: null, waivedCharge: waived })).toBe(waived)
+  })
+
+  it('returns null when waivedCharge is null or absent (older server)', () => {
+    expect(takenBackCharge({ partnerCharge: null, waivedCharge: null })).toBeNull()
+    expect(takenBackCharge({ partnerCharge: null, waivedCharge: undefined })).toBeNull()
+    expect(takenBackCharge({})).toBeNull()
+  })
+
+  // If both ever came, the counting charge wins and the restaurant is never told "took back".
+  it('returns null when partnerCharge is also valid, so only the charge that counts shows', () => {
+    expect(
+      takenBackCharge({
+        partnerCharge: { amount: 348, currencyCode: 'EUR', reason: 'CANCELLATION' },
+        waivedCharge: { amount: 348, currencyCode: 'EUR' },
+      }),
+    ).toBeNull()
+  })
+
+  it.each([
+    ['a string', '348'],
+    ['NaN', Number.NaN],
+    ['Infinity', Number.POSITIVE_INFINITY],
+    ['-Infinity', Number.NEGATIVE_INFINITY],
+    ['null', null],
+    ['undefined', undefined],
+  ])('returns null when waivedCharge amount is %s', (_label, badAmount) => {
+    expect(
+      takenBackCharge({
+        partnerCharge: null,
+        waivedCharge: { amount: badAmount as any, currencyCode: 'EUR' },
+      }),
+    ).toBeNull()
   })
 })

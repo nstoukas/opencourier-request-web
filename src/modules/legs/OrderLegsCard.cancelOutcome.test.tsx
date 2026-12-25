@@ -128,4 +128,148 @@ describe('OrderLegsCard cancel outcome (row 243)', () => {
 
     expect(screen.queryByTestId('cancel-outcome')).not.toBeInTheDocument()
   })
+
+  describe('waived charge taken back per leg (spec 0110, AC-16)', () => {
+    it('shows one leg waived and another still charged, each with its own amount in English', () => {
+      renderOrder([
+        legFixture('del-1', 1, {
+          createdAt: recentIso(),
+          status: 'CANCELED',
+          cancelledBy: 'CUSTOMER',
+          partnerCharge: null,
+          waivedCharge: { amount: 348, currencyCode: 'EUR' },
+        }),
+        legFixture('del-2', 2, {
+          createdAt: recentIso(),
+          status: 'CANCELED',
+          cancelledBy: 'RESTAURANT',
+          partnerCharge: { amount: 525, currencyCode: 'EUR', reason: 'CANCELLATION' },
+          waivedCharge: null,
+        }),
+      ])
+
+      const rows = within(screen.getByTestId('order-legs-card')).getAllByRole('listitem')
+      expect(within(rows[0]).getByTestId('cancelled-by')).toHaveTextContent("Cancelled at the customer's request")
+      expect(plain(within(rows[0]).getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €3.48',
+      )
+      expect(within(rows[0]).queryByTestId('cancel-charge')).not.toBeInTheDocument()
+
+      expect(within(rows[1]).getByTestId('cancelled-by')).toHaveTextContent("Cancelled at your restaurant's request")
+      expect(plain(within(rows[1]).getByTestId('cancel-charge').textContent)).toBe(
+        'Charged to your restaurant: €5.25, as a rider had already accepted it',
+      )
+      expect(within(rows[1]).queryByTestId('cancel-charge-taken-back')).not.toBeInTheDocument()
+    })
+
+    it('shows each waived leg\'s own amount in Greek without leaking onto a live sibling leg', () => {
+      renderOrder(
+        [
+          legFixture('del-1', 1, {
+            createdAt: recentIso(),
+            status: 'CANCELED',
+            cancelledBy: 'COOP',
+            legCount: 3,
+            partnerCharge: null,
+            waivedCharge: { amount: 348, currencyCode: 'EUR' },
+          }),
+          legFixture('del-2', 2, {
+            createdAt: recentIso(),
+            status: 'CANCELED',
+            cancelledBy: 'RESTAURANT',
+            legCount: 3,
+            partnerCharge: null,
+            waivedCharge: { amount: 610, currencyCode: 'EUR' },
+          }),
+          legFixture('del-3', 3, {
+            createdAt: recentIso(),
+            status: 'ACCEPTED',
+            legCount: 3,
+          }),
+        ],
+        'el',
+      )
+
+      const rows = within(screen.getByTestId('order-legs-card')).getAllByRole('listitem')
+      expect(plain(within(rows[0]).getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'Ο συνεταιρισμός αναίρεσε τη χρέωση των 3,48 €',
+      )
+      expect(within(rows[0]).queryByTestId('cancel-charge')).not.toBeInTheDocument()
+
+      expect(plain(within(rows[1]).getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'Ο συνεταιρισμός αναίρεσε τη χρέωση των 6,10 €',
+      )
+      expect(within(rows[1]).queryByTestId('cancel-charge')).not.toBeInTheDocument()
+
+      expect(within(rows[2]).queryByTestId('cancel-outcome')).not.toBeInTheDocument()
+    })
+
+    it('keeps the didn\'t fit line, hides who cancelled, and shows the taken back line on a LEFT leg', () => {
+      renderOrder([
+        legFixture('del-1', 1, { createdAt: recentIso(), status: 'DROPPED_OFF' }),
+        legFixture('del-2', 2, {
+          createdAt: recentIso(),
+          status: 'CANCELED',
+          splitOutcome: 'LEFT',
+          cancelledBy: 'RESTAURANT',
+          partnerCharge: null,
+          waivedCharge: { amount: 348, currencyCode: 'EUR' },
+        }),
+      ])
+
+      const rows = within(screen.getByTestId('order-legs-card')).getAllByRole('listitem')
+      expect(within(rows[1]).getByTestId('split-outcome-left')).toHaveTextContent(
+        "Cancelled: didn't fit one box, send it again with the right sizes",
+      )
+      expect(within(rows[1]).queryByTestId('cancelled-by')).not.toBeInTheDocument()
+      expect(plain(within(rows[1]).getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €3.48',
+      )
+    })
+
+    it('shows the taken back line on a FAILED leg with cancelledBy null and ignores extra admin keys', () => {
+      const { container } = renderOrder([
+        legFixture('del-1', 1, { createdAt: recentIso(), status: 'DROPPED_OFF' }),
+        legFixture('del-2', 2, {
+          createdAt: recentIso(),
+          status: 'FAILED',
+          cancelledBy: null,
+          partnerCharge: null,
+          waivedCharge: {
+            amount: 275,
+            currencyCode: 'EUR',
+            waiveReason: 'Internal dispute note',
+            waivedByLabel: 'Sofia Admin',
+          } as any,
+        }),
+      ])
+
+      const rows = within(screen.getByTestId('order-legs-card')).getAllByRole('listitem')
+      expect(within(rows[1]).queryByTestId('cancelled-by')).not.toBeInTheDocument()
+      expect(plain(within(rows[1]).getByTestId('cancel-charge-taken-back').textContent)).toBe(
+        'The co-op took back its charge of €2.75',
+      )
+      expect(container.textContent).not.toContain('Internal dispute note')
+      expect(container.textContent).not.toContain('Sofia Admin')
+    })
+
+    it('shows only the counting charge if a leg ever carries both partnerCharge and waivedCharge', () => {
+      renderOrder([
+        legFixture('del-1', 1, { createdAt: recentIso(), status: 'DROPPED_OFF' }),
+        legFixture('del-2', 2, {
+          createdAt: recentIso(),
+          status: 'CANCELED',
+          cancelledBy: 'RESTAURANT',
+          partnerCharge: { amount: 348, currencyCode: 'EUR', reason: 'CANCELLATION' },
+          waivedCharge: { amount: 348, currencyCode: 'EUR' },
+        }),
+      ])
+
+      const rows = within(screen.getByTestId('order-legs-card')).getAllByRole('listitem')
+      expect(plain(within(rows[1]).getByTestId('cancel-charge').textContent)).toBe(
+        'Charged to your restaurant: €3.48, as a rider had already accepted it',
+      )
+      expect(within(rows[1]).queryByTestId('cancel-charge-taken-back')).not.toBeInTheDocument()
+    })
+  })
 })
