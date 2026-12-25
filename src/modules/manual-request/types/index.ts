@@ -221,6 +221,9 @@ export interface PartnerDeliveryDto {
   // Row 243 (spec 0015, AC-6): what this restaurant was charged for the cancel, the amount in cents. Null when it was
   // not charged; absent from an older server.
   partnerCharge?: PartnerDeliveryChargeDto | null
+  // Spec 0110 (AC-16): the charge for the cancel that the co-op took back, the amount in cents. `partnerCharge` is then
+  // null. Null when none was taken back; absent from an older server.
+  waivedCharge?: PartnerWaivedChargeDto | null
   // Spec 0078 (AC-5): when the customer's details were erased from this order; null while they are held, absent from an
   // older server. Once set, the customer's fields are empty and only the town of the address is left.
   customerErasedAt?: string | null
@@ -231,6 +234,12 @@ export interface PartnerDeliveryChargeDto {
   amount: number
   currencyCode: string
   reason: string
+}
+
+// Spec 0110: the backend's `DeliveryWaivedChargePartnerDto`. It never says who took the charge back, or why.
+export interface PartnerWaivedChargeDto {
+  amount: number
+  currencyCode: string
 }
 
 // Spec 0046 (AC-3, AC-6): GET /deliveries/:id/order-legs, the legs of one order and the ones never sent.

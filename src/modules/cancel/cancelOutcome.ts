@@ -1,10 +1,10 @@
-import type { PartnerDeliveryChargeDto, PartnerDeliveryDto } from '../manual-request/types'
+import type { PartnerDeliveryChargeDto, PartnerDeliveryDto, PartnerWaivedChargeDto } from '../manual-request/types'
 import { PICKED_UP_STATUSES } from '../manual-request/utils/orderTimes'
 
 /**
  * Row 243 (test round F9, spec 0015 AC-5 and AC-6): what the restaurant is told about a cancel. The backend says who
- * asked (`cancelledBy`) and what this restaurant was charged (`partnerCharge`); this only picks the words, so every
- * page says the same. The sentences live in the language files under `cancelOutcome.`.
+ * asked (`cancelledBy`) and what this restaurant was charged (`partnerCharge`), or was charged until the co-op took it
+ * back (`waivedCharge`, spec 0110); this only picks the words, so every page says the same. The sentences live in the language files under `cancelOutcome.`.
  */
 
 // Who asked, as a translation key. Worded as who ASKED, not who pressed the button: an admin may record any of the
@@ -27,7 +27,19 @@ export function cancelledByKey(delivery: Pick<PartnerDeliveryDto, 'cancelledBy' 
 // The charge to show, or null when there is none to show. Only the backend's own amount is ever shown: a charge
 // whose amount is not a number is left out rather than guessed.
 export function cancelCharge(delivery: Pick<PartnerDeliveryDto, 'partnerCharge'>): PartnerDeliveryChargeDto | null {
-  const charge = delivery.partnerCharge
+  return withAmount(delivery.partnerCharge)
+}
+
+// Spec 0110 (AC-16): the charge the co-op took back, or null. The backend sends this or `partnerCharge`, never both; if
+// both ever came, the charge that counts is the one to show.
+export function takenBackCharge(
+  delivery: Pick<PartnerDeliveryDto, 'partnerCharge' | 'waivedCharge'>,
+): PartnerWaivedChargeDto | null {
+  return cancelCharge(delivery) ? null : withAmount(delivery.waivedCharge)
+}
+
+// `<Charge extends ...>`: any object with an amount goes in, and the same kind comes out.
+function withAmount<Charge extends { amount: number }>(charge: Charge | null | undefined): Charge | null {
   if (!charge || typeof charge.amount !== 'number' || !Number.isFinite(charge.amount)) return null
   return charge
 }

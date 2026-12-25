@@ -355,6 +355,8 @@ export const en = {
     foodNotRecorded: 'Nobody has recorded whether the food was returned. Ask dispatch.',
     chargedForCancel: 'Charged to your restaurant: {{amount}}, as a rider had already accepted it',
     charged: 'Charged to your restaurant: {{amount}}',
+    // Spec 0110: the charge above, once the co-op has waived it.
+    takenBack: 'The co-op took back its charge of {{amount}}',
   },
   cancelLegs: {
     cancelled: 'Cancelled',

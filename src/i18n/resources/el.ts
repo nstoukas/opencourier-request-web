@@ -329,6 +329,7 @@ export const el: Translations = {
     foodNotRecorded: 'Δεν έχει καταγραφεί αν το φαγητό επιστράφηκε. Ρωτήστε τον συντονισμό.',
     chargedForCancel: 'Χρέωση στο κατάστημά σας: {{amount}}, γιατί την είχε ήδη αποδεχτεί διανομέας',
     charged: 'Χρέωση στο κατάστημά σας: {{amount}}',
+    takenBack: 'Ο συνεταιρισμός αναίρεσε τη χρέωση των {{amount}}',
   },
   cancelLegs: {
     cancelled: 'Ακυρώθηκε',
