@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+The new server sentences of scope row 415 (coming shifts and changing one date, spec 0111) were copied on the branch `feat/coming-shifts` on 25 December.
+
 Scope row 414 (the restaurant is told when the co-op takes its charge back, spec 0110, GA) was built on the branch `feat/correct-cancel-waive-charge` on 25 December, after its backend half. A cancelled order says "The co-op took back its charge of €3.48" where the charge stood, on the order's page, in My Orders and beside each leg. It never says who waived it or why. Also fixed: in an order's list of legs, a leg its rider left because it didn't fit one box now says so. With an older server everything else reads as before. Tests by agy; reviewed by Fable and agy.
 
 The two server sentences of scope row 412 were copied on the branch `fix/webhook-inner-addresses` on 25 December.
