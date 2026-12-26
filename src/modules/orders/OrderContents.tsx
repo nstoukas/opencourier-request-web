@@ -42,6 +42,7 @@ function ItemList({ items }: { items: PartnerDeliveryOrderItemDto[] }) {
 
 // Spec 0112 (AC-11, AC-19): "all of it to the rider" is only said when it is true. The rider of a cancelled order gets the
 // supplement only when the restaurant was charged the whole price, also when that charge was taken back later.
+// This holds while a cancelled job is paid in full; if the co-op lowers that share, the server has to say it instead.
 function riderGetsSupplement(order: PartnerDeliveryDto): boolean {
   if (order.status !== 'CANCELED' && order.status !== 'FAILED') return true
   const charge = cancelCharge(order) ?? takenBackCharge(order)

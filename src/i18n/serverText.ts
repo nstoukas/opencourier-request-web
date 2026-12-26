@@ -33,6 +33,7 @@
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 import type { i18n as I18n } from 'i18next'
 import { formatMoney, formatTime } from '../utils/format'
+import { serverNow } from '../utils/serverClock'
 import { LOCALES, toLanguage, type Language } from './language'
 
 const TIME_ZONE = 'Europe/Athens'
@@ -91,10 +92,10 @@ function greekDay(date: Date): string {
   return `${part('year')}-${part('month')}-${part('day')}`
 }
 
-// "today", "tomorrow", or "on 3 August" (Greek "στις 3 Αυγούστου"), seen from now on Greek time.
+// "today", "tomorrow", or "on 3 August" (Greek "στις 3 Αυγούστου"), seen from now on Greek time, by the server's clock.
 function dayText(language: Language, date: Date): string {
   const words = DAY_WORDS[language]
-  const now = new Date()
+  const now = new Date(serverNow())
   if (greekDay(date) === greekDay(now)) return words.today
   // Noon plus a day lands on tomorrow's date whatever the clock change does.
   const tomorrow = new Date(`${greekDay(now)}T12:00:00Z`)
