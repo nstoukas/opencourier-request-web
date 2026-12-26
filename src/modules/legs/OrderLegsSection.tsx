@@ -11,6 +11,7 @@ import {
   PartnerDeliveryDto,
   PartnerOrderLegsDto,
 } from '../manual-request/types'
+import { harshWeatherLine } from '../manual-request/utils/harshWeather'
 import { legLabel, legsToCancel, retryQuoteInput } from '../manual-request/utils/legs'
 import { useFormat } from '../../i18n/useFormat'
 import { serverMessage } from '../../i18n/serverText'
@@ -270,6 +271,8 @@ function MissingLeg({
         <p>
           {t('orderLegs.priceFor', { leg: labelInSentence })}{' '}
           <span className="font-medium">{format.money(quote.quoteRangeFrom, quote.currency)}</span>
+          {/* Spec 0112 (AC-19): empty, and no taller, without a supplement. */}
+          <span className="block">{harshWeatherLine(quote.weatherFee, quote.currency, t, format)}</span>
         </p>
       ) : null}
       {error ? (

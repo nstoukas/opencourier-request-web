@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { useFormat } from '../../../i18n/useFormat'
 import { ManualRequestQuoteDto } from '../types'
 import { legPriceLines } from '../utils/legs'
+import { harshWeatherLine } from '../utils/harshWeather'
 
 // needs price → pricing → priced → sending; a priced order can also become expired.
 export type BarPhase = 'needs-price' | 'pricing' | 'priced' | 'expired' | 'sending'
@@ -216,6 +217,9 @@ function PriceSummary({
   const format = useFormat()
   // Spec 0046 (AC-2, cross check 7): "2 deliveries × 3,80 € = 7,60 €", or a line per leg when prices differ.
   const legLines = legPriceLines(quotes, t, format.language)
+  // Spec 0112 (AC-19): of the whole price, so the sum over the boxes.
+  const weatherCents = (quotes.length > 1 ? quotes : [quote]).reduce((sum, leg) => sum + (leg.weatherFee ?? 0), 0)
+  const weatherLine = harshWeatherLine(weatherCents, quote.currency, t, format)
   const eta = quote.dropoffEta ? format.time(quote.dropoffEta) : t('bar.aboutMinutes', { count: quote.duration })
 
   return (
@@ -226,6 +230,11 @@ function PriceSummary({
           {t('bar.eta', { eta, distance: format.distance(quote.distance, quote.distanceUnit) })}
         </span>
       </p>
+      {weatherLine ? (
+        <p className="text-base" data-testid="price-harsh-weather">
+          {weatherLine}
+        </p>
+      ) : null}
       {legLines.length > 0 ? (
         <div data-testid="leg-total">
           {legLines.map((line) => (

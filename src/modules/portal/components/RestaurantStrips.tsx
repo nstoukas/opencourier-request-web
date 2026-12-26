@@ -1,13 +1,14 @@
 // Spec 0095 (AC-4 to AC-6): what stops or changes new orders, right under the header on every page. All that hold are
 // shown, the most serious first: "paused by you" and "stopped by the storm" are two facts, and each ends by itself.
-import { useState, type MouseEvent } from 'react'
-import { ClockCountdown, Fire, Pause, Prohibit, StopCircle } from '@phosphor-icons/react'
+import { useEffect, useState, type MouseEvent } from 'react'
+import { ClockCountdown, CloudWarning, Fire, Pause, Prohibit, StopCircle } from '@phosphor-icons/react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../../../admin-web-components'
 import {
   clearPartnerBusy,
   resumePartner,
   useDispatchStateQuery,
+  type DispatchState,
   type DispatchStopView,
 } from '../../../api/manualRequestApi'
 import { codedSentenceText, serverMessage } from '../../../i18n/serverText'
@@ -19,13 +20,16 @@ import { Strip } from './Strip'
 
 export function RestaurantStrips() {
   const { availability } = usePortalProfile()
+  // One question for the stop and the harsh weather supplement: they come in the same answer.
+  const { data: dispatch } = useDispatchStateQuery()
   return (
     <>
       {availability ? <AvailabilityStrips availability={availability} /> : null}
-      <DispatchStrip />
+      <DispatchStrip data={dispatch} />
       {availability && availability.disabledAt === null && availability.busyExtraMinutes !== null ? (
         <BusyStrip minutes={availability.busyExtraMinutes} />
       ) : null}
+      <HarshWeatherStrip data={dispatch} />
     </>
   )
 }
@@ -72,9 +76,8 @@ function PausedStrip({ line }: { line: string | null }) {
 
 // Spec 0014 (AC-6): dispatch is stopped for heat or a storm, or a stop starts within 12 hours. The sentence comes from
 // the server by code; the admin's written reason follows it when there is one (row 263).
-function DispatchStrip() {
+function DispatchStrip({ data }: { data: DispatchState | undefined }) {
   const { t, i18n } = useTranslation()
-  const { data } = useDispatchStateQuery()
   const sentence = (stop: DispatchStopView) =>
     codedSentenceText(i18n, 'notice', stop.messageCode, stop.messageParams, stop.message)
 
@@ -101,6 +104,34 @@ function DispatchStrip() {
     )
   }
   return null
+}
+
+// The longest wait a browser timer can hold, about 24 days; a longer one would fire at once.
+const LONGEST_TIMER_MS = 2 ** 31 - 1
+
+// Spec 0112 (AC-19): why prices are higher now, "Harsh weather supplement is on (rain), until 17:00." It goes at its end
+// time without waiting for the server's next answer.
+function HarshWeatherStrip({ data }: { data: DispatchState | undefined }) {
+  const { i18n } = useTranslation()
+  const on = data?.weatherSupplement ?? null
+  const endsAt = on?.endsAt ? Date.parse(on.endsAt) : null
+  // Draws once more at the end time; the comparison below then says it is over.
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    if (endsAt === null || endsAt <= Date.now()) return
+    const timer = setTimeout(() => redraw((count) => count + 1), Math.min(endsAt - Date.now(), LONGEST_TIMER_MS))
+    return () => clearTimeout(timer)
+  }, [endsAt])
+
+  if (!on || (endsAt !== null && endsAt <= Date.now())) return null
+  return (
+    <Strip
+      tone="blue"
+      icon={CloudWarning}
+      title={codedSentenceText(i18n, 'notice', on.messageCode, on.messageParams, on.message)}
+      testId="strip-harsh-weather"
+    />
+  )
 }
 
 function BusyStrip({ minutes }: { minutes: number }) {

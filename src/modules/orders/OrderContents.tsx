@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Badge, DetailList } from '../../admin-web-components'
 import { useFormat } from '../../i18n/useFormat'
 import type { PartnerDeliveryDto, PartnerDeliveryOrderItemDto } from '../manual-request/types'
+import { harshWeatherLine } from '../manual-request/utils/harshWeather'
 import { isPlaceholderOnly } from '../manual-request/utils/orderItems'
 import { restaurantReferenceOf } from '../manual-request/utils/orderWords'
 import { OrderSection } from './OrderSection'
@@ -46,6 +47,8 @@ export function OrderContents({ order }: { order: PartnerDeliveryDto }) {
   // Row 241 (test round F6, F8): the restaurant's own reference, under its own label. A quote id the system filled in is
   // not shown, nor any other id of the system's: the restaurant names an order by its code or its reference.
   const reference = restaurantReferenceOf(order.orderReference, [order.quoteId, order.deliveryQuoteId])
+  const cost = format.money(order.totalCost, order.currencyCode)
+  const weatherLine = harshWeatherLine(order.weatherFee, order.currencyCode, t, format)
   return (
     <OrderSection title={t('orderPage.order')}>
       {order.customerErasedAt ? (
@@ -58,7 +61,8 @@ export function OrderContents({ order }: { order: PartnerDeliveryDto }) {
         className="text-base"
         items={[
           { label: t('orderPage.orderTotal'), value: format.money(order.orderTotalValue ?? null, order.currencyCode) },
-          { label: t('orderPage.deliveryCost'), value: format.money(order.totalCost, order.currencyCode) },
+          // The list keeps line breaks, so the harsh weather part stands under the cost (spec 0112, AC-19).
+          { label: t('orderPage.deliveryCost'), value: weatherLine ? `${cost}\n${weatherLine}` : cost },
           // `...(cond ? [item] : [])` adds the line only when the condition holds, and nothing otherwise.
           ...(reference ? [{ label: t('orderPage.orderReference'), value: reference }] : []),
         ]}

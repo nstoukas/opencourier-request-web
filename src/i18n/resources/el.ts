@@ -203,6 +203,10 @@ export const el: Translations = {
     itemNumber: 'είδος {{number}}',
     noneListed: 'Δεν δόθηκαν είδη',
   },
+  // Spec 0112: beside a price, and on the order's page.
+  price: {
+    harshWeather: 'περιλαμβάνει {{amount}} για κακοκαιρία, όλο στον διανομέα',
+  },
   bar: {
     fillIn: 'Συμπληρώστε τη φόρμα για να δείτε την τιμή',
     checkFields_one: 'Ελέγξτε 1 πεδίο',

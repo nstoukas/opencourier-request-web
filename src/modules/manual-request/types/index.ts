@@ -174,6 +174,9 @@ export interface PartnerDeliveryDto {
   orderReference: string | null
   currencyCode: string
   totalCost: number | null
+  // Spec 0112 (AC-19): the harsh weather supplement inside totalCost, in cents, all of it the rider's; 0 when none, and
+  // for a leg made by a split. Absent from an older server.
+  weatherFee?: number
   fee?: number | null
   tips?: number
   totalCompensation?: number | null
@@ -302,6 +305,8 @@ export interface ManualRequestQuoteDto {
   id: string
   quoteRangeFrom: number
   quoteRangeTo: number
+  // Spec 0112 (AC-19): the harsh weather supplement inside the price, in cents; 0 when none, absent from an older server.
+  weatherFee?: number
   currency: string
   duration: number
   distance: number

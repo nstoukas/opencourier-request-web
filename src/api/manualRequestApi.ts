@@ -626,7 +626,22 @@ export type DispatchStopView = {
   messageCode?: string | null
   messageParams?: Record<string, unknown> | null
 }
-export type DispatchState = { current: DispatchStopView | null; next: DispatchStopView | null }
+// Spec 0112 (AC-19): the harsh weather supplement on now, worded by code like a stop. `endsAt` null: until switched off.
+type WeatherSupplementView = {
+  weather: string
+  percent: number
+  startsAt: string
+  endsAt: string | null
+  message: string
+  messageCode: string
+  messageParams: Record<string, unknown>
+}
+export type DispatchState = {
+  current: DispatchStopView | null
+  next: DispatchStopView | null
+  // Optional: a backend before spec 0112 leaves it out.
+  weatherSupplement?: WeatherSupplementView | null
+}
 
 export async function fetchDispatchState(): Promise<DispatchState> {
   return manualRequestFetch<DispatchState>('/dispatch-state')

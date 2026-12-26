@@ -217,6 +217,10 @@ export const en = {
     noneListed: 'No items listed',
   },
   // The order form's fixed bar: the price and the one button.
+  // Spec 0112: beside a price, and on the order's page.
+  price: {
+    harshWeather: 'includes {{amount}} for harsh weather, all of it to the rider',
+  },
   bar: {
     fillIn: 'Fill in the form to see the price',
     checkFields_one: 'Check 1 field',
