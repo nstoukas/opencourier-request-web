@@ -136,6 +136,37 @@ describe('OrderContents harsh weather line by order outcome (spec 0112, AC-11, A
         waivedCharge: { amount: 650, currencyCode: 'EUR' },
       },
     ],
+    [
+      'CANCELED with splitOutcome LEFT and a partnerCharge equal to totalCost',
+      {
+        status: 'CANCELED',
+        splitOutcome: 'LEFT' as const,
+        cancelledBy: 'RESTAURANT' as const,
+        cancelledAt: CANCELLED_AT,
+        partnerCharge: { amount: 650, currencyCode: 'EUR', reason: 'CANCELLATION' },
+        waivedCharge: null,
+      },
+    ],
+    [
+      'FAILED with a partnerCharge equal to totalCost',
+      {
+        status: 'FAILED',
+        cancelledBy: 'RESTAURANT' as const,
+        cancelledAt: CANCELLED_AT,
+        partnerCharge: { amount: 650, currencyCode: 'EUR', reason: 'CANCELLATION' },
+        waivedCharge: null,
+      },
+    ],
+    [
+      'FAILED with a full charge later taken back (waivedCharge equal to totalCost)',
+      {
+        status: 'FAILED',
+        cancelledBy: 'RESTAURANT' as const,
+        cancelledAt: CANCELLED_AT,
+        partnerCharge: null,
+        waivedCharge: { amount: 650, currencyCode: 'EUR' },
+      },
+    ],
   ])('shows the harsh weather line when the order is %s', (_label, overrides) => {
     const order = makeOrder({ ...WITH_SUPPLEMENT, ...overrides })
 
@@ -209,6 +240,26 @@ describe('OrderContents harsh weather line by order outcome (spec 0112, AC-11, A
         status: 'FAILED',
         partnerCharge: null,
         waivedCharge: null,
+      },
+    ],
+    [
+      'FAILED with a partnerCharge smaller than totalCost',
+      {
+        status: 'FAILED',
+        cancelledBy: 'RESTAURANT' as const,
+        cancelledAt: CANCELLED_AT,
+        partnerCharge: { amount: 550, currencyCode: 'EUR', reason: 'CANCELLATION' },
+        waivedCharge: null,
+      },
+    ],
+    [
+      'FAILED with a waivedCharge smaller than totalCost',
+      {
+        status: 'FAILED',
+        cancelledBy: 'RESTAURANT' as const,
+        cancelledAt: CANCELLED_AT,
+        partnerCharge: null,
+        waivedCharge: { amount: 550, currencyCode: 'EUR' },
       },
     ],
   ])('hides the harsh weather line while keeping the delivery cost when the order is %s', (_label, overrides) => {

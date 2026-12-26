@@ -741,4 +741,185 @@ describe('the harsh weather supplement strip (spec 0112, AC-7, AC-19, AC-21)', (
     expect(screen.queryByTestId('strip-harsh-weather')).not.toBeInTheDocument()
     expect(strips()).toEqual([])
   })
+
+  it('with the computer 10 minutes fast over Athens midnight, both the weather strip and dispatch stop strip say tomorrow in English and Greek', async () => {
+    // Server is 23:55 Athens (15 June); computer is 00:05 Athens (16 June); endsAt is 01:00 Athens (16 June, tomorrow on server).
+    const serverIso = '2026-06-15T20:55:00.000Z'
+    const browserFastIso = '2026-06-15T21:05:00.000Z'
+    const endsAt = '2026-06-15T22:00:00.000Z'
+
+    jest.setSystemTime(new Date(browserFastIso))
+    noteServerDate(new Date(serverIso).toUTCString(), Date.now(), Date.now())
+    setDispatch({
+      current: {
+        ...STOP,
+        endsAt,
+        message: 'Delivery is stopped until 01:00 tomorrow (heat).',
+        messageCode: 'DISPATCH_STOPPED_RESTAURANT',
+        messageParams: { until: endsAt, reason: 'HEAT' },
+      },
+      next: null,
+      weatherSupplement: makeSupplement('RAIN', endsAt),
+    })
+
+    const enView = await show('en')
+    expect(within(screen.getByTestId('strip-harsh-weather')).getByRole('status').textContent).toBe(
+      'Harsh weather supplement is on (rain), until 01:00 tomorrow.',
+    )
+    expect(within(screen.getByTestId('strip-dispatch-stopped')).getByRole('status')).toHaveTextContent(
+      'Delivery is stopped until 01:00 tomorrow (heat).',
+    )
+    enView.unmount()
+
+    await show('el')
+    expect(within(screen.getByTestId('strip-harsh-weather')).getByRole('status').textContent).toBe(
+      'Ισχύει προσαύξηση κακοκαιρίας (βροχή), έως 01:00 αύριο.',
+    )
+    expect(within(screen.getByTestId('strip-dispatch-stopped')).getByRole('status')).toHaveTextContent(
+      'Οι διανομές έχουν σταματήσει έως τις 01:00 αύριο (καύσωνας).',
+    )
+  })
+
+  it('with the computer 10 minutes slow over Athens midnight, neither the weather strip nor dispatch stop strip says tomorrow in English or Greek', async () => {
+    // Mirror case: server is 00:05 Athens (16 June); computer is 23:55 Athens (15 June); endsAt is 01:00 today on the server.
+    const serverIso = '2026-06-15T21:05:00.000Z'
+    const browserSlowIso = '2026-06-15T20:55:00.000Z'
+    const endsAt = '2026-06-15T22:00:00.000Z'
+
+    jest.setSystemTime(new Date(browserSlowIso))
+    noteServerDate(new Date(serverIso).toUTCString(), Date.now(), Date.now())
+    setDispatch({
+      current: {
+        ...STOP,
+        endsAt,
+        message: 'Delivery is stopped until 01:00 (heat).',
+        messageCode: 'DISPATCH_STOPPED_RESTAURANT',
+        messageParams: { until: endsAt, reason: 'HEAT' },
+      },
+      next: null,
+      weatherSupplement: makeSupplement('RAIN', endsAt),
+    })
+
+    const enView = await show('en')
+    const enWeather = within(screen.getByTestId('strip-harsh-weather')).getByRole('status').textContent
+    const enStop = within(screen.getByTestId('strip-dispatch-stopped')).getByRole('status').textContent
+    expect(enWeather).toBe('Harsh weather supplement is on (rain), until 01:00.')
+    expect(enWeather).not.toContain('tomorrow')
+    expect(enStop).toContain('Delivery is stopped until 01:00 (heat).')
+    expect(enStop).not.toContain('tomorrow')
+    enView.unmount()
+
+    await show('el')
+    const elWeather = within(screen.getByTestId('strip-harsh-weather')).getByRole('status').textContent
+    const elStop = within(screen.getByTestId('strip-dispatch-stopped')).getByRole('status').textContent
+    expect(elWeather).toBe('Ισχύει προσαύξηση κακοκαιρίας (βροχή), έως 01:00.')
+    expect(elWeather).not.toContain('αύριο')
+    expect(elStop).toContain('Οι διανομές έχουν σταματήσει έως τις 01:00 (καύσωνας).')
+    expect(elStop).not.toContain('αύριο')
+  })
+
+  it('a later poll that moves the end time later keeps the strip past the old end and drops it at the new end', async () => {
+    // Old end is 80 s from NOW (13:01 Athens); new end is 160 s from NOW (13:02 Athens, between the 120 s and 180 s polls).
+    const oldEnd = '2026-06-15T10:01:20.000Z'
+    const newEnd = '2026-06-15T10:02:40.000Z'
+
+    setDispatch({ current: null, next: null, weatherSupplement: makeSupplement('RAIN', oldEnd) })
+    await show('en')
+    expect(within(screen.getByTestId('strip-harsh-weather')).getByRole('status').textContent).toBe(
+      'Harsh weather supplement is on (rain), until 13:01.',
+    )
+
+    // Before the 60 s poll, the admin extends the end time.
+    setDispatch({ current: null, next: null, weatherSupplement: makeSupplement('RAIN', newEnd) })
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(60_000)
+    })
+    expect(server.count('GET /dispatch-state')).toBe(2)
+    expect(within(screen.getByTestId('strip-harsh-weather')).getByRole('status').textContent).toBe(
+      'Harsh weather supplement is on (rain), until 13:02.',
+    )
+
+    // Past the old end time (t = 85 s > 80 s): the strip stays on screen.
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(25_000)
+    })
+    expect(screen.getByTestId('strip-harsh-weather')).toHaveTextContent(
+      'Harsh weather supplement is on (rain), until 13:02.',
+    )
+
+    // One second before the new end time (t = 159 s): still shown.
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(74_000)
+    })
+    expect(screen.getByTestId('strip-harsh-weather')).toBeInTheDocument()
+    const dispatchReadsBeforeEnd = server.count('GET /dispatch-state')
+
+    // At the exact new end time (t = 160 s): dropped on its own without waiting for another poll.
+    await act(async () => {
+      jest.advanceTimersByTime(1_000)
+    })
+    expect(screen.queryByTestId('strip-harsh-weather')).not.toBeInTheDocument()
+    expect(server.count('GET /dispatch-state')).toBe(dispatchReadsBeforeEnd)
+  })
+
+  it('a later poll that moves the end time earlier drops the strip at the new earlier end without another poll', async () => {
+    const initialEnd = '2026-06-15T10:05:00.000Z' // 13:05 Athens
+    const earlierEnd = '2026-06-15T10:01:20.000Z' // 13:01 Athens (80 s from NOW)
+
+    setDispatch({ current: null, next: null, weatherSupplement: makeSupplement('RAIN', initialEnd) })
+    await show('en')
+    expect(within(screen.getByTestId('strip-harsh-weather')).getByRole('status').textContent).toBe(
+      'Harsh weather supplement is on (rain), until 13:05.',
+    )
+
+    setDispatch({ current: null, next: null, weatherSupplement: makeSupplement('RAIN', earlierEnd) })
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(60_000)
+    })
+    expect(within(screen.getByTestId('strip-harsh-weather')).getByRole('status').textContent).toBe(
+      'Harsh weather supplement is on (rain), until 13:01.',
+    )
+    const dispatchReadsBeforeEnd = server.count('GET /dispatch-state')
+
+    // 20 s later (t = 80 s, before the 120 s poll): drops at the shortened end time.
+    await act(async () => {
+      jest.advanceTimersByTime(20_000)
+    })
+    expect(screen.queryByTestId('strip-harsh-weather')).not.toBeInTheDocument()
+    expect(server.count('GET /dispatch-state')).toBe(dispatchReadsBeforeEnd)
+  })
+
+  it('a later poll with weatherSupplement null takes the strip away at once while keeping an active dispatch stop', async () => {
+    setDispatch({ current: STOP, next: null, weatherSupplement: makeSupplement('RAIN', SAME_DAY_17_00) })
+    await show('en')
+    expect(strips()).toEqual(['strip-dispatch-stopped', 'strip-harsh-weather'])
+
+    // Admin switches the supplement off early while the dispatch stop remains active.
+    setDispatch({ current: STOP, next: null, weatherSupplement: null })
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(60_000)
+    })
+
+    expect(server.count('GET /dispatch-state')).toBe(2)
+    expect(screen.queryByTestId('strip-harsh-weather')).not.toBeInTheDocument()
+    expect(strips()).toEqual(['strip-dispatch-stopped'])
+  })
+
+  it('keeps the strip on screen when a later dispatch-state poll fails', async () => {
+    setDispatch({ current: null, next: null, weatherSupplement: makeSupplement('RAIN', SAME_DAY_17_00) })
+    await show('en')
+    expect(screen.getByTestId('strip-harsh-weather')).toBeInTheDocument()
+
+    server.answers['GET /dispatch-state'] = () => {
+      throw new TypeError('Failed to fetch')
+    }
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(60_000)
+    })
+
+    expect(server.count('GET /dispatch-state')).toBe(2)
+    expect(screen.getByTestId('strip-harsh-weather')).toHaveTextContent(
+      'Harsh weather supplement is on (rain), until 17:00.',
+    )
+  })
 })

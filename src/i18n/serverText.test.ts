@@ -1,4 +1,5 @@
 import { createI18n } from './createI18n'
+import { noteServerDate, resetServerClock } from '../utils/serverClock'
 import {
   codedSentenceText,
   serverMessage,
@@ -238,6 +239,153 @@ describe('serverText (Row 124, spec 0054 AC-6, decisions 124.1, 124.9, 124.10)',
       )
 
       expect(result).toBe(fallbackEnglish)
+    })
+  })
+
+  describe('dayText follows serverNow() across Athens midnight (spec 0112, AC-19, AC-21)', () => {
+    beforeEach(() => {
+      jest.useFakeTimers()
+      resetServerClock()
+    })
+
+    afterEach(() => {
+      resetServerClock()
+      jest.useRealTimers()
+    })
+
+    it('says tomorrow in English and Greek when a computer 10 minutes fast has crossed Athens midnight ahead of the server', () => {
+      // Server is 23:55 Athens (15 June); the fast computer is 00:05 Athens (16 June); endsAt is 01:00 Athens (16 June).
+      const serverIso = '2026-06-15T20:55:00.000Z'
+      const computerIso = '2026-06-15T21:05:00.000Z'
+      const endsAt = '2026-06-15T22:00:00.000Z'
+
+      jest.setSystemTime(new Date(computerIso))
+      noteServerDate(new Date(serverIso).toUTCString(), Date.now(), Date.now())
+
+      expect(
+        codedSentenceText(
+          i18nEn,
+          'notice',
+          'WEATHER_SUPPLEMENT_RESTAURANT',
+          { weather: 'RAIN', percent: 20, endsAt },
+          'fallback',
+        ),
+      ).toBe('Harsh weather supplement is on (rain), until 01:00 tomorrow.')
+      expect(
+        codedSentenceText(
+          i18nEl,
+          'notice',
+          'WEATHER_SUPPLEMENT_RESTAURANT',
+          { weather: 'RAIN', percent: 20, endsAt },
+          'fallback',
+        ),
+      ).toBe('Ισχύει προσαύξηση κακοκαιρίας (βροχή), έως 01:00 αύριο.')
+
+      expect(
+        codedSentenceText(
+          i18nEn,
+          'notice',
+          'DISPATCH_STOPPED_RESTAURANT',
+          { until: endsAt, reason: 'HEAT' },
+          'fallback',
+        ),
+      ).toBe('Delivery is stopped until 01:00 tomorrow (heat).')
+      expect(
+        codedSentenceText(
+          i18nEl,
+          'notice',
+          'DISPATCH_STOPPED_RESTAURANT',
+          { until: endsAt, reason: 'HEAT' },
+          'fallback',
+        ),
+      ).toBe('Οι διανομές έχουν σταματήσει έως τις 01:00 αύριο (καύσωνας).')
+    })
+
+    it('omits tomorrow in English and Greek when a computer 10 minutes slow is still before Athens midnight', () => {
+      // Mirror case: server is 00:05 Athens (16 June); the slow computer is 23:55 Athens (15 June); endsAt is 01:00 today on the server.
+      const serverIso = '2026-06-15T21:05:00.000Z'
+      const computerIso = '2026-06-15T20:55:00.000Z'
+      const endsAt = '2026-06-15T22:00:00.000Z'
+
+      jest.setSystemTime(new Date(computerIso))
+      noteServerDate(new Date(serverIso).toUTCString(), Date.now(), Date.now())
+
+      const enWeather = codedSentenceText(
+        i18nEn,
+        'notice',
+        'WEATHER_SUPPLEMENT_RESTAURANT',
+        { weather: 'RAIN', percent: 20, endsAt },
+        'fallback',
+      )
+      const elWeather = codedSentenceText(
+        i18nEl,
+        'notice',
+        'WEATHER_SUPPLEMENT_RESTAURANT',
+        { weather: 'RAIN', percent: 20, endsAt },
+        'fallback',
+      )
+      expect(enWeather).toBe('Harsh weather supplement is on (rain), until 01:00.')
+      expect(enWeather).not.toContain('tomorrow')
+      expect(elWeather).toBe('Ισχύει προσαύξηση κακοκαιρίας (βροχή), έως 01:00.')
+      expect(elWeather).not.toContain('αύριο')
+
+      const enStop = codedSentenceText(
+        i18nEn,
+        'notice',
+        'DISPATCH_STOPPED_RESTAURANT',
+        { until: endsAt, reason: 'HEAT' },
+        'fallback',
+      )
+      const elStop = codedSentenceText(
+        i18nEl,
+        'notice',
+        'DISPATCH_STOPPED_RESTAURANT',
+        { until: endsAt, reason: 'HEAT' },
+        'fallback',
+      )
+      expect(enStop).toBe('Delivery is stopped until 01:00 (heat).')
+      expect(enStop).not.toContain('tomorrow')
+      expect(elStop).toBe('Οι διανομές έχουν σταματήσει έως τις 01:00 (καύσωνας).')
+      expect(elStop).not.toContain('αύριο')
+    })
+
+    it('uses serverNow() for the day formatter when a computer clock is a full day fast', () => {
+      // Server is 15 June 13:00 Athens; computer is 16 June 13:00 Athens; startsAt is 15 June 17:00 Athens (today on server).
+      jest.setSystemTime(new Date('2026-06-16T10:00:00.000Z'))
+      noteServerDate(new Date('2026-06-15T10:00:00.000Z').toUTCString(), Date.now(), Date.now())
+
+      const startsAt = '2026-06-15T14:00:00.000Z'
+      expect(
+        codedSentenceText(
+          i18nEn,
+          'notice',
+          'DISPATCH_STOPS_RESTAURANT_OPEN',
+          { startsAt, reason: 'STORM' },
+          'fallback',
+        ),
+      ).toBe('Delivery stops today from 17:00 until dispatch restarts (storm).')
+      expect(
+        codedSentenceText(
+          i18nEl,
+          'notice',
+          'DISPATCH_STOPS_RESTAURANT_OPEN',
+          { startsAt, reason: 'STORM' },
+          'fallback',
+        ),
+      ).toBe('Οι διανομές σταματούν σήμερα από τις 17:00 μέχρι να ξαναρχίσουν (καταιγίδα).')
+    })
+
+    it('keeps a malformed endsAt string readable instead of throwing', () => {
+      jest.setSystemTime(new Date('2026-06-15T10:00:00.000Z'))
+      expect(
+        codedSentenceText(
+          i18nEn,
+          'notice',
+          'WEATHER_SUPPLEMENT_RESTAURANT',
+          { weather: 'RAIN', percent: 20, endsAt: 'not-a-date' },
+          'fallback',
+        ),
+      ).toBe('Harsh weather supplement is on (rain), until not-a-date.')
     })
   })
 })
