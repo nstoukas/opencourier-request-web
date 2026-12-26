@@ -1,6 +1,8 @@
 import React from 'react'
 import '@testing-library/jest-dom'
 import { act, render, screen, fireEvent } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '../../../i18n/createI18n'
 import { PriceSendBar, BarPhase } from './PriceSendBar'
 import { ManualRequestQuoteDto } from '../types'
 
@@ -322,5 +324,143 @@ describe('PriceSendBar (spec 0006, AC-12, AC-13)', () => {
     expect(region).toBeInTheDocument()
     expect(region).toBeEmptyDOMElement()
     expect(region).not.toHaveClass('empty:hidden')
+  })
+
+  // Spec 0112 (AC-7, AC-13, AC-19, AC-21): harsh weather supplement line in the price bar.
+  describe('harsh weather supplement (spec 0112, AC-7, AC-13, AC-19, AC-21)', () => {
+    // Intl puts a non-breaking space before € in Greek ("0,68\u00a0€"); normalize spaces for assertions.
+    const plain = (text: string | null | undefined) => (text ?? '').replace(/[\u00a0\u202f]/g, ' ')
+    const bigPrice = () => plain(document.querySelector('.text-2xl')?.textContent)
+
+    const pricedQuote = (
+      id: string,
+      cents: number,
+      extra: Partial<ManualRequestQuoteDto> & Record<string, unknown> = {},
+    ): ManualRequestQuoteDto => ({
+      ...sampleQuote,
+      id,
+      quoteRangeFrom: cents,
+      quoteRangeTo: cents,
+      ...extra,
+    })
+
+    it('one box: shows the supplement words in English (€0.68) and keeps the big price unchanged', () => {
+      const q = pricedQuote('q-1', 418, { weatherFee: 68 })
+      render(
+        <I18nextProvider i18n={createI18n('en')}>
+          <PriceSendBar {...defaultProps} phase="priced" quote={q} pricedAddress="Iasonos 45, Volos" />
+        </I18nextProvider>,
+      )
+
+      expect(bigPrice()).toBe('€4.18')
+      expect(plain(screen.getByTestId('price-harsh-weather').textContent)).toBe(
+        'includes €0.68 for harsh weather, all of it to the rider',
+      )
+    })
+
+    it('one box: shows the supplement words in Greek (0,68 €) and keeps the big price unchanged', () => {
+      const q = pricedQuote('q-1', 418, { weatherFee: 68 })
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <PriceSendBar {...defaultProps} phase="priced" quote={q} pricedAddress="Iasonos 45, Volos" />
+        </I18nextProvider>,
+      )
+
+      expect(bigPrice()).toBe('4,18 €')
+      expect(plain(screen.getByTestId('price-harsh-weather').textContent)).toBe(
+        'περιλαμβάνει 0,68 € για κακοκαιρία, όλο στον διανομέα',
+      )
+    })
+
+    it('several boxes: shows the sum of the boxes’ supplements while the big price stays the legs’ total', () => {
+      const quotes = [
+        pricedQuote('q-1', 418, { weatherFee: 68 }),
+        pricedQuote('q-2', 392, { weatherFee: 52 }),
+      ]
+      const enView = render(
+        <I18nextProvider i18n={createI18n('en')}>
+          <PriceSendBar {...defaultProps} phase="priced" quote={quotes[0]} quotes={quotes} />
+        </I18nextProvider>,
+      )
+
+      expect(bigPrice()).toBe('€8.10')
+      expect(plain(screen.getByTestId('price-harsh-weather').textContent)).toBe(
+        'includes €1.20 for harsh weather, all of it to the rider',
+      )
+      enView.unmount()
+
+      render(
+        <I18nextProvider i18n={createI18n('el')}>
+          <PriceSendBar {...defaultProps} phase="priced" quote={quotes[0]} quotes={quotes} />
+        </I18nextProvider>,
+      )
+      expect(bigPrice()).toBe('8,10 €')
+      expect(plain(screen.getByTestId('price-harsh-weather').textContent)).toBe(
+        'περιλαμβάνει 1,20 € για κακοκαιρία, όλο στον διανομέα',
+      )
+    })
+
+    it('several boxes where only one box was priced with the supplement shows that box’s amount', () => {
+      const quotes = [
+        pricedQuote('q-1', 350, { weatherFee: 0 }),
+        pricedQuote('q-2', 418, { weatherFee: 68 }),
+      ]
+      render(
+        <I18nextProvider i18n={createI18n('en')}>
+          <PriceSendBar {...defaultProps} phase="priced" quote={quotes[0]} quotes={quotes} />
+        </I18nextProvider>,
+      )
+
+      expect(bigPrice()).toBe('€7.68')
+      expect(plain(screen.getByTestId('price-harsh-weather').textContent)).toBe(
+        'includes €0.68 for harsh weather, all of it to the rider',
+      )
+    })
+
+    it.each([
+      ['weatherFee is 0', pricedQuote('q-0', 350, { weatherFee: 0 })],
+      ['weatherFee is missing (older server)', pricedQuote('q-none', 350)],
+      ['only weatherPercent is present (no weatherFee)', pricedQuote('q-pct-only', 350, { weatherPercent: 20 })],
+      ['weatherPercent is positive but weatherFee rounded to 0', pricedQuote('q-pct-zero', 350, { weatherPercent: 20, weatherFee: 0 })],
+    ])('shows no harsh weather line when %s, and keeps the big price intact', (_label, q) => {
+      render(
+        <I18nextProvider i18n={createI18n('en')}>
+          <PriceSendBar {...defaultProps} phase="priced" quote={q} />
+        </I18nextProvider>,
+      )
+
+      expect(bigPrice()).toBe('€3.50')
+      expect(screen.queryByTestId('price-harsh-weather')).not.toBeInTheDocument()
+      expect(screen.queryByText(/harsh weather/i)).not.toBeInTheDocument()
+    })
+
+    it('shows no harsh weather line for several boxes when all have 0 or missing weatherFee', () => {
+      const quotes = [pricedQuote('q-1', 350, { weatherFee: 0 }), pricedQuote('q-2', 350)]
+      render(
+        <I18nextProvider i18n={createI18n('en')}>
+          <PriceSendBar {...defaultProps} phase="priced" quote={quotes[0]} quotes={quotes} />
+        </I18nextProvider>,
+      )
+
+      expect(bigPrice()).toBe('€7.00')
+      expect(screen.queryByTestId('price-harsh-weather')).not.toBeInTheDocument()
+    })
+
+    it('AC-7: never renders an admin name or id even if the quote carried one', () => {
+      const q = pricedQuote('q-admin', 418, {
+        weatherFee: 68,
+        startedBy: 'Eleni Papadopoulou',
+        startedByUserId: 'admin-cuid-42',
+      })
+      render(
+        <I18nextProvider i18n={createI18n('en')}>
+          <PriceSendBar {...defaultProps} phase="priced" quote={q} />
+        </I18nextProvider>,
+      )
+
+      expect(screen.getByTestId('price-harsh-weather')).toBeInTheDocument()
+      expect(document.body).not.toHaveTextContent('Eleni Papadopoulou')
+      expect(document.body).not.toHaveTextContent('admin-cuid-42')
+    })
   })
 })

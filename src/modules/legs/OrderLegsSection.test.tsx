@@ -4,6 +4,9 @@
 import React from 'react'
 import '@testing-library/jest-dom'
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { I18nextProvider } from 'react-i18next'
+import { createI18n } from '../../i18n/createI18n'
+import type { Language } from '../../i18n/language'
 import { OrderLegsSection } from './OrderLegsSection'
 import { cancelDelivery, createDelivery, fetchOrderLegs, requestQuote } from '../../api/manualRequestApi'
 import { legFixture } from './legFixtures'
@@ -465,6 +468,75 @@ describe('OrderLegsSection (spec 0046)', () => {
       expect(fetchOrderLegs).toHaveBeenCalledTimes(2)
       // onLegs was NOT called with the foreign order
       expect(onLegs).toHaveBeenCalledTimes(1)
+    })
+  })
+
+  describe('harsh weather supplement on a retried missing leg (spec 0112, AC-13, AC-19, AC-21)', () => {
+    // Fixed timestamps so the tests never depend on today's date.
+    const retryQuoteBase = {
+      id: 'quote-retry-hw',
+      quoteRangeFrom: 392,
+      quoteRangeTo: 392,
+      currency: 'EUR',
+      duration: 15,
+      distance: 2,
+      distanceUnit: 'km',
+      expiresAt: '2026-06-15T12:30:00.000Z',
+      dropoffEta: null,
+      createdAt: '2026-06-15T12:00:00.000Z',
+    }
+
+    const priceMissingLeg = async (quoteOverride: Record<string, unknown>, language: Language) => {
+      ;(fetchOrderLegs as jest.Mock).mockResolvedValue({
+        legs: [legFixture('del-1', 1, { orderTotalValue: 2000 })],
+        missingLegNumbers: [2],
+      })
+      ;(requestQuote as jest.Mock).mockResolvedValue({ ...retryQuoteBase, ...quoteOverride })
+
+      const i18n = createI18n(language)
+      render(
+        <I18nextProvider i18n={i18n}>
+          <OrderLegsSection deliveryId="del-1" version={0} onChanged={onChanged} onLegs={onLegs} />
+        </I18nextProvider>,
+      )
+
+      const missing = await screen.findByTestId('missing-leg-2')
+      const smallLabel = language === 'el' ? 'Μικρό' : 'Small'
+      const retryLabel = language === 'el' ? 'Ξανά: λήψη τιμής' : 'Retry: get a price'
+      const sendLabel = language === 'el' ? 'Αποστολή: σκέλος 2 από 2' : 'Send leg 2 of 2'
+
+      fireEvent.click(within(missing).getByRole('radio', { name: smallLabel }))
+      fireEvent.click(within(missing).getByRole('button', { name: retryLabel }))
+      await within(missing).findByRole('button', { name: sendLabel })
+      return missing
+    }
+
+    it('shows the supplement words with the quote’s amount in English (€0.68)', async () => {
+      const missing = await priceMissingLeg({ weatherFee: 68 }, 'en')
+      const text = plain(missing.textContent)
+
+      expect(text).toContain('Price for leg 2 of 2: €3.92')
+      expect(text).toContain('includes €0.68 for harsh weather, all of it to the rider')
+    })
+
+    it('shows the supplement words with the quote’s amount in Greek (0,68 €)', async () => {
+      const missing = await priceMissingLeg({ weatherFee: 68 }, 'el')
+      const text = plain(missing.textContent)
+
+      expect(text).toContain('Τιμή για το σκέλος 2 από 2: 3,92 €')
+      expect(text).toContain('περιλαμβάνει 0,68 € για κακοκαιρία, όλο στον διανομέα')
+    })
+
+    it.each([
+      ['weatherFee is 0', { weatherFee: 0 }],
+      ['weatherFee is missing (older server)', {}],
+      ['only weatherPercent is set', { weatherPercent: 20 }],
+    ])('shows no harsh weather line when %s', async (_label, override) => {
+      const missing = await priceMissingLeg(override, 'en')
+      const text = plain(missing.textContent)
+
+      expect(text).toContain('Price for leg 2 of 2: €3.92')
+      expect(text).not.toMatch(/harsh weather/i)
     })
   })
 })

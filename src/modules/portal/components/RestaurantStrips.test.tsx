@@ -387,3 +387,280 @@ describe('the dispatch strips (spec 0014, AC-6; spec 0095, AC-4)', () => {
     expect(screen.getByRole('status')).not.toHaveTextContent(':')
   })
 })
+
+describe('the harsh weather supplement strip (spec 0112, AC-7, AC-19, AC-21)', () => {
+  // Pinned summer date in UTC+3 (Athens) so no test ever depends on today's date:
+  // 2026-06-15T10:00:00.000Z is 13:00 in Athens; 14:00Z is 17:00 Athens on the same day.
+  const NOW = '2026-06-15T10:00:00.000Z'
+  const SAME_DAY_17_00 = '2026-06-15T14:00:00.000Z'
+  const LATER_DAY_17_00 = '2026-06-18T14:00:00.000Z'
+
+  const NEXT_STOP = { ...STOP, reason: 'STORM', message: 'Delivery stops today 18:00 to 22:00 (storm).' }
+
+  // Helper to set dispatch-state including the spec 0112 weatherSupplement field without editing test-utils.
+  const setDispatch = (value: Record<string, unknown>) => {
+    server.dispatch = value as typeof server.dispatch
+  }
+
+  function makeSupplement(
+    weather: string,
+    endsAt: string | null,
+    extra: Record<string, unknown> = {},
+  ) {
+    const isOther = weather === 'OTHER'
+    const messageCode = isOther
+      ? endsAt
+        ? 'WEATHER_SUPPLEMENT_RESTAURANT_OTHER'
+        : 'WEATHER_SUPPLEMENT_RESTAURANT_OTHER_OPEN'
+      : endsAt
+        ? 'WEATHER_SUPPLEMENT_RESTAURANT'
+        : 'WEATHER_SUPPLEMENT_RESTAURANT_OPEN'
+    return {
+      weather,
+      percent: 20,
+      startsAt: NOW,
+      endsAt,
+      message: 'Harsh weather supplement is on (rain), until 17:00.',
+      messageCode,
+      messageParams: { weather, percent: 20, ...(endsAt ? { endsAt } : {}) },
+      ...extra,
+    }
+  }
+
+  beforeEach(() => {
+    jest.useFakeTimers()
+    jest.setSystemTime(new Date(NOW))
+  })
+
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
+  it.each([
+    ['en', 'RAIN', SAME_DAY_17_00, 'Harsh weather supplement is on (rain), until 17:00.'],
+    ['el', 'RAIN', SAME_DAY_17_00, 'Ισχύει προσαύξηση κακοκαιρίας (βροχή), έως 17:00.'],
+    ['en', 'RAIN', null, 'Harsh weather supplement is on (rain).'],
+    ['el', 'RAIN', null, 'Ισχύει προσαύξηση κακοκαιρίας (βροχή).'],
+    ['en', 'OTHER', SAME_DAY_17_00, 'Harsh weather supplement is on, until 17:00.'],
+    ['el', 'OTHER', SAME_DAY_17_00, 'Ισχύει προσαύξηση κακοκαιρίας, έως 17:00.'],
+    ['en', 'OTHER', null, 'Harsh weather supplement is on.'],
+    ['el', 'OTHER', null, 'Ισχύει προσαύξηση κακοκαιρίας.'],
+  ] as const)(
+    'words the strip verbatim in %s for %s (endsAt=%s), with no bracket for OTHER',
+    async (language, weather, endsAt, expected) => {
+      setDispatch({ current: null, next: null, weatherSupplement: makeSupplement(weather, endsAt) })
+      await show(language)
+
+      const strip = screen.getByTestId('strip-harsh-weather')
+      expect(strip).toHaveClass('bg-info-soft')
+      expect(within(strip).getByRole('status').textContent).toBe(expected)
+      if (weather === 'OTHER') {
+        expect(strip.textContent).not.toContain('(')
+        expect(strip.textContent).not.toContain(')')
+      }
+      expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    },
+  )
+
+  it.each([
+    ['RAIN', 'rain', 'βροχή'],
+    ['WIND', 'wind', 'άνεμος'],
+    ['COLD_SNOW', 'cold or snow', 'κρύο ή χιόνι'],
+    ['HEAT', 'heat', 'ζέστη'],
+  ] as const)('renders each weather word (%s) in both English and Greek', async (weather, enWord, elWord) => {
+    setDispatch({ current: null, next: null, weatherSupplement: makeSupplement(weather, SAME_DAY_17_00) })
+
+    const enView = await show('en')
+    expect(within(screen.getByTestId('strip-harsh-weather')).getByRole('status').textContent).toBe(
+      `Harsh weather supplement is on (${enWord}), until 17:00.`,
+    )
+    enView.unmount()
+
+    await show('el')
+    expect(within(screen.getByTestId('strip-harsh-weather')).getByRole('status').textContent).toBe(
+      `Ισχύει προσαύξηση κακοκαιρίας (${elWord}), έως 17:00.`,
+    )
+  })
+
+  it('shows the date when endsAt falls on a later Athens day, in both English and Greek', async () => {
+    setDispatch({ current: null, next: null, weatherSupplement: makeSupplement('RAIN', LATER_DAY_17_00) })
+
+    const enView = await show('en')
+    expect(within(screen.getByTestId('strip-harsh-weather')).getByRole('status').textContent).toBe(
+      'Harsh weather supplement is on (rain), until 17:00 on 18 June.',
+    )
+    enView.unmount()
+
+    await show('el')
+    expect(within(screen.getByTestId('strip-harsh-weather')).getByRole('status').textContent).toBe(
+      'Ισχύει προσαύξηση κακοκαιρίας (βροχή), έως 17:00 στις 18 Ιουνίου.',
+    )
+  })
+
+  it('shows tomorrow when endsAt crosses Athens midnight even on the same UTC date', async () => {
+    // 20:30Z is 23:30 Athens (15 June); 22:00Z is 01:00 Athens (16 June, tomorrow in Athens).
+    jest.setSystemTime(new Date('2026-06-15T20:30:00.000Z'))
+    setDispatch({
+      current: null,
+      next: null,
+      weatherSupplement: makeSupplement('WIND', '2026-06-15T22:00:00.000Z'),
+    })
+
+    const enView = await show('en')
+    expect(within(screen.getByTestId('strip-harsh-weather')).getByRole('status').textContent).toBe(
+      'Harsh weather supplement is on (wind), until 01:00 tomorrow.',
+    )
+    enView.unmount()
+
+    await show('el')
+    expect(within(screen.getByTestId('strip-harsh-weather')).getByRole('status').textContent).toBe(
+      'Ισχύει προσαύξηση κακοκαιρίας (άνεμος), έως 01:00 αύριο.',
+    )
+  })
+
+  it('falls back to the server English message for an unknown messageCode', async () => {
+    setDispatch({
+      current: null,
+      next: null,
+      weatherSupplement: {
+        ...makeSupplement('RAIN', SAME_DAY_17_00),
+        messageCode: 'WEATHER_SUPPLEMENT_FUTURE_CODE',
+        message: 'Fallback weather notice from newer server.',
+      },
+    })
+    await show('el')
+
+    expect(within(screen.getByTestId('strip-harsh-weather')).getByRole('status').textContent).toBe(
+      'Fallback weather notice from newer server.',
+    )
+  })
+
+  it('shows alone when only the supplement is on, and asks GET /dispatch-state once', async () => {
+    setDispatch({ current: null, next: null, weatherSupplement: makeSupplement('RAIN', SAME_DAY_17_00) })
+    await show('en')
+
+    expect(strips()).toEqual(['strip-harsh-weather'])
+    expect(server.count('GET /dispatch-state')).toBe(1)
+  })
+
+  it('shows together with an active dispatch stop, keeping the stop strip as it was', async () => {
+    setDispatch({ current: STOP, next: null, weatherSupplement: makeSupplement('RAIN', SAME_DAY_17_00) })
+    await show('en')
+
+    expect(strips()).toEqual(['strip-dispatch-stopped', 'strip-harsh-weather'])
+    const stopStrip = screen.getByTestId('strip-dispatch-stopped')
+    expect(stopStrip).toHaveClass('bg-destructive-soft')
+    expect(within(stopStrip).getByRole('status')).toHaveTextContent('No delivery right now' + STOP.message)
+    expect(screen.getByTestId('strip-harsh-weather')).toHaveTextContent(
+      'Harsh weather supplement is on (rain), until 17:00.',
+    )
+  })
+
+  it('shows together with a planned dispatch stop, keeping the planned stop strip as it was', async () => {
+    setDispatch({ current: null, next: NEXT_STOP, weatherSupplement: makeSupplement('HEAT', SAME_DAY_17_00) })
+    await show('en')
+
+    expect(strips()).toEqual(['strip-dispatch-soon', 'strip-harsh-weather'])
+    const soonStrip = screen.getByTestId('strip-dispatch-soon')
+    expect(soonStrip).toHaveClass('bg-info-soft')
+    expect(soonStrip).toHaveTextContent('Delivery stops soon' + NEXT_STOP.message)
+    expect(screen.getByTestId('strip-harsh-weather')).toHaveTextContent(
+      'Harsh weather supplement is on (heat), until 17:00.',
+    )
+  })
+
+  it('shows nothing when weatherSupplement is null or omitted by an older server', async () => {
+    setDispatch({ current: null, next: null, weatherSupplement: null })
+    const nullView = await show('en')
+    expect(strips()).toEqual([])
+    expect(screen.queryByTestId('strip-harsh-weather')).not.toBeInTheDocument()
+    nullView.unmount()
+
+    // Older server answer has no weatherSupplement property at all.
+    setDispatch({ current: null, next: null })
+    await show('en')
+    expect(strips()).toEqual([])
+    expect(screen.queryByTestId('strip-harsh-weather')).not.toBeInTheDocument()
+  })
+
+  it('makes only one GET /dispatch-state call for both strips, on mount and on each poll', async () => {
+    setDispatch({ current: STOP, next: null, weatherSupplement: makeSupplement('RAIN', SAME_DAY_17_00) })
+    await show('en')
+
+    expect(strips()).toEqual(['strip-dispatch-stopped', 'strip-harsh-weather'])
+    expect(server.count('GET /dispatch-state')).toBe(1)
+
+    // After one 60-second poll interval, total count is 2 (not 4).
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(60_000)
+    })
+    expect(server.count('GET /dispatch-state')).toBe(2)
+  })
+
+  it('hides the strip by itself at the exact end time without a new server answer', async () => {
+    // End 20 seconds after NOW — before both the 30-second profile poll and the 60-second dispatch-state poll.
+    const endsIn20s = '2026-06-15T10:00:20.000Z'
+    setDispatch({ current: null, next: null, weatherSupplement: makeSupplement('RAIN', endsIn20s) })
+    await show('en')
+
+    expect(screen.getByTestId('strip-harsh-weather')).toBeInTheDocument()
+    expect(server.count('GET /dispatch-state')).toBe(1)
+    expect(server.count('GET /partner/profile')).toBe(1)
+
+    // One second before the end: still shown, still no second request.
+    await act(async () => {
+      jest.advanceTimersByTime(19_000)
+    })
+    expect(screen.getByTestId('strip-harsh-weather')).toBeInTheDocument()
+    expect(server.count('GET /dispatch-state')).toBe(1)
+    expect(server.count('GET /partner/profile')).toBe(1)
+
+    // At the exact end time: gone on its own, with no new server answer of any kind.
+    await act(async () => {
+      jest.advanceTimersByTime(1_000)
+    })
+    expect(screen.queryByTestId('strip-harsh-weather')).not.toBeInTheDocument()
+    expect(server.count('GET /dispatch-state')).toBe(1)
+    expect(server.count('GET /partner/profile')).toBe(1)
+  })
+
+  it.each([
+    ['already passed', '2026-06-15T09:59:59.000Z'],
+    ['exactly now (AC-3: at end time it is already off)', NOW],
+  ])('never shows the strip when endsAt is %s', async (_label, endsAt) => {
+    setDispatch({ current: null, next: null, weatherSupplement: makeSupplement('RAIN', endsAt) })
+    await show('en')
+
+    expect(screen.queryByTestId('strip-harsh-weather')).not.toBeInTheDocument()
+    expect(strips()).toEqual([])
+  })
+
+  it('AC-7: never renders an admin name or id even if the dispatch-state answer held one', async () => {
+    setDispatch({
+      current: null,
+      next: null,
+      weatherSupplement: makeSupplement('RAIN', SAME_DAY_17_00, {
+        startedBy: 'Eleni Papadopoulou',
+        startedByUserId: 'admin-cuid-42',
+        endedBy: 'Kostas Georgiou',
+        endedByUserId: 'admin-cuid-99',
+        messageParams: {
+          weather: 'RAIN',
+          percent: 20,
+          endsAt: SAME_DAY_17_00,
+          startedBy: 'Eleni Papadopoulou',
+          startedByUserId: 'admin-cuid-42',
+        },
+      }),
+    })
+    await show('en')
+
+    expect(screen.getByTestId('strip-harsh-weather')).toHaveTextContent(
+      'Harsh weather supplement is on (rain), until 17:00.',
+    )
+    expect(document.body).not.toHaveTextContent('Eleni Papadopoulou')
+    expect(document.body).not.toHaveTextContent('admin-cuid-42')
+    expect(document.body).not.toHaveTextContent('Kostas Georgiou')
+    expect(document.body).not.toHaveTextContent('admin-cuid-99')
+  })
+})
