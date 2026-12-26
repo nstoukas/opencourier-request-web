@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Badge, DetailList } from '../../admin-web-components'
 import { useFormat } from '../../i18n/useFormat'
+import { cancelCharge, takenBackCharge } from '../cancel/cancelOutcome'
 import type { PartnerDeliveryDto, PartnerDeliveryOrderItemDto } from '../manual-request/types'
 import { harshWeatherLine } from '../manual-request/utils/harshWeather'
 import { isPlaceholderOnly } from '../manual-request/utils/orderItems'
@@ -39,6 +40,14 @@ function ItemList({ items }: { items: PartnerDeliveryOrderItemDto[] }) {
   )
 }
 
+// Spec 0112 (AC-11, AC-19): "all of it to the rider" is only said when it is true. The rider of a cancelled order gets the
+// supplement only when the restaurant was charged the whole price, also when that charge was taken back later.
+function riderGetsSupplement(order: PartnerDeliveryDto): boolean {
+  if (order.status !== 'CANCELED' && order.status !== 'FAILED') return true
+  const charge = cancelCharge(order) ?? takenBackCharge(order)
+  return charge !== null && charge.amount === order.totalCost
+}
+
 /** What was ordered and what it costs (spec 0096, AC-19). */
 export function OrderContents({ order }: { order: PartnerDeliveryDto }) {
   const { t } = useTranslation()
@@ -48,7 +57,9 @@ export function OrderContents({ order }: { order: PartnerDeliveryDto }) {
   // not shown, nor any other id of the system's: the restaurant names an order by its code or its reference.
   const reference = restaurantReferenceOf(order.orderReference, [order.quoteId, order.deliveryQuoteId])
   const cost = format.money(order.totalCost, order.currencyCode)
-  const weatherLine = harshWeatherLine(order.weatherFee, order.currencyCode, t, format)
+  const weatherLine = riderGetsSupplement(order)
+    ? harshWeatherLine(order.weatherFee, order.currencyCode, t, format)
+    : null
   return (
     <OrderSection title={t('orderPage.order')}>
       {order.customerErasedAt ? (

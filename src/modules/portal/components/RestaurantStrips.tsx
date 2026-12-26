@@ -13,6 +13,7 @@ import {
 } from '../../../api/manualRequestApi'
 import { codedSentenceText, serverMessage } from '../../../i18n/serverText'
 import { keyMessage, showMessage, textMessage, type ShownMessage } from '../../../i18n/shownMessage'
+import { serverNow } from '../../../utils/serverClock'
 import type { PartnerAvailability } from '../../manual-request/types'
 import { focusPageHeading } from '../focusHeading'
 import { usePortalProfile } from '../portalProfile'
@@ -118,12 +119,14 @@ function HarshWeatherStrip({ data }: { data: DispatchState | undefined }) {
   // Draws once more at the end time; the comparison below then says it is over.
   const [, redraw] = useState(0)
   useEffect(() => {
-    if (endsAt === null || endsAt <= Date.now()) return
-    const timer = setTimeout(() => redraw((count) => count + 1), Math.min(endsAt - Date.now(), LONGEST_TIMER_MS))
+    // The server's clock, so a computer with a wrong one shows it right.
+    const wait = endsAt === null ? 0 : endsAt - serverNow()
+    if (wait <= 0) return
+    const timer = setTimeout(() => redraw((count) => count + 1), Math.min(wait, LONGEST_TIMER_MS))
     return () => clearTimeout(timer)
   }, [endsAt])
 
-  if (!on || (endsAt !== null && endsAt <= Date.now())) return null
+  if (!on || (endsAt !== null && endsAt <= serverNow())) return null
   return (
     <Strip
       tone="blue"
