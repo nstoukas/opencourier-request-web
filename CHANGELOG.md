@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+The server's split charge sentence of scope row 417 was copied on the branch `fix/weather-pay-words` on 26 December.
+
 Scope row 416 (more pay per order in harsh weather, spec 0112, GA) was built on the branch `feat/harsh-weather-supplement` on 26 December, after its backend half. A strip says when harsh weather adds to the delivery price. The price before sending and the order's page say how much of it is for harsh weather and that all of it goes to the rider. A cancelled order says so only when the rider was paid it.
 
 The new server sentences of scope row 415 (coming shifts and changing one date, spec 0111) were copied on the branch `feat/coming-shifts` on 25 December.
