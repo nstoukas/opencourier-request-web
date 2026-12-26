@@ -101,3 +101,126 @@ describe('OrderContents harsh weather supplement (spec 0112, AC-7, AC-13, AC-19,
     expect(document.body).not.toHaveTextContent('admin-user-42')
   })
 })
+
+// Spec 0112 (AC-11, AC-19): "all of it to the rider" is shown only when the rider actually got the supplement.
+describe('OrderContents harsh weather line by order outcome (spec 0112, AC-11, AC-19)', () => {
+  // Worked example from spec 0112: €6.50 delivery cost including €1.00 harsh weather supplement.
+  const WITH_SUPPLEMENT: Partial<PartnerDeliveryDto> = {
+    totalCost: 650,
+    weatherFee: 100,
+  }
+  const CANCELLED_AT = '2026-06-15T10:15:00.000Z'
+
+  it.each([
+    ['CREATED (looking for a rider)', { status: 'CREATED' }],
+    ['DISPATCHED (rider on the way to shop)', { status: 'DISPATCHED' }],
+    ['PICKED_UP (rider on the way to customer)', { status: 'PICKED_UP' }],
+    ['DROPPED_OFF (delivered)', { status: 'DROPPED_OFF' }],
+    [
+      'CANCELED with a partnerCharge equal to totalCost (restaurant cancelled after accept)',
+      {
+        status: 'CANCELED',
+        cancelledBy: 'RESTAURANT' as const,
+        cancelledAt: CANCELLED_AT,
+        partnerCharge: { amount: 650, currencyCode: 'EUR', reason: 'CANCELLATION' },
+        waivedCharge: null,
+      },
+    ],
+    [
+      'CANCELED with that full charge later taken back (waivedCharge equal to totalCost)',
+      {
+        status: 'CANCELED',
+        cancelledBy: 'RESTAURANT' as const,
+        cancelledAt: CANCELLED_AT,
+        partnerCharge: null,
+        waivedCharge: { amount: 650, currencyCode: 'EUR' },
+      },
+    ],
+  ])('shows the harsh weather line when the order is %s', (_label, overrides) => {
+    const order = makeOrder({ ...WITH_SUPPLEMENT, ...overrides })
+
+    const enView = renderContents(order, 'en')
+    expect(valueFor('Delivery cost')).toBe(
+      '€6.50\nincludes €1.00 for harsh weather, all of it to the rider',
+    )
+    enView.unmount()
+
+    renderContents(order, 'el')
+    expect(valueFor('Κόστος διανομής')).toBe(
+      '6,50 €\nπεριλαμβάνει 1,00 € για κακοκαιρία, όλο στον διανομέα',
+    )
+  })
+
+  it.each([
+    [
+      'CANCELED by the customer with no charge',
+      {
+        status: 'CANCELED',
+        cancelledBy: 'CUSTOMER' as const,
+        cancelledAt: CANCELLED_AT,
+        partnerCharge: null,
+        waivedCharge: null,
+      },
+    ],
+    [
+      'CANCELED by the co-op with no charge',
+      {
+        status: 'CANCELED',
+        cancelledBy: 'COOP' as const,
+        cancelledAt: CANCELLED_AT,
+        partnerCharge: null,
+        waivedCharge: null,
+      },
+    ],
+    [
+      'CANCELED before any rider accepted (no charge)',
+      {
+        status: 'CANCELED',
+        cancelledBy: 'RESTAURANT' as const,
+        hadRider: false,
+        cancelledAt: CANCELLED_AT,
+        partnerCharge: null,
+        waivedCharge: null,
+      },
+    ],
+    [
+      'CANCELED with a charge smaller than totalCost (cancel corrected to restaurant later, spec 0110)',
+      {
+        status: 'CANCELED',
+        cancelledBy: 'RESTAURANT' as const,
+        cancelledAt: CANCELLED_AT,
+        partnerCharge: { amount: 550, currencyCode: 'EUR', reason: 'CANCELLATION' },
+        waivedCharge: null,
+      },
+    ],
+    [
+      'CANCELED with a smaller charge that was later taken back (waivedCharge smaller than totalCost)',
+      {
+        status: 'CANCELED',
+        cancelledBy: 'RESTAURANT' as const,
+        cancelledAt: CANCELLED_AT,
+        partnerCharge: null,
+        waivedCharge: { amount: 550, currencyCode: 'EUR' },
+      },
+    ],
+    [
+      'FAILED with no charge',
+      {
+        status: 'FAILED',
+        partnerCharge: null,
+        waivedCharge: null,
+      },
+    ],
+  ])('hides the harsh weather line while keeping the delivery cost when the order is %s', (_label, overrides) => {
+    const order = makeOrder({ ...WITH_SUPPLEMENT, ...overrides })
+
+    const enView = renderContents(order, 'en')
+    expect(valueFor('Delivery cost')).toBe('€6.50')
+    expect(screen.queryByText(/harsh weather/i)).not.toBeInTheDocument()
+    enView.unmount()
+
+    renderContents(order, 'el')
+    expect(valueFor('Κόστος διανομής')).toBe('6,50 €')
+    expect(screen.queryByText(/κακοκαιρία/i)).not.toBeInTheDocument()
+  })
+})

@@ -8,6 +8,7 @@ import { RestaurantStrips } from './RestaurantStrips'
 import { PortalProfileProvider } from '../portalProfile'
 import { createI18n } from '../../../i18n/createI18n'
 import type { Language } from '../../../i18n/language'
+import { noteServerDate, resetServerClock } from '../../../utils/serverClock'
 import {
   DISABLED,
   OPEN,
@@ -430,9 +431,11 @@ describe('the harsh weather supplement strip (spec 0112, AC-7, AC-19, AC-21)', (
   beforeEach(() => {
     jest.useFakeTimers()
     jest.setSystemTime(new Date(NOW))
+    resetServerClock()
   })
 
   afterEach(() => {
+    resetServerClock()
     jest.useRealTimers()
   })
 
@@ -662,5 +665,80 @@ describe('the harsh weather supplement strip (spec 0112, AC-7, AC-19, AC-21)', (
     expect(document.body).not.toHaveTextContent('admin-cuid-42')
     expect(document.body).not.toHaveTextContent('Kostas Georgiou')
     expect(document.body).not.toHaveTextContent('admin-cuid-99')
+  })
+
+  // The strip compares endsAt against the server's clock, not the computer's. noteServerDate adds 500 ms for the
+  // whole-second Date header, so a 5-minute window on the server clock has 299,500 ms left from that moment.
+  it('with the computer 10 minutes fast, still shows a strip ending in 5 minutes and drops it at the server end time', async () => {
+    const serverNowIso = '2026-06-15T10:00:00.000Z'
+    const browserFastIso = '2026-06-15T10:10:00.000Z'
+    const endsIn5MinOnServer = '2026-06-15T10:05:00.000Z' // 13:05 Athens time
+
+    jest.setSystemTime(new Date(browserFastIso))
+    noteServerDate(new Date(serverNowIso).toUTCString(), Date.now(), Date.now())
+    setDispatch({ current: null, next: null, weatherSupplement: makeSupplement('RAIN', endsIn5MinOnServer) })
+    await show('en')
+
+    // On the fast computer clock 10:05Z is already 5 minutes in the past, yet the strip must still show.
+    expect(screen.getByTestId('strip-harsh-weather')).toHaveTextContent(
+      'Harsh weather supplement is on (rain), until 13:05.',
+    )
+
+    // Half a second before the server's end time: still shown.
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(299_000)
+    })
+    expect(screen.getByTestId('strip-harsh-weather')).toBeInTheDocument()
+    const dispatchReadsBeforeEnd = server.count('GET /dispatch-state')
+
+    // At the server's end time (500 ms later, before the 300 s poll): dropped on its own without a new server answer.
+    await act(async () => {
+      jest.advanceTimersByTime(500)
+    })
+    expect(screen.queryByTestId('strip-harsh-weather')).not.toBeInTheDocument()
+    expect(server.count('GET /dispatch-state')).toBe(dispatchReadsBeforeEnd)
+  })
+
+  it('with the computer 10 minutes slow, drops the strip at the server end time rather than 10 minutes late', async () => {
+    const serverNowIso = '2026-06-15T10:00:00.000Z'
+    const browserSlowIso = '2026-06-15T09:50:00.000Z'
+    const endsIn5MinOnServer = '2026-06-15T10:05:00.000Z' // 13:05 Athens time
+
+    jest.setSystemTime(new Date(browserSlowIso))
+    noteServerDate(new Date(serverNowIso).toUTCString(), Date.now(), Date.now())
+    setDispatch({ current: null, next: null, weatherSupplement: makeSupplement('RAIN', endsIn5MinOnServer) })
+    await show('en')
+
+    expect(screen.getByTestId('strip-harsh-weather')).toHaveTextContent(
+      'Harsh weather supplement is on (rain), until 13:05.',
+    )
+
+    // Half a second before the server's end time: still shown.
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(299_000)
+    })
+    expect(screen.getByTestId('strip-harsh-weather')).toBeInTheDocument()
+    const dispatchReadsBeforeEnd = server.count('GET /dispatch-state')
+
+    // At the server's end time (browser clock is still 09:54:59.5Z, over 10 minutes before endsAt): dropped on its own.
+    await act(async () => {
+      jest.advanceTimersByTime(500)
+    })
+    expect(screen.queryByTestId('strip-harsh-weather')).not.toBeInTheDocument()
+    expect(server.count('GET /dispatch-state')).toBe(dispatchReadsBeforeEnd)
+  })
+
+  it('with the computer 10 minutes slow, never shows a strip whose end time already passed on the server clock', async () => {
+    const serverNowIso = '2026-06-15T10:00:00.000Z'
+    const browserSlowIso = '2026-06-15T09:50:00.000Z'
+    const ended2MinAgoOnServer = '2026-06-15T09:58:00.000Z' // still 8 minutes ahead on the slow computer clock
+
+    jest.setSystemTime(new Date(browserSlowIso))
+    noteServerDate(new Date(serverNowIso).toUTCString(), Date.now(), Date.now())
+    setDispatch({ current: null, next: null, weatherSupplement: makeSupplement('RAIN', ended2MinAgoOnServer) })
+    await show('en')
+
+    expect(screen.queryByTestId('strip-harsh-weather')).not.toBeInTheDocument()
+    expect(strips()).toEqual([])
   })
 })
