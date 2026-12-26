@@ -9,6 +9,8 @@ Everything below sits on top of upstream `main` on the branch `fix/partial-addre
 has the full reasoning and verification notes.
 
 ---
+Scope row 416 (more pay per order in harsh weather, spec 0112, GA) was built on the branch `feat/harsh-weather-supplement` on 26 December, after its backend half. A strip says when harsh weather adds to the delivery price. The price before sending and the order's page say how much of it is for harsh weather and that all of it goes to the rider. A cancelled order says so only when the rider was paid it.
+
 The new server sentences of scope row 415 (coming shifts and changing one date, spec 0111) were copied on the branch `feat/coming-shifts` on 25 December.
 
 Scope row 414 (the restaurant is told when the co-op takes its charge back, spec 0110, GA) was built on the branch `feat/correct-cancel-waive-charge` on 25 December, after its backend half. A cancelled order says "The co-op took back its charge of €3.48" where the charge stood, on the order's page, in My Orders and beside each leg. It never says who waived it or why. Also fixed: in an order's list of legs, a leg its rider left because it didn't fit one box now says so. With an older server everything else reads as before. Tests by agy; reviewed by Fable and agy.
